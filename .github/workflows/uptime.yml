@@ -1,0 +1,65 @@
+# Checks the live site every 10 minutes. When it is down (three failed tries a minute apart), it
+# opens a GitHub issue labelled "site-down", which notifies everyone watching this repository.
+# When the site answers again, it closes that issue with a note of how long it was down.
+#
+# Runs only in the parent repository. The address defaults to the client's site; set a
+# repository variable UPTIME_URL to check another one. GitHub pauses schedules in a public
+# repository after 60 days without commits: re-enable the workflow from the Actions tab if so.
+name: Check the live site
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+jobs:
+  check:
+    if: ${{ !github.event.repository.fork }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the site and open or close the alert issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          URL: ${{ vars.UPTIME_URL || 'https://hisaab.techsangi.com.np/api/v1/health' }}
+        run: |
+          set -u
+          problem=""
+          for attempt in 1 2 3; do
+            body=$(curl -sS --max-time 20 -w '\n%{http_code}' "$URL" 2>&1) || true
+            code=$(tail -n1 <<<"$body")
+            if [ "$code" = "200" ] && grep -q '"database":"ready"' <<<"$body"; then
+              problem=""
+              break
+            fi
+            problem="HTTP $code: $(head -n1 <<<"$body" | cut -c1-200)"
+            [ "$attempt" -lt 3 ] && sleep 60
+          done
+
+          gh label create site-down --repo "$REPO" --color B60205 --description "The live site failed its uptime check" 2>/dev/null || true
+          open_issue=$(gh issue list --repo "$REPO" --label site-down --state open --json number --jq '.[0].number // empty')
+
+          if [ -z "$problem" ]; then
+            echo "Site is up."
+            if [ -n "$open_issue" ]; then
+              gh issue close "$open_issue" --repo "$REPO" --comment "Back up at $(date -u '+%Y-%m-%d %H:%M UTC'); $URL answers normally."
+            fi
+            exit 0
+          fi
+
+          echo "::error::$URL is down: $problem"
+          if [ -z "$open_issue" ]; then
+            gh issue create --repo "$REPO" --label site-down \
+              --title "Live site is down" \
+              --body "The uptime check could not reach $URL three times in a row, starting $(date -u '+%Y-%m-%d %H:%M UTC').
+
+          Last answer: $problem
+
+          This issue closes itself when the site answers again. Check Vercel's deployment logs and Supabase's status first."
+          fi
+          exit 1
