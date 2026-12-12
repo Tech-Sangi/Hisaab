@@ -78,7 +78,7 @@ jobs:
           python scripts/backup.py verify-restore "$BACKUP_FILE" --database hisaab_restore_nightly > /dev/null
           echo "Restore drill passed: checksum, record counts, balanced books and stock all match."
       - if: env.HAS_SECRETS == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: hisaab-backup-${{ github.run_id }}
           path: ${{ env.BACKUP_FILE }}
