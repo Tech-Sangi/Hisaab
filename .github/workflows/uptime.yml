@@ -1,4 +1,4 @@
-# Checks the live site every 10 minutes. When it is down (three failed tries a minute apart), it
+# Checks the live site every 6 hours. When it is down (three failed tries a minute apart), it
 # opens a GitHub issue labelled "site-down", which notifies everyone watching this repository.
 # When the site answers again, it closes that issue with a note of how long it was down.
 #
@@ -8,7 +8,7 @@
 name: Check the live site
 on:
   schedule:
-    - cron: '*/10 * * * *'
+    - cron: '0 */6 * * *'
   workflow_dispatch:
 permissions:
   contents: read
