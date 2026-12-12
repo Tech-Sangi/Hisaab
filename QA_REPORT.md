@@ -134,5 +134,5 @@ Gaps still open: deploy-time migrations on Vercel, AI insights with a real provi
 1. **BUG-019:** don't offer "Create" in the product picker unless the list has actually loaded, and say so when it failed. *Done after the audit.*
 2. **Decide on renaming categories:** either a "Rename category" action that updates every product, or a message when an edit is overridden by the existing spelling.
 3. **Make the browser tests less load-sensitive:** raise the Insights answer timeout in `workflows.spec.ts:66` above 5 seconds, and stop `workflows.spec.ts:282` leaving "quintal" in the demo company.
-4. **Reversing transfers and money moves:** decide whether a reverse action is needed, or keep "record the opposite move" and say so on the screen.
-5. **Negative cash after a money move:** decide whether moving more cash than a warehouse holds should be refused, as moving more stock than it holds already is.
+4. **Reversing transfers and money moves:** decide whether a reverse action is needed, or keep "record the opposite move" and say so on the screen. *Done after the audit: Reverse money move, and Send the goods back for a transfer.*
+5. **Negative cash after a money move:** decide whether moving more cash than a warehouse holds should be refused, as moving more stock than it holds already is. *Done after the audit: refused for cash in hand; a bank account may still go overdrawn.*

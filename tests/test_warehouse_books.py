@@ -48,6 +48,8 @@ def two_warehouses(client, trading):
     pkr = client.post("/api/v1/warehouses", json={"name": "Pokhara warehouse", "branch": "Pokhara"}).json()["id"]
     for warehouse in (ktm, pkr):
         post(client, {"kind": "opening_stock", "date": t["date"], "warehouse_id": warehouse, "lines": [{"product_id": t["product"], "quantity": "20", "unit_price": "215"}]})
+        # Cash on hand to move: a warehouse can't hand over cash its books don't show.
+        post(client, {"kind": "opening_balance", "date": t["date"], "warehouse_id": warehouse, "entries": [{"account": "1000", "debit": "20000"}, {"account": "3000", "credit": "20000"}]})
     return {**t, "ktm": ktm, "pkr": pkr}
 
 
@@ -191,7 +193,8 @@ def import_opening(client, day, **extra):
 
 def opening_warehouses(client):
     with client.app.state.session_factory() as db:
-        doc = db.scalar(select(m.Document).where(m.Document.kind == "opening_balance"))
+        # The import just committed: the fixture's opening cash came first.
+        doc = db.scalar(select(m.Document).where(m.Document.kind == "opening_balance").order_by(m.Document.created_at.desc()).limit(1))
         journal = db.scalar(select(m.Journal).where(m.Journal.document_id == doc.id))
         return doc.warehouse_id, {x.warehouse_id for x in db.scalars(select(m.LedgerLine).where(m.LedgerLine.journal_id == journal.id))}
 
