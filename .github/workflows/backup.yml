@@ -46,7 +46,7 @@ jobs:
       - if: env.HAS_SECRETS != 'true'
         run: echo "::notice::Backups are not set up yet. Add PRODUCTION_DATABASE_URL and BACKUP_ENCRYPTION_KEY as repository secrets."
       - if: env.HAS_SECRETS == 'true'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - if: env.HAS_SECRETS == 'true'
         uses: actions/setup-python@v5
         with: { python-version: '3.11' }
