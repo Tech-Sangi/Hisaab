@@ -677,20 +677,32 @@ def create_app(database_url=None, testing=False, registration_enabled=None, stat
 
     @app.post("/api/v1/documents/{doc_id}/reverse", response_model=s.DocumentOut)
     def reverse_payment(doc_id: str, db: DB, user: USER, idempotency_key: str = Header(default="")):
-        """Undo a posted receipt or payment (a bounced cheque, a payment entered twice). Posts a linked
-        reversal journal dated today; any invoice the payment settled becomes due again."""
+        """Undo a posted receipt or payment (a bounced cheque, a payment entered twice), money move or
+        stock transfer, dated today. Money is undone by a linked reversal journal, and any invoice the
+        payment settled becomes due again. A stock transfer is undone by a linked transfer that sends
+        the same goods back."""
         a.tenant_lock(db, user.tenant_id)
-        original = sc.workable(db, user, doc_id)
+        original = sc.readable(db, user, doc_id)
         prior = db.scalar(select(m.Idempotency).where(m.Idempotency.tenant_id == user.tenant_id, m.Idempotency.key == idempotency_key)) if idempotency_key else None
         if prior:
             done = a.owned(db, m.Document, prior.result_id, user.tenant_id)
             if done.reference_id != original.id:
                 raise HTTPException(409, "This idempotency key belongs to a different operation")
             return a.serialize_doc(db, done, user)
-        if original.kind not in {"receipt", "payment"} or original.status != "posted":
-            raise HTTPException(422, "Only a posted receipt or payment can be reversed here")
+        if original.kind not in a.REVERSIBLE or original.status != "posted":
+            raise HTTPException(422, "Only a posted receipt, payment, money move or stock transfer can be reversed here")
         if a.reversal_of(db, original):
             raise HTTPException(409, "This has already been reversed")
+        if original.kind == "transfer":
+            sent = original.payload.get("lines", [])
+            data = s.DocumentIn(kind="transfer", date=today(), reference_id=original.id, warehouse_id=original.payload.get("destination_id"),
+                                destination_id=original.warehouse_id, notes=f"Reversal of {original.number}",
+                                lines=[s.Item(product_id=x["product_id"], quantity=x["quantity"]) for x in sent])
+            sc.check_input(db, user, data)  # the goods leave the destination: staff there may send them back
+            draft = a.create_document(db, user, data, settings.tax_billing_enabled)
+            db.flush()
+            return a.serialize_doc(db, a.post_document(db, user, draft.id, idempotency_key, settings.tax_billing_enabled), user)
+        sc.refuse_elsewhere(db, user, original.warehouse_id)
         journal = db.scalar(select(m.Journal).where(m.Journal.tenant_id == user.tenant_id, m.Journal.document_id == original.id))
         lines = db.scalars(select(m.LedgerLine).where(m.LedgerLine.tenant_id == user.tenant_id, m.LedgerLine.journal_id == journal.id)).all()
         data = s.DocumentIn(kind="journal", date=today(), reference_id=original.id, notes=f"Reversal of {original.number}",

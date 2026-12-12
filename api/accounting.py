@@ -104,9 +104,41 @@ def reversal_query(tenant_id, as_of=None):
     return query.where(m.Document.date <= as_of) if as_of else query
 
 
+REVERSIBLE = {"receipt", "payment", "cash_transfer", "transfer"}
+
+
 def reversal_of(db, doc):
-    """The posted journal that reverses this document, if any."""
-    return db.scalar(select(m.Document.id).where(m.Document.tenant_id == doc.tenant_id, m.Document.kind == "journal", m.Document.status == "posted", m.Document.reference_id == doc.id))
+    """The posted document that undoes this one, if any: a linked reversal journal, or for a stock
+    transfer, the transfer that sent the goods back."""
+    kind = "transfer" if doc.kind == "transfer" else "journal"
+    return db.scalar(select(m.Document.id).where(m.Document.tenant_id == doc.tenant_id, m.Document.kind == kind, m.Document.status == "posted", m.Document.reference_id == doc.id))
+
+
+def reversals_of(db, tenant_id, docs):
+    """reversal_of for many documents at once, keyed by the original's id."""
+    found = {}
+    for kind, originals in (("journal", [d.id for d in docs if d.kind in REVERSIBLE - {"transfer"}]), ("transfer", [d.id for d in docs if d.kind == "transfer"])):
+        if originals:
+            found |= dict(db.execute(select(m.Document.reference_id, m.Document.id).where(m.Document.tenant_id == tenant_id, m.Document.kind == kind, m.Document.status == "posted", m.Document.reference_id.in_(originals))).all())
+    return found
+
+
+def check_cash_floor(db, tenant_id, lines):
+    """A warehouse can't hand over more cash than its books say it holds, just as it can't send out
+    more stock than it has. Bank accounts may go overdrawn; only cash in hand is checked."""
+    change = {}
+    for x in lines:
+        if x["account"] == "1000":
+            change[x["warehouse_id"]] = change.get(x["warehouse_id"], ZERO) + money(x["debit"]) - money(x["credit"])
+    for warehouse_id, delta in change.items():
+        if delta >= 0:
+            continue
+        held = money(D(str(db.scalar(select(func.coalesce(func.sum(m.LedgerLine.debit - m.LedgerLine.credit), 0))
+                                     .where(m.LedgerLine.tenant_id == tenant_id, m.LedgerLine.account == "1000", m.LedgerLine.warehouse_id == warehouse_id)) or 0)))
+        if held + delta < 0:
+            name = warehouse_names(db, [warehouse_id]).get(warehouse_id, "This warehouse")
+            raise HTTPException(422, f"{name} has Rs {max(held, ZERO):,.2f} cash in hand in its books, so it can't hand over Rs {-delta:,.2f}. "
+                                     "Record the cash it received first, or move less.")
 
 
 def outstanding_many(db, tenant_id, docs, as_of=None):
@@ -149,8 +181,7 @@ def serialize_docs(db, docs, user):
     owed = outstanding_many(db, user.tenant_id, docs)
     contact_ids = {doc.contact_id for doc in docs if doc.contact_id}
     contacts = {c.id: c for c in db.scalars(select(m.Contact).where(m.Contact.tenant_id == user.tenant_id, m.Contact.id.in_(contact_ids)))} if contact_ids else {}
-    payments = [doc.id for doc in docs if doc.kind in {"receipt", "payment"} and doc.status == "posted"]
-    reversals = dict(db.execute(select(m.Document.reference_id, m.Document.id).where(m.Document.tenant_id == user.tenant_id, m.Document.kind == "journal", m.Document.status == "posted", m.Document.reference_id.in_(payments))).all()) if payments else {}
+    reversals = reversals_of(db, user.tenant_id, [doc for doc in docs if doc.kind in REVERSIBLE and doc.status == "posted"])
     return [serialize_doc(db, doc, user, owed=owed[doc.id], contacts=contacts, reversals=reversals) for doc in docs]
 
 
@@ -176,7 +207,7 @@ def serialize_doc(db, doc, user, owed=None, contacts=None, reversals=None):
         links["converted_to"] = {"id": invoice.id, "number": invoice.number, "status": invoice.status} if invoice else None
         if financial:
             links["advance_paid"] = str(money(sum((r.total for r in advances_for(db, doc)), ZERO)))
-    if doc.kind in {"receipt", "payment"} and doc.status == "posted":
+    if doc.kind in REVERSIBLE and doc.status == "posted":
         links["reversed_by"] = reversals.get(doc.id) if reversals is not None else reversal_of(db, doc)
     return {**links, "id": doc.id, "kind": doc.kind, "date": doc.date.isoformat(), "due_date": doc.due_date.isoformat() if doc.due_date else None,
             "contact_id": doc.contact_id, "contact_name": contact.name if contact else None,
@@ -353,6 +384,22 @@ def apply_advances(db, user, doc):
         audit(db, user, "advance.applied", invoice.id, {"receipt": receipt.number, "amount": str(amount)})
 
 
+def check_transfer_reversal(db, tenant_id, doc, data, original):
+    """A transfer linked to another one sends the same goods back: from where they went to where
+    they came from, in the same quantities, once. Moving them back still needs the stock there."""
+    if original.kind != "transfer" or original.status != "posted":
+        raise HTTPException(422, "Only a posted stock transfer can be sent back")
+    if original.reference_id:
+        raise HTTPException(422, "This transfer already sends goods back. Make a new transfer instead.")
+    if reversal_of(db, original):
+        raise HTTPException(409, "This has already been reversed")
+    sent = original.payload.get("lines", [])
+    back = {(x.product_id, x.unit, x.quantity) for x in data.lines}
+    if (doc.warehouse_id != original.payload.get("destination_id") or data.destination_id != original.warehouse_id
+            or back != {(x["product_id"], "base", D(x["quantity"])) for x in sent} or len(data.lines) != len(sent)):
+        raise HTTPException(422, "A reversal must send exactly the same goods back to where they came from")
+
+
 def post_document(db, user, doc_id, key, tax_enabled=False):
     tenant = tenant_lock(db, user.tenant_id)
     doc = owned(db, m.Document, doc_id, tenant.id)
@@ -414,6 +461,8 @@ def post_document(db, user, doc_id, key, tax_enabled=False):
         # Reject billing after an unbilled return; the remaining quantity needs a new receipt.
         if db.scalar(select(m.Document.id).where(m.Document.tenant_id == tenant.id, m.Document.reference_id == reference.id, m.Document.kind == "purchase_return", m.Document.status == "posted")):
             raise HTTPException(409, "This receipt has returns. Resolve with your accountant before billing.")
+    if doc.kind == "transfer" and reference:
+        check_transfer_reversal(db, tenant.id, doc, data, reference)
     financial_lines = []
 
     def entry(account, debit=ZERO, credit=ZERO, contact_id=None, warehouse_id=None):
@@ -589,9 +638,11 @@ def post_document(db, user, doc_id, key, tax_enabled=False):
     elif doc.kind in {"journal", "opening_balance"}:
         if len(data.entries) < 2:
             raise HTTPException(422, "A journal needs at least two entries")
+        # Undoing a money move between warehouses mirrors its 1900 lines; the exact-reversal check below holds it to that.
+        mirrors_move = doc.kind == "journal" and reference is not None and reference.kind == "cash_transfer"
         for item in data.entries:
             # "Between warehouses" (1900) is only for the Advanced style; Simple users never see it.
-            if item.account not in ACCOUNTS or (item.debit and item.credit) or (item.account == "1900" and not tenant.advanced_accounting):
+            if item.account not in ACCOUNTS or (item.debit and item.credit) or (item.account == "1900" and not tenant.advanced_accounting and not mirrors_move):
                 raise HTTPException(422, "Choose a valid account and a debit or credit per line")
             if item.account == "1200":
                 raise HTTPException(422, "Use stock documents to change inventory, preserving ledger reconciliation")
@@ -600,8 +651,8 @@ def post_document(db, user, doc_id, key, tax_enabled=False):
             entry(item.account, item.debit, item.credit, item.contact_id, item.warehouse_id)
         total = sum((x["debit"] for x in financial_lines), ZERO)
         if doc.kind == "journal" and reference:
-            if reference.kind not in {"journal", "receipt", "payment"} or reference.status != "posted":
-                raise HTTPException(422, "Only a posted journal, receipt or payment can be reversed with a linked journal")
+            if reference.kind not in {"journal", "receipt", "payment", "cash_transfer"} or reference.status != "posted":
+                raise HTTPException(422, "Only a posted journal, receipt, payment or money move can be reversed with a linked journal")
             old_journal = db.scalar(select(m.Journal).where(m.Journal.document_id == reference.id, m.Journal.tenant_id == tenant.id))
             old_lines = db.scalars(select(m.LedgerLine).where(m.LedgerLine.journal_id == old_journal.id, m.LedgerLine.tenant_id == tenant.id)).all()
             normalize = lambda rows: sorted((x["account"], str(money(x["debit"])), str(money(x["credit"])), x.get("contact_id") or "") for x in rows)
@@ -615,6 +666,8 @@ def post_document(db, user, doc_id, key, tax_enabled=False):
     if sum((x["debit"] for x in financial_lines), ZERO) != sum((x["credit"] for x in financial_lines), ZERO):
         raise HTTPException(422, "Journal debits must equal credits")
     check_warehouse_balance(financial_lines, db)
+    if doc.kind == "cash_transfer" or (doc.kind == "journal" and reference and reference.kind == "cash_transfer"):
+        check_cash_floor(db, tenant.id, financial_lines)
     if doc.kind not in {"quotation", "purchase_order", "transfer"} and not financial_lines:
         raise HTTPException(422, "This transaction has no financial value")
     fy = fiscal_year(doc.date)

@@ -1269,7 +1269,7 @@
     "/api/v1/documents/{doc_id}/reverse": {
       "post": {
         "summary": "Reverse Payment",
-        "description": "Undo a posted receipt or payment (a bounced cheque, a payment entered twice). Posts a linked\nreversal journal dated today; any invoice the payment settled becomes due again.",
+        "description": "Undo a posted receipt or payment (a bounced cheque, a payment entered twice), money move or\nstock transfer, dated today. Money is undone by a linked reversal journal, and any invoice the\npayment settled becomes due again. A stock transfer is undone by a linked transfer that sends\nthe same goods back.",
         "operationId": "reverse_payment_api_v1_documents__doc_id__reverse_post",
         "parameters": [
           {

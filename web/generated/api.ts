@@ -529,8 +529,10 @@ export interface paths {
         put?: never;
         /**
          * Reverse Payment
-         * @description Undo a posted receipt or payment (a bounced cheque, a payment entered twice). Posts a linked
-         *     reversal journal dated today; any invoice the payment settled becomes due again.
+         * @description Undo a posted receipt or payment (a bounced cheque, a payment entered twice), money move or
+         *     stock transfer, dated today. Money is undone by a linked reversal journal, and any invoice the
+         *     payment settled becomes due again. A stock transfer is undone by a linked transfer that sends
+         *     the same goods back.
          */
         post: operations["reverse_payment_api_v1_documents__doc_id__reverse_post"];
         delete?: never;
