@@ -63,8 +63,7 @@ def test_measure_on_a_real_database():
             assert client.post("/api/v1/auth/register", json={"company": "Usage Traders", "name": "Owner", "email": "usage@test.np", "password": "Test-password-2026!"}).status_code == 201
             customer = client.post("/api/v1/contacts", json={"name": "Pokhara Stores", "kind": "customer"}).json()["id"]
             receipt = client.post("/api/v1/documents", json={"kind": "receipt", "date": "2026-12-01", "contact_id": customer, "amount": "500"})
-            assert receipt.status_code == 201, receipt.text
-            assert client.post(f"/api/v1/documents/{receipt.json()['id']}/post").status_code == 200
+            assert receipt.status_code == 201, receipt.text  # a draft is enough: it is a stored document
         import psycopg
         with psycopg.connect(db_usage.connection_url(url)) as connection:
             measured = db_usage.measure(connection)

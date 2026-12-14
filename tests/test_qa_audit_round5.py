@@ -15,6 +15,7 @@ from io import BytesIO
 import pytest
 from fastapi.testclient import TestClient
 from pypdf import PdfReader
+from api.calendar import today as nepal_today  # the app dates by Nepal time; CI runs in UTC
 from sqlalchemy import select
 
 from tests.test_qa_audit import second_company
@@ -325,7 +326,7 @@ def test_reversal_respects_a_locked_period_by_dating_today(client, two_warehouse
     w = two_warehouses
     move = posted(client, {"kind": "cash_transfer", "date": w["date"], "warehouse_id": w["pkr"], "destination_id": w["ktm"], "from_account": "1000", "to_account": "1000", "amount": "500"})
     r = reverse(client, move["id"])
-    assert r.status_code == 200 and r.json()["date"] == date.today().isoformat(), r.text
+    assert r.status_code == 200 and r.json()["date"] == nepal_today().isoformat(), r.text
 
 
 @PG
