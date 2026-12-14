@@ -60,6 +60,24 @@ PAGE_HEADERS = {
 }
 
 
+def bearer_token(request):
+    """The session token the mobile app sends as `Authorization: Bearer <token>`."""
+    header = request.headers.get("authorization", "")
+    return header[7:].strip() if header[:7].lower() == "bearer " else ""
+
+
+def bearer_only(request):
+    return bool(bearer_token(request)) and "hisaab_session" not in request.cookies
+
+
+def session_token(request):
+    return bearer_token(request) or request.cookies.get("hisaab_session")
+
+
+def is_mobile(request):
+    return request.headers.get("x-hisaab-client", "").lower() == "mobile"
+
+
 def allowed_origins(base_url):
     """This server, the configured public address, and the Vite dev server only for a local install."""
     origins = {base_url.rstrip("/"), settings.app_url.rstrip("/")}
@@ -100,7 +118,11 @@ def create_app(database_url=None, testing=False, registration_enabled=None, stat
         started, request_id = time.monotonic(), secrets.token_hex(8)
         if request.method not in {"GET", "HEAD", "OPTIONS"}:
             origin = request.headers.get("origin")
-            if origin and origin not in allowed_origins(str(request.base_url)) or request.headers.get("sec-fetch-site") == "cross-site":
+            # A request signed in with a Bearer token (the mobile app) carries no ambient credential a
+            # third-party page could borrow, so the cross-site check that protects the cookie isn't needed.
+            if bearer_only(request):
+                pass
+            elif origin and origin not in allowed_origins(str(request.base_url)) or request.headers.get("sec-fetch-site") == "cross-site":
                 return JSONResponse({"detail": "Cross-origin writes are not allowed"}, status_code=403)
             if int(request.headers.get("content-length", "0") or 0) > 2_500_000:
                 return JSONResponse({"detail": "Request is too large"}, status_code=413)
@@ -147,7 +169,7 @@ def create_app(database_url=None, testing=False, registration_enabled=None, stat
     DB = Annotated[Session, Depends(db_session, scope="function")]
 
     def current_user(request: Request, db: DB):
-        return authenticated(db, request.cookies.get("hisaab_session"))
+        return authenticated(db, session_token(request))
 
     USER = Annotated[m.User, Depends(current_user)]
 
@@ -204,6 +226,14 @@ def create_app(database_url=None, testing=False, registration_enabled=None, stat
             if limits[kind].blocked(key):
                 raise HTTPException(429, "Too many attempts. Try again in 15 minutes.", headers={"Retry-After": str(limits[kind].retry_after())})
 
+    def start_session(request, response, db, user):
+        """The browser gets an HttpOnly cookie. The mobile app (X-Hisaab-Client: mobile) gets the token in
+        the body instead, keeps it in the phone's secure storage and sends it as a Bearer token."""
+        if is_mobile(request):
+            return {**user_info(db, user), "session_token": new_session(db, user, settings.mobile_session_hours)}
+        session_cookie(response, new_session(db, user, settings.session_hours))
+        return user_info(db, user)
+
     def session_cookie(response, token):
         response.set_cookie("hisaab_session", token, max_age=settings.session_hours * 3600, httponly=True, secure=settings.cookie_secure and not testing, samesite="strict", path="/")
 
@@ -233,8 +263,7 @@ def create_app(database_url=None, testing=False, registration_enabled=None, stat
             user = create_company(db, data)
         except CompanyExists:
             raise HTTPException(409, "A conflicting record already exists. Refresh and check for duplicates.")
-        session_cookie(response, new_session(db, user, settings.session_hours))
-        return user_info(db, user)
+        return start_session(request, response, db, user)
 
     @app.get("/api/v1/auth/challenge")
     def auth_challenge(request: Request, response: Response):
@@ -255,12 +284,11 @@ def create_app(database_url=None, testing=False, registration_enabled=None, stat
             limits["account"].fail(account)
             raise HTTPException(401, "Email or password is incorrect")
         limits["account"].clear(account)
-        session_cookie(response, new_session(db, user, settings.session_hours))
-        return user_info(db, user)
+        return start_session(request, response, db, user)
 
     @app.post("/api/v1/auth/logout")
     def logout(request: Request, response: Response, db: DB):
-        token = request.cookies.get("hisaab_session")
+        token = session_token(request)
         if token:
             auth = db.get(m.AuthSession, hashlib.sha256(token.encode()).hexdigest())
             if auth:
@@ -457,9 +485,39 @@ def create_app(database_url=None, testing=False, registration_enabled=None, stat
         if data.new_password == data.current_password:
             raise HTTPException(400, "Choose a new password that differs from the current one")
         user.password_hash = password_hash(data.new_password)
-        end_sessions(db, user.id, keep=request.cookies.get("hisaab_session"))
+        end_sessions(db, user.id, keep=session_token(request))
         a.audit(db, user, "user.password_changed", user.id)
         return {"changed": True}
+
+    @app.post("/api/v1/me/delete")
+    def delete_account(data: s.AccountDelete, request: Request, response: Response, db: DB, user: USER):
+        """Delete the signed-in person's account (Google Play requires this in the app). Their name, email
+        and password are erased and every session ends, so the email can be used again. The company's
+        books stay: posted transactions are business records the law expects a firm to keep, and other
+        team members may still rely on them. The last Owner of a team must hand over first."""
+        refuse_if_blocked(("password", user.id))
+        if not verify_password(data.password, user.password_hash):
+            limits["password"].fail(user.id)
+            raise HTTPException(400, "Your password is incorrect")
+        limits["password"].clear(user.id)
+        a.tenant_lock(db, user.tenant_id)
+        db.refresh(user)
+        others = db.scalars(select(m.User).where(m.User.tenant_id == user.tenant_id, m.User.id != user.id, m.User.active == True)).all()
+        if user.role == "Owner" and others and not any(x.role == "Owner" for x in others):
+            raise HTTPException(409, "You are the only Owner. Make another team member an Owner first, then delete your account.")
+        a.audit(db, user, "user.deleted", user.id, {"company_closed": not others})
+        user.name, user.email = "Deleted user", f"deleted-{user.id}@deleted.invalid"
+        user.password_hash, user.active, user.warehouse_id = password_hash(secrets.token_urlsafe(32)), False, None
+        db.execute(delete(m.PasswordResetToken).where(m.PasswordResetToken.user_id == user.id))
+        end_sessions(db, user.id)
+        response.delete_cookie("hisaab_session", path="/")
+        return {"deleted": True, "company_closed": not others}
+
+    @app.get("/api/v1/changes")
+    def changes(db: DB, user: USER):
+        """A number that goes up with every change to the company's records. The web app and the mobile
+        app poll it and refresh what they show when it moves, so a sale entered on one appears on the other."""
+        return {"version": db.scalar(select(m.Tenant.data_version).where(m.Tenant.id == user.tenant_id)) or 0}
 
     @app.get("/api/v1/contacts")
     def contacts(db: DB, user: USER, warehouse: WAREHOUSE):

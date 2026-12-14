@@ -3,7 +3,7 @@ from datetime import timedelta
 from decimal import Decimal, ROUND_HALF_UP
 from fastapi import HTTPException
 from pydantic import ValidationError
-from sqlalchemy import select, func
+from sqlalchemy import select, func, update
 from . import models as m
 from .calendar import fiscal_year, today, calendar_info
 from .schemas import DocumentIn
@@ -97,6 +97,8 @@ def tenant_lock(db, tenant_id):
 
 def audit(db, user, action, record_id, details=None):
     db.add(m.Audit(tenant_id=user.tenant_id, user_id=user.id, action=action, record_id=record_id, details=details or {}))
+    # Every write is audited, so this is the one place that tells other devices something changed.
+    db.execute(update(m.Tenant).where(m.Tenant.id == user.tenant_id).values(data_version=m.Tenant.data_version + 1))
 
 
 def reversal_query(tenant_id, as_of=None):

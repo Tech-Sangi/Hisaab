@@ -10,6 +10,7 @@ import { PageSkeleton, TopProgress, track } from './progress';
 import { humanCheckHeaders, prepareHumanCheck } from './humancheck';
 import { Overview } from './overview';
 import { NotificationBell } from './bell';
+import { useLiveSync } from './livesync';
 import { BackupProvider } from './backup';
 import '@fontsource-variable/plus-jakarta-sans/index.css';
 import '@fontsource-variable/anek-devanagari/standard.css';
@@ -253,6 +254,7 @@ function Shell() {
     return () => { if (!idle) window.clearTimeout(id); };
   }, []);
   useEffect(() => { const update = () => setOnline(navigator.onLine); window.addEventListener('online', update); window.addEventListener('offline', update); return () => { window.removeEventListener('online', update); window.removeEventListener('offline', update); }; }, []);
+  useLiveSync(me.tenant_id);
   const finance = ['Owner', 'Accountant', 'Viewer'].includes(me.role);
   const allowed = nav.filter(([path]) => finance || !['/', '/accounting', '/reports', '/insights', ...(me.role === 'Warehouse' ? ['/sales', '/jobs', '/contacts'] : ['/purchases'])].includes(path));
   // Pages outside a role's menu send people to their own start page instead of a refusal.
