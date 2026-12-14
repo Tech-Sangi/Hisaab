@@ -5,7 +5,7 @@ import type { Summary } from '../../lib/api';
 import { addDays, num } from '../../lib/format';
 import { useApp } from '../../lib/session';
 import { Txt, useDateLabel } from '../../ui/kit';
-import { space } from '../../ui/theme';
+import { fonts, space } from '../../ui/theme';
 
 const short = (v: number) => v >= 100000 ? `${num(Math.round(v / 10000) / 10)}L` : v >= 1000 ? `${num(Math.round(v / 100) / 10)}k` : num(Math.round(v), 0);
 
@@ -22,7 +22,7 @@ function pill(x: number, w: number, base: number, h: number) {
  * discounts need a look. Drawn with react-native-svg, sized to the card.
  */
 export function SalesCostChart({ history, start, end }: { history: Summary['history']; start: string; end: string }) {
-  const { colors, t, me } = useApp();
+  const { colors, t, me, language } = useApp();
   const [width, setWidth] = useState(0);
   const last = end < me.today ? end : me.today;
   const firstLabel = useDateLabel(start, false);
@@ -53,7 +53,7 @@ export function SalesCostChart({ history, start, end }: { history: Summary['hist
     <View accessible accessibilityRole="image" accessibilityLabel={label} onLayout={e => setWidth(e.nativeEvent.layout.width)} style={{ height }}>
       {width > 0 && <Svg width={width} height={height}>
         {[0.5, 1].map(f => <Line key={f} x1={left} x2={right} y1={y(ceil * f)} y2={y(ceil * f)} stroke={colors.rule} strokeWidth={1}/>)}
-        {[0.5, 1].map(f => <SvgText key={`l${f}`} x={left - 6} y={y(ceil * f) + 4} fontSize={10.5} fill={colors.muted} textAnchor="end">{short(ceil * f)}</SvgText>)}
+        {[0.5, 1].map(f => <SvgText key={`l${f}`} x={left - 6} y={y(ceil * f) + 4} fontSize={10.5} fontFamily={fonts[language].regular} fill={colors.muted} textAnchor="end">{short(ceil * f)}</SvgText>)}
         <Line x1={left} x2={right} y1={base} y2={base} stroke={colors.rule2} strokeWidth={1}/>
         {days.map((d, i) => {
           const cx = left + slot * i + slot / 2;

@@ -4,7 +4,7 @@ import Svg, { G, Line, Rect, Text as SvgText } from 'react-native-svg';
 import { npr, nprShort } from '../../lib/format';
 import { useApp } from '../../lib/session';
 import { Txt } from '../../ui/kit';
-import { radius, space } from '../../ui/theme';
+import { fonts, radius, space } from '../../ui/theme';
 
 /* The website's chart colours (web/style.css .b0-.b4, .p0-.p5, .wf-bar), so a report reads the same on both. */
 export function useChartColors() {
@@ -23,9 +23,10 @@ const short = (v: number) => nprShort(v).replace('Rs. ', '');
 /* Waterfall: a starting total, what added to or took from it, and where it ended. */
 export type Step = { key: string; label: string; value: number; kind: 'total' | 'up' | 'down' };
 export function Waterfall({ steps, label, zoom = false }: { steps: Step[]; label: string; zoom?: boolean }) {
-  const { colors, t } = useApp();
+  const { colors, t, language } = useApp();
   const c = useChartColors();
   const [w, setW] = useState(0);
+  const font = fonts[language];
   if (!steps.length) return null;
   let level = 0;
   const bars = steps.map(s => {
@@ -48,7 +49,7 @@ export function Waterfall({ steps, label, zoom = false }: { steps: Step[]; label
     accessibilityLabel={`${label}: ${steps.map(s => `${s.label} ${npr(s.value)}`).join(', ')}`}>
     {w > 0 && <Svg width={w} height={h}>
       <Line x1={0} x2={w} y1={y(Math.max(lo, 0))} y2={y(Math.max(lo, 0))} stroke={colors.rule2} strokeWidth={1}/>
-      {lo > 0 && <SvgText x={0} y={12} fontSize={11} fill={colors.muted}>{t('Scale starts at', 'स्केल सुरु')} {short(lo)}</SvgText>}
+      {lo > 0 && <SvgText x={0} y={12} fontSize={11} fontFamily={font.regular} fill={colors.muted}>{t('Scale starts at', 'स्केल सुरु')} {short(lo)}</SvgText>}
       {bars.map((b, i) => {
         const cx = slot * i + slot / 2;
         const y1 = y(Math.max(b.from, b.to)), y2 = y(Math.min(b.from, b.to));
@@ -56,8 +57,8 @@ export function Waterfall({ steps, label, zoom = false }: { steps: Step[]; label
         return <G key={b.key}>
           {i > 0 && <Line x1={cx - slot + bw / 2} x2={cx - bw / 2} y1={y(bars[i - 1].to)} y2={y(bars[i - 1].to)} stroke={colors.muted} strokeDasharray="3 3" opacity={0.6}/>}
           <Rect x={cx - bw / 2} y={y1} width={bw} height={Math.max(y2 - y1, 2)} rx={5} fill={fill}/>
-          <SvgText x={cx} y={y1 - 6} fontSize={11} fontWeight="700" fill={colors.ink} textAnchor="middle">{b.kind === 'down' ? '−' : b.kind === 'up' ? '+' : ''}{short(Math.abs(b.value))}</SvgText>
-          {words(b.label).map((l, j) => <SvgText key={j} x={cx} y={base + 16 + j * 13} fontSize={11} fontWeight={b.kind === 'total' ? '700' : '400'} fill={b.kind === 'total' ? colors.ink : colors.muted} textAnchor="middle">{l}</SvgText>)}
+          <SvgText x={cx} y={y1 - 6} fontSize={11} fontFamily={font.bold} fill={colors.ink} textAnchor="middle">{b.kind === 'down' || (b.kind === 'total' && b.value < 0) ? '−' : b.kind === 'up' ? '+' : ''}{short(Math.abs(b.value))}</SvgText>
+          {words(b.label).map((l, j) => <SvgText key={j} x={cx} y={base + 16 + j * 13} fontSize={11} fontFamily={b.kind === 'total' ? font.bold : font.regular} fill={b.kind === 'total' ? colors.ink : colors.muted} textAnchor="middle">{l}</SvgText>)}
         </G>;
       })}
     </Svg>}
