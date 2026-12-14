@@ -28,7 +28,7 @@ export function LineCard({ index, item, product, kind, billable, vatOn, showPric
   const short = !service && stockHere !== undefined && ['sale', 'transfer', 'purchase_return'].includes(kind) && Number(item.quantity || 0) * (item.unit === 'pack' ? pack : 1) > stockHere;
   const step = (d: number) => { const next = Math.max(0, Number(item.quantity || 0) + d); onChange({ quantity: trim(next, 4) }); };
 
-  return <View style={{ backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: 1, borderColor: error ? colors.error : colors.rule2, padding: space.md, gap: space.md }}>
+  return <View style={{ backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: error ? 1.5 : 0, borderColor: colors.error, padding: space.lg, gap: space.md }}>
     <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.sm }}>
       <Pressable accessibilityRole="button" accessibilityLabel={product ? t(`Item ${index + 1}: ${product.name}. Tap to change.`, `वस्तु ${index + 1}: ${product.name}`) : t(`Choose item ${index + 1}`, `वस्तु ${index + 1} छान्नुहोस्`)} onPress={onPickProduct} style={{ flex: 1, minHeight: 44, justifyContent: 'center' }}>
         <Txt weight="bold" color={product ? colors.ink : colors.forest}>{product ? product.name : t('Choose a product', 'वस्तु छान्नुहोस्')}</Txt>

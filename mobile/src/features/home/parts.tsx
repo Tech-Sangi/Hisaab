@@ -5,16 +5,16 @@ import { Txt } from '../../ui/kit';
 import { radius, space } from '../../ui/theme';
 
 /*
- * The one lime element on Home: today's takings, stamped like the total at the foot of a bill.
- * colors.stamp is kept for money that has landed, so nothing else on this screen uses it.
+ * Today's money in, the first thing on Home. Forest green, not the lime stamp: lime stays on the bill total,
+ * so the two most important figures in the app never look alike.
  */
 export function TakingsStrip({ label, value, detail }: { label: string; value: number; detail?: string }) {
   const { colors } = useApp();
   return <View accessible accessibilityLabel={`${label}: ${npr(value)}${detail ? `. ${detail}` : ''}`}
-    style={{ backgroundColor: colors.stamp, borderRadius: radius.lg, paddingHorizontal: space.lg, paddingVertical: space.md, gap: 2 }}>
-    <Txt size="small" weight="semibold" color={colors.onStamp}>{label}</Txt>
-    <Txt size="display" weight="heavy" numeric color={colors.onStamp}>{npr(value)}</Txt>
-    {detail ? <Txt size="small" color={colors.onStamp}>{detail}</Txt> : null}
+    style={{ backgroundColor: colors.forest, borderRadius: radius.lg, paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.lg, gap: space.xs }}>
+    <Txt size="small" weight="semibold" color={colors.onForestMuted}>{label}</Txt>
+    <Txt size="hero" weight="heavy" numeric color={colors.onForest}>{npr(value)}</Txt>
+    {detail ? <Txt size="small" color={colors.onForestMuted}>{detail}</Txt> : null}
   </View>;
 }
 

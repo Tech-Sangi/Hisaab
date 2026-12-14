@@ -40,7 +40,7 @@ function NoticeCard({ item }: { item: Notice }) {
   const style = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: space.md };
   if (!href) return <Card><View style={style}>{body}</View></Card>;
   return <Pressable accessibilityRole="button" accessibilityLabel={`${high ? t('Urgent', 'जरुरी') : ''} ${title}. ${item.detail}`} onPress={() => router.push(href)}
-    style={({ pressed }) => [{ backgroundColor: colors.card, borderRadius: radius.lg, padding: space.lg, borderWidth: 1, borderColor: colors.rule2 }, style, pressed && { opacity: 0.85 }]}>
+    style={({ pressed }) => [{ backgroundColor: colors.card, borderRadius: radius.lg, padding: space.lg }, style, pressed && { opacity: 0.85 }]}>
     {body}
   </Pressable>;
 }
