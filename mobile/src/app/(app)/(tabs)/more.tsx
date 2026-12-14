@@ -23,7 +23,7 @@ export default function More() {
       { title: t('Warehouses and branches', 'गोदाम र शाखा'), detail: t('Where your stock and cash are kept', 'सामान र नगद राख्ने ठाउँ'), href: '/warehouses', icon: icon(Warehouse), show: true },
     ]],
     [t('Books', 'खाता'), [
-      { title: t('Reports', 'रिपोर्ट'), detail: t('Profit, balance sheet, VAT, who owes what', 'नाफा, वासलात, बाँकी'), href: '/reports', icon: icon(BarChart3), show: finance || me.role === 'Sales' },
+      { title: t('Reports', 'रिपोर्ट'), detail: t('Profit, balance sheet, cash flow, who owes what', 'नाफा, वासलात, नगद प्रवाह, बाँकी'), href: '/reports', icon: icon(BarChart3), show: finance || me.role === 'Sales' },
       { title: t('Accounting', 'लेखा'), detail: t('Journals, money moves, bank statement, period lock', 'जर्नल, रकम सराइ, बैंक विवरण, अवधि बन्द'), href: '/accounting', icon: icon(BookOpen), show: finance },
       { title: t('Insights', 'विश्लेषण'), detail: t('Ask a question about your numbers', 'आफ्नो हिसाबबारे प्रश्न सोध्नुहोस्'), href: '/insights', icon: icon(Lightbulb), show: finance },
     ]],

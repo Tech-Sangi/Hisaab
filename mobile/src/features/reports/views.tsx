@@ -42,7 +42,7 @@ export function ProfitLoss({ range }: { range: string }) {
       { key: 'income', label: t('Sales', 'बिक्री'), value: sum(pl.income), kind: 'total' },
       ...pl.expenses.filter(x => Number(x.amount) > 0).slice(0, 4).map(x => ({ key: x.account, label: x.name, value: Number(x.amount), kind: 'down' as const })),
       ...(pl.expenses.filter(x => Number(x.amount) > 0).length > 4 ? [{ key: 'other', label: t('Other costs', 'अन्य खर्च'), value: pl.expenses.filter(x => Number(x.amount) > 0).slice(4).reduce((s, x) => s + Number(x.amount), 0), kind: 'down' as const }] : []),
-      { key: 'net', label: t('Net profit', 'खुद नाफा'), value: Number(pl.net_profit), kind: 'total' },
+      { key: 'net', label: Number(pl.net_profit) < 0 ? t('Net loss', 'खुद नोक्सान') : t('Net profit', 'खुद नाफा'), value: Number(pl.net_profit), kind: 'total' },
     ];
     const empty = !pl.income.length && !pl.expenses.length;
     if (empty) return <Empty title={t('Nothing posted in this period', 'यस अवधिमा केही प्रविष्ट छैन')} description={t('Choose a longer period, or post a sale or an expense.', 'लामो अवधि छान्नुहोस्, वा बिक्री वा खर्च प्रविष्ट गर्नुहोस्।')}/>;

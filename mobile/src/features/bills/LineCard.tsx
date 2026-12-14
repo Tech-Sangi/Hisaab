@@ -47,7 +47,7 @@ export function LineCard({ index, item, product, kind, billable, vatOn, showPric
             <View style={{ flexDirection: 'row', alignItems: 'center', borderRadius: radius.md, borderWidth: 1, borderColor: colors.rule2, overflow: 'hidden' }}>
               <Pressable accessibilityRole="button" accessibilityLabel={t('One less', 'एक घटाउनुहोस्')} onPress={() => step(-1)} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.paper2 }}><Minus size={18} color={colors.ink}/></Pressable>
               <TextInput accessibilityLabel={t(`Quantity of item ${index + 1}`, `वस्तु ${index + 1} को परिमाण`)} value={item.quantity} onChangeText={v => onChange({ quantity: v.replace(',', '.') })} keyboardType="decimal-pad" selectTextOnFocus
-                style={{ flex: 1, height: 48, textAlign: 'center', fontSize: 18, fontFamily: fonts.en.bold, color: colors.ink, backgroundColor: colors.card }}/>
+                style={{ flex: 1, minWidth: 0, height: 48, textAlign: 'center', fontSize: 18, fontFamily: fonts.en.bold, color: colors.ink, backgroundColor: colors.card }}/>
               <Pressable accessibilityRole="button" accessibilityLabel={t('One more', 'एक थप्नुहोस्')} onPress={() => step(1)} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.paper2 }}><Plus size={18} color={colors.ink}/></Pressable>
             </View>
           </View>
