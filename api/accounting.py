@@ -2,6 +2,7 @@
 from datetime import timedelta
 from decimal import Decimal, ROUND_HALF_UP
 from fastapi import HTTPException
+from pydantic import ValidationError
 from sqlalchemy import select, func
 from . import models as m
 from .calendar import fiscal_year, today, calendar_info
@@ -173,6 +174,22 @@ def outstanding_many(db, tenant_id, docs, as_of=None):
 
 def outstanding(db, doc, as_of=None):
     return outstanding_many(db, doc.tenant_id, [doc], as_of)[doc.id]
+
+
+FIELD_NAMES = {"quantity": "quantity", "unit_price": "rate", "discount": "discount", "amount": "amount", "debit": "debit", "credit": "credit"}
+TOO_LARGE = {"decimal_max_digits", "decimal_whole_digits", "less_than_equal", "less_than"}
+
+
+def draft_problem(error):
+    """One validation error from a stored draft, in words: "the quantity on line 1 is too large"."""
+    loc = [x for x in error.get("loc", ()) if not isinstance(x, str) or x in FIELD_NAMES or x in {"lines", "entries"}]
+    field = next((FIELD_NAMES[x] for x in reversed(loc) if isinstance(x, str) and x in FIELD_NAMES), None)
+    row = next((x + 1 for x in loc if isinstance(x, int)), None)
+    where = f" on line {row}" if row else ""
+    if field and error.get("type") in TOO_LARGE:
+        return f"the {field}{where} is too large to record"
+    message = str(error.get("msg", "")).removeprefix("Value error, ")
+    return f"{message[:1].lower()}{message[1:]}{where}" if message else "it no longer passes the checks"
 
 
 def draft_preview(db, tenant_id, doc):
@@ -469,7 +486,11 @@ def post_document(db, user, doc_id, key, tax_enabled=False):
         raise HTTPException(409, "This fiscal period is locked")
     if doc.date > today():
         raise HTTPException(422, "Future transactions cannot be posted")
-    data = DocumentIn.model_validate(doc.payload)
+    try:
+        data = DocumentIn.model_validate(doc.payload)
+    except ValidationError as error:
+        # A draft saved under older rules (for example sizes before the size limit) no longer passes today's checks.
+        raise HTTPException(422, f"This draft can't be posted as it is: {draft_problem(error.errors()[0])}. Open it, correct it and save it again.")
     validate_refs(db, user, data)
     check_vat(tenant, data, tax_enabled)
     # The warehouse whose books this goes in. Still a draft, so the document may be corrected here.

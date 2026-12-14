@@ -480,6 +480,7 @@ def create_app(database_url=None, testing=False, registration_enabled=None, stat
         require(user, {"Owner", "Accountant", "Sales"})
         if user.role == "Sales" and data.kind != "customer":
             raise HTTPException(403, "Sales staff may create customer contacts only")
+        reserved_name(data.name)
         row = m.Contact(tenant_id=user.tenant_id, **data.model_dump())
         db.add(row)
         db.flush()
@@ -488,14 +489,25 @@ def create_app(database_url=None, testing=False, registration_enabled=None, stat
 
     WALK_IN = "Walk-in customer"
 
+    def is_walk_in(name: str) -> bool:
+        return " ".join(name.split()).casefold() == WALK_IN.casefold()
+
+    def reserved_name(name: str) -> None:
+        # Counter sales find the shared walk-in customer by this name, so no other contact may take it.
+        if is_walk_in(name):
+            raise HTTPException(422, "“Walk-in customer” is kept for counter sales. Choose another name for this contact.")
+
     @app.put("/api/v1/contacts/{contact_id}")
     def update_contact(contact_id: str, data: s.ContactIn, db: DB, user: USER):
         require(user, {"Owner", "Accountant", "Sales"})
         row = a.owned(db, m.Contact, contact_id, user.tenant_id)
         if user.role == "Sales" and (row.kind != "customer" or data.kind != "customer"):
             raise HTTPException(403, "Sales staff may edit customer contacts only")
-        if row.name == WALK_IN and row.kind == "customer" and (data.name != WALK_IN or data.kind != "customer"):
-            raise HTTPException(422, "The walk-in customer is shared by counter sales, so its name and type stay as they are.")
+        if row.name == WALK_IN and row.kind == "customer":
+            if data.name != WALK_IN or data.kind != "customer":
+                raise HTTPException(422, "The walk-in customer is shared by counter sales, so its name and type stay as they are.")
+        else:
+            reserved_name(data.name)
         # Once a contact has transactions, a narrower type would no longer fit some of them.
         if data.kind != row.kind and data.kind != "both" and db.scalar(select(m.Document.id).where(m.Document.tenant_id == user.tenant_id, m.Document.contact_id == row.id).limit(1)):
             raise HTTPException(422, "This contact already has transactions, so its type can only change to Customer and supplier.")
@@ -512,7 +524,20 @@ def create_app(database_url=None, testing=False, registration_enabled=None, stat
     def walk_in_contact(db: DB, user: USER):
         """The shared customer for counter sales where the buyer gives no name. Created on first use."""
         require(user, {"Owner", "Accountant", "Sales"})
-        row = db.scalar(select(m.Contact).where(m.Contact.tenant_id == user.tenant_id, m.Contact.name == WALK_IN, m.Contact.kind == "customer"))
+        # Should a company already hold a second contact with this name (renamed before the name was reserved),
+        # the real walk-in customer is the one never renamed into it, then the one created first.
+        matches = db.scalars(select(m.Contact).where(m.Contact.tenant_id == user.tenant_id, m.Contact.name == WALK_IN, m.Contact.kind == "customer")).all()
+        if len(matches) > 1:
+            ids = [x.id for x in matches]
+            history = db.scalars(select(m.Audit).where(m.Audit.tenant_id == user.tenant_id, m.Audit.record_id.in_(ids),
+                                                     m.Audit.action.in_(["contact.created", "contact.updated"]))).all()
+            renamed = {x.record_id for x in history if x.action == "contact.updated" and "name" in ((x.details or {}).get("fields") or [])}
+            created = {}
+            for x in history:
+                if x.action == "contact.created":
+                    created[x.record_id] = min(created.get(x.record_id, x.created_at), x.created_at)
+            matches.sort(key=lambda x: (x.id in renamed, x.id not in created, created.get(x.id) or 0, x.id))
+        row = matches[0] if matches else None
         if row is None:
             row = m.Contact(tenant_id=user.tenant_id, name=WALK_IN, kind="customer", credit_days=0)
             db.add(row)

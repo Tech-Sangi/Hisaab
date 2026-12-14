@@ -21,6 +21,11 @@ def plural(n, word, many=None):
     return f"{n} {word if n == 1 else many or word + 's'}"
 
 
+# What the Sales and Purchases pages list (web/transactions.tsx).
+SALES_LIST = {"sale", "quotation", "receipt", "sale_return"}
+PURCHASES_LIST = {"purchase_order", "goods_receipt", "purchase_bill", "payment", "purchase_return"}
+
+
 def notifications(db, user, warehouse_id=None):
     role, now = user.role, today()
     sales_side = role in READ_COSTS or role == "Sales"
@@ -37,7 +42,8 @@ def notifications(db, user, warehouse_id=None):
             worst = max(late, key=lambda x: Decimal(x["amount"]))
             add("overdue_receivables", "high", f"{rs(total)} overdue from {plural(len(people), 'customer')}",
                 f"Largest: {worst['contact_name'] or 'Unknown'}, {rs(worst['amount'])}, {plural(worst['days_overdue'], 'day')} late.",
-                "/reports?tab=receivables", len(late), f"{rs(total)} भाका नाघेको")
+                # Sales staff can't open Reports; Contacts lists who owes most.
+                "/reports?tab=receivables" if role in READ_COSTS else "/contacts", len(late), f"{rs(total)} भाका नाघेको")
     if role in READ_COSTS:
         soon = now + timedelta(days=7)
         bills = [x for x in aging(db, user.tenant_id, "purchase_bill", now, warehouse_id=warehouse_id) if x["due_date"] <= str(soon)]
@@ -69,8 +75,13 @@ def notifications(db, user, warehouse_id=None):
         allowed = OPERATIONS[role]
         drafts = [d for d in documents(m.Document.status == "draft") if allowed is None or d.kind in allowed]
         if drafts:
-            area = "/purchases" if all(d.kind in {"purchase_order", "goods_receipt", "purchase_bill", "purchase_return", "payment"} for d in drafts) else "/sales"
-            oldest = min(d.date for d in drafts)
+            # Sales and Purchases list their own drafts; nothing lists stock moves, expenses or journals,
+            # so for those (or a mix) the reminder opens the oldest draft itself.
+            first = min(drafts, key=lambda d: (d.date, d.created_at, d.id))
+            kinds = {d.kind for d in drafts}
+            area = ("/sales?status=draft" if kinds <= SALES_LIST else "/purchases?status=draft" if kinds <= PURCHASES_LIST
+                    else f"/documents/{first.id}")
+            oldest = first.date
             add("drafts", "normal", f"{plural(len(drafts), 'draft')} not posted yet", f"Oldest from {oldest.isoformat()}. Drafts are not in the books until posted.",
                 area, len(drafts), f"{len(drafts)} मस्यौदा प्रविष्ट बाँकी")
     if sales_side:
