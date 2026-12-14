@@ -9,7 +9,7 @@ An accounting application for Nepal’s trading and wholesale businesses, built 
 Requires Git and Docker Desktop (or Docker Engine with the Compose v2 plugin). Start Docker before running these commands. Python and Node are needed only for native development and the host-side verification/backup scripts.
 
 ```sh
-git clone https://github.com/baduneev/Hisaab.git
+git clone https://github.com/Tech-Sangi/Hisaab.git
 cd Hisaab
 ```
 
