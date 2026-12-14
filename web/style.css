@@ -1297,3 +1297,10 @@ td.row-actions .icon-button:hover { background: var(--color-mint); }
 .table-empty { margin: 0; padding: var(--space-lg); color: var(--color-muted); }
 .filter-note { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0; padding: var(--space-xs) var(--space-lg); border-bottom: 1px solid var(--color-rule); background: var(--color-cotton); font-size: 0.875rem; }
 .filter-note .text-button { min-height: 44px; }
+
+/* Delete my account: set apart from the rest of the account page so nobody reaches it by accident. */
+.danger-panel { border-color: var(--color-error); }
+.danger-panel h2 { color: var(--color-error); }
+.danger-panel ul { margin: 0 0 var(--space-md); padding-left: 1.2em; line-height: 1.6; }
+.button.danger, .button.danger:hover { background: var(--color-error); border-color: var(--color-error); color: #fff; }
+.button.danger:disabled { opacity: .55; }

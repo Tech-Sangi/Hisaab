@@ -1,0 +1,15 @@
+/* Plain reading pages (privacy, account deletion). A separate file because the site's CSP blocks inline styles. */
+:root { color-scheme: light dark; --paper: #ecf4e8; --card: #ffffff; --ink: #163a2b; --muted: #4c6658; --forest: #1f5f41; --rule: #c9d9c2; }
+@media (prefers-color-scheme: dark) { :root { --paper: #0f1f18; --card: #16291f; --ink: #e4efe6; --muted: #a8bcae; --forest: #8fd3a8; --rule: #2a4235; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.65 "Plus Jakarta Sans", system-ui, sans-serif; }
+main { max-width: 44rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+header { display: flex; align-items: center; gap: .75rem; margin-bottom: 1.5rem; }
+header img { width: 40px; height: 40px; }
+header a { color: var(--ink); font-weight: 700; text-decoration: none; font-size: 1.15rem; }
+h1 { font-size: 1.9rem; line-height: 1.2; margin: 0 0 .25rem; }
+h2 { font-size: 1.2rem; margin: 2rem 0 .5rem; padding-bottom: .25rem; border-bottom: 2px solid var(--ink); }
+p, li { max-width: 70ch; }
+.meta { color: var(--muted); font-size: .95rem; margin: 0 0 1.5rem; }
+.steps { background: var(--card); border: 1px solid var(--rule); border-radius: 14px; padding: 1rem 1.25rem 1rem 2.5rem; }
+a { color: var(--forest); }

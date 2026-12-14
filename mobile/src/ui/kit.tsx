@@ -1,0 +1,346 @@
+import { useEffect, useMemo, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
+import {
+  ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet,
+  Switch as RNSwitch, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
+import type { UseQueryResult } from '@tanstack/react-query';
+import { AlertTriangle, Check, ChevronDown, ChevronLeft, ChevronRight, Info, Search, X } from 'lucide-react-native';
+import * as Haptics from 'expo-haptics';
+import { useSession } from '../lib/session';
+import { api, ApiError } from '../lib/api';
+import { adLabel, bsLabel, npr } from '../lib/format';
+import { fonts, radius, space, type as scale } from './theme';
+import { useQuery } from '@tanstack/react-query';
+
+type Weight = 'regular' | 'medium' | 'semibold' | 'bold' | 'heavy';
+type Size = keyof typeof scale;
+
+/* Text in the right family for the language. Figures stay in Plus Jakarta Sans so money lines up. */
+export function Txt({ children, size = 'body', weight = 'regular', color, style, numeric, numberOfLines, center, selectable, accessibilityRole }: {
+  children: ReactNode; size?: Size; weight?: Weight; color?: string; style?: StyleProp<TextStyle>; numeric?: boolean; numberOfLines?: number; center?: boolean; selectable?: boolean; accessibilityRole?: 'header' | 'text' | 'link';
+}) {
+  const { language, colors } = useSession();
+  const family = fonts[numeric ? 'en' : language][weight];
+  const s = scale[size];
+  return <Text accessibilityRole={accessibilityRole} selectable={selectable} numberOfLines={numberOfLines} maxFontSizeMultiplier={1.6}
+    style={[{ fontFamily: family, fontSize: s.size, lineHeight: language === 'ne' && !numeric ? s.line + 4 : s.line, color: color ?? colors.ink }, numeric && { fontVariant: ['tabular-nums'] }, center && { textAlign: 'center' }, style]}>{children}</Text>;
+}
+
+export function Screen({ children, refreshing, onRefresh, padded = true, footer, scroll = true, keyboard = false }: {
+  children: ReactNode; refreshing?: boolean; onRefresh?: () => void; padded?: boolean; footer?: ReactNode; scroll?: boolean; keyboard?: boolean;
+}) {
+  const { colors } = useSession();
+  const insets = useSafeAreaInsets();
+  const body = scroll
+    ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[padded && { padding: space.lg, gap: space.lg }, { paddingBottom: (footer ? space.lg : insets.bottom + space.xxl) }]}
+        refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={colors.forest} colors={[colors.forest]}/> : undefined}>{children}</ScrollView>
+    : <View style={[{ flex: 1 }, padded && { padding: space.lg }]}>{children}</View>;
+  const content = <View style={{ flex: 1, backgroundColor: colors.paper }}>{body}{footer && <View style={{ paddingBottom: insets.bottom }}>{footer}</View>}</View>;
+  return keyboard ? <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>{content}</KeyboardAvoidingView> : content;
+}
+
+/* Top bar: back, title (and a quieter line under it), actions on the right. */
+export function Header({ title, subtitle, back = true, actions, large }: { title: string; subtitle?: string; back?: boolean; actions?: ReactNode; large?: boolean }) {
+  const { colors, t } = useSession();
+  const insets = useSafeAreaInsets();
+  return <View style={{ paddingTop: insets.top + space.sm, paddingBottom: space.md, paddingHorizontal: space.lg, backgroundColor: colors.paper, flexDirection: 'row', alignItems: 'center', gap: space.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.rule2 }}>
+    {back && <IconButton label={t('Go back', 'पछाडि जानुहोस्')} onPress={() => router.canGoBack() ? router.back() : router.replace('/')}><ChevronLeft size={24} color={colors.ink}/></IconButton>}
+    <View style={{ flex: 1 }}>
+      <Txt size={large ? 'title' : 'heading'} weight="bold" numberOfLines={1} accessibilityRole="header">{title}</Txt>
+      {subtitle ? <Txt size="small" color={colors.muted} numberOfLines={1}>{subtitle}</Txt> : null}
+    </View>
+    {actions}
+  </View>;
+}
+
+export function Card({ children, style, onPress, accessibilityLabel, tone }: { children: ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; accessibilityLabel?: string; tone?: 'plain' | 'mint' | 'forest' }) {
+  const { colors } = useSession();
+  const bg = tone === 'forest' ? colors.forest : tone === 'mint' ? colors.mint : colors.card;
+  const base: ViewStyle = { backgroundColor: bg, borderRadius: radius.lg, padding: space.lg, borderWidth: tone === 'forest' ? 0 : StyleSheet.hairlineWidth, borderColor: colors.rule2, gap: space.sm };
+  if (!onPress) return <View style={[base, style]}>{children}</View>;
+  return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={onPress} style={({ pressed }) => [base, pressed && { opacity: 0.85 }, style]}>{children}</Pressable>;
+}
+
+export function Button({ title, onPress, variant = 'primary', busy, disabled, icon, style, small, accessibilityLabel }: {
+  title: string; onPress?: () => void; variant?: 'primary' | 'quiet' | 'danger' | 'ghost' | 'light' | 'outlineLight'; busy?: boolean; disabled?: boolean; icon?: ReactNode; style?: StyleProp<ViewStyle>; small?: boolean; accessibilityLabel?: string;
+}) {
+  const { colors } = useSession();
+  const off = disabled || busy;
+  // light / outlineLight sit on the forest-green bill strip.
+  const bg = variant === 'primary' ? colors.forest : variant === 'danger' ? colors.error : variant === 'quiet' ? colors.card : variant === 'light' ? '#ffffff' : 'transparent';
+  const fg = variant === 'primary' || variant === 'danger' || variant === 'outlineLight' ? colors.onForest : variant === 'ghost' ? colors.forest : variant === 'light' ? '#1f5f41' : colors.ink;
+  return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? title} accessibilityState={{ disabled: !!off, busy: !!busy }} disabled={off}
+    onPress={() => { if (variant === 'primary' || variant === 'light') Haptics.selectionAsync().catch(() => undefined); onPress?.(); }}
+    style={({ pressed }) => [{ minHeight: small ? 40 : 50, paddingHorizontal: small ? space.md : space.lg, borderRadius: radius.md, backgroundColor: pressed && variant === 'primary' ? colors.forestPressed : bg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, opacity: off && !busy ? 0.45 : pressed ? 0.9 : 1 },
+      variant === 'quiet' && { borderWidth: 1, borderColor: colors.rule2 }, variant === 'outlineLight' && { borderWidth: 1.5, borderColor: colors.onForestMuted }, style]}>
+    {busy ? <ActivityIndicator color={fg}/> : icon}
+    <Txt weight="semibold" size={small ? 'small' : 'body'} color={fg}>{title}</Txt>
+  </Pressable>;
+}
+
+export function IconButton({ children, onPress, label, badge }: { children: ReactNode; onPress: () => void; label: string; badge?: number }) {
+  const { colors } = useSession();
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={6} onPress={onPress} style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? colors.paper3 : 'transparent' })}>
+    {children}
+    {!!badge && <View style={{ position: 'absolute', top: 6, right: 6, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.error, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}><Txt size="tiny" weight="bold" numeric color="#fff">{badge > 99 ? '99+' : badge}</Txt></View>}
+  </Pressable>;
+}
+
+export type InputRef = ComponentRef<typeof TextInput>;
+type FieldProps = TextInputProps & { label: string; hint?: string; error?: string; right?: ReactNode; prefix?: string; ref?: Ref<InputRef> };
+export function Field({ label, hint, error, right, prefix, style, ref, ...input }: FieldProps) {
+  const { colors, language } = useSession();
+  const [focused, setFocused] = useState(false);
+  return <View style={{ gap: space.xs }}>
+    <Txt size="small" weight="semibold" color={colors.ink2}>{label}</Txt>
+    <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 50, borderRadius: radius.md, borderWidth: focused ? 2 : 1, borderColor: error ? colors.error : focused ? colors.forest : colors.rule2, backgroundColor: input.editable === false ? colors.paper3 : colors.card, paddingHorizontal: focused ? space.md - 1 : space.md }}>
+      {prefix ? <Txt color={colors.muted} style={{ marginRight: space.xs }}>{prefix}</Txt> : null}
+      <TextInput ref={ref} accessibilityLabel={label} placeholderTextColor={colors.muted} {...input}
+        onFocus={e => { setFocused(true); input.onFocus?.(e); }} onBlur={e => { setFocused(false); input.onBlur?.(e); }}
+        style={[{ flex: 1, minHeight: 46, fontFamily: fonts[language].regular, fontSize: 16, color: colors.ink, paddingVertical: input.multiline ? space.md : 0, textAlignVertical: input.multiline ? 'top' : 'center' }, style]}/>
+      {right}
+    </View>
+    {error ? <Txt size="small" color={colors.error} accessibilityRole="text">{error}</Txt> : hint ? <Txt size="small" color={colors.muted}>{hint}</Txt> : null}
+  </View>;
+}
+
+export function PasswordField(props: Omit<FieldProps, 'secureTextEntry'>) {
+  const { colors, t } = useSession();
+  const [shown, setShown] = useState(false);
+  return <Field {...props} secureTextEntry={!shown} autoCapitalize="none" autoCorrect={false}
+    right={<Pressable accessibilityRole="button" accessibilityLabel={shown ? t('Hide password', 'पासवर्ड लुकाउनुहोस्') : t('Show password', 'पासवर्ड देखाउनुहोस्')} onPress={() => setShown(!shown)} hitSlop={8} style={{ paddingHorizontal: space.sm, paddingVertical: space.sm }}>
+      <Txt size="small" weight="semibold" color={colors.forest}>{shown ? t('Hide', 'लुकाउनुहोस्') : t('Show', 'देखाउनुहोस्')}</Txt></Pressable>}/>;
+}
+
+/* A bottom sheet. Used for pickers, filters and confirmations. */
+export function Sheet({ visible, onClose, title, children, full }: { visible: boolean; onClose: () => void; title: string; children: ReactNode; full?: boolean }) {
+  const { colors, t } = useSession();
+  const insets = useSafeAreaInsets();
+  return <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: colors.backdrop }}>
+      <Pressable accessibilityLabel={t('Close', 'बन्द गर्नुहोस्')} style={{ flex: 1 }} onPress={onClose}/>
+      <View style={{ backgroundColor: colors.paper2, borderTopLeftRadius: 22, borderTopRightRadius: 22, maxHeight: full ? '92%' : '85%', minHeight: full ? '70%' : undefined, paddingBottom: insets.bottom + space.md }}>
+        <View style={{ alignItems: 'center', paddingTop: space.sm }}><View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.rule2 }}/></View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.lg, paddingVertical: space.sm }}>
+          <Txt size="heading" weight="bold" style={{ flex: 1 }} accessibilityRole="header">{title}</Txt>
+          <IconButton label={t('Close', 'बन्द गर्नुहोस्')} onPress={onClose}><X size={22} color={colors.ink}/></IconButton>
+        </View>
+        {children}
+      </View>
+    </KeyboardAvoidingView>
+  </Modal>;
+}
+
+export type Option = { value: string; label: string; detail?: string };
+
+/* A select field that opens a searchable bottom sheet. */
+export function Select({ label, value, options, onChange, placeholder, hint, error, disabled, searchable, footer }: {
+  label: string; value: string; options: Option[]; onChange: (value: string) => void; placeholder?: string; hint?: string; error?: string; disabled?: boolean; searchable?: boolean; footer?: ReactNode;
+}) {
+  const { colors, t } = useSession();
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const chosen = options.find(o => o.value === value);
+  const shown = useMemo(() => q ? options.filter(o => `${o.label} ${o.detail ?? ''}`.toLowerCase().includes(q.toLowerCase())) : options, [q, options]);
+  return <View style={{ gap: space.xs }}>
+    <Txt size="small" weight="semibold" color={colors.ink2}>{label}</Txt>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${chosen?.label ?? placeholder ?? ''}`} accessibilityState={{ disabled }} disabled={disabled} onPress={() => { setQ(''); setOpen(true); }}
+      style={{ minHeight: 50, borderRadius: radius.md, borderWidth: 1, borderColor: error ? colors.error : colors.rule2, backgroundColor: disabled ? colors.paper3 : colors.card, paddingHorizontal: space.md, flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+      <View style={{ flex: 1 }}>
+        <Txt color={chosen ? colors.ink : colors.muted} numberOfLines={1}>{chosen?.label ?? placeholder ?? t('Choose', 'छान्नुहोस्')}</Txt>
+        {chosen?.detail ? <Txt size="tiny" color={colors.muted} numberOfLines={1}>{chosen.detail}</Txt> : null}
+      </View>
+      {!disabled && <ChevronDown size={18} color={colors.muted}/>}
+    </Pressable>
+    {error ? <Txt size="small" color={colors.error}>{error}</Txt> : hint ? <Txt size="small" color={colors.muted}>{hint}</Txt> : null}
+    <Sheet visible={open} onClose={() => setOpen(false)} title={label} full={searchable}>
+      {searchable && <View style={{ paddingHorizontal: space.lg, paddingBottom: space.sm }}><SearchBox value={q} onChange={setQ} placeholder={t('Search', 'खोज्नुहोस्')} autoFocus/></View>}
+      <FlatList data={shown} keyExtractor={o => o.value || '_none'} keyboardShouldPersistTaps="handled"
+        ListEmptyComponent={<View style={{ padding: space.xl }}><Txt color={colors.muted} center>{t('Nothing matches.', 'केही मिलेन।')}</Txt></View>}
+        ListFooterComponent={footer ? <View style={{ padding: space.lg }}>{footer}</View> : undefined}
+        renderItem={({ item }) => <Pressable accessibilityRole="button" accessibilityState={{ selected: item.value === value }} onPress={() => { onChange(item.value); setOpen(false); }}
+          style={({ pressed }) => ({ paddingHorizontal: space.lg, paddingVertical: space.md, minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: pressed ? colors.paper3 : 'transparent' })}>
+          <View style={{ flex: 1 }}><Txt weight={item.value === value ? 'semibold' : 'regular'}>{item.label}</Txt>{item.detail ? <Txt size="small" color={colors.muted}>{item.detail}</Txt> : null}</View>
+          {item.value === value && <Check size={20} color={colors.forest}/>}
+        </Pressable>}/>
+    </Sheet>
+  </View>;
+}
+
+export function SearchBox({ value, onChange, placeholder, autoFocus }: { value: string; onChange: (v: string) => void; placeholder: string; autoFocus?: boolean }) {
+  const { colors, language, t } = useSession();
+  return <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 46, borderRadius: radius.md, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.rule2, paddingHorizontal: space.md }}>
+    <Search size={18} color={colors.muted}/>
+    <TextInput value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={colors.muted} autoFocus={autoFocus} autoCorrect={false} returnKeyType="search" accessibilityLabel={placeholder}
+      style={{ flex: 1, fontFamily: fonts[language].regular, fontSize: 16, color: colors.ink, minHeight: 44 }}/>
+    {!!value && <Pressable accessibilityRole="button" accessibilityLabel={t('Clear search', 'खोज हटाउनुहोस्')} hitSlop={8} onPress={() => onChange('')}><X size={18} color={colors.muted}/></Pressable>}
+  </View>;
+}
+
+/* Two to four choices side by side, e.g. Cash / QR / Not paid yet. */
+export function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label?: string }) {
+  const { colors } = useSession();
+  return <View style={{ gap: space.xs }}>
+    {label ? <Txt size="small" weight="semibold" color={colors.ink2}>{label}</Txt> : null}
+    <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', backgroundColor: colors.paper3, borderRadius: radius.md, padding: 3, gap: 3 }}>
+      {options.map(o => <Pressable key={o.value} accessibilityRole="radio" accessibilityState={{ checked: o.value === value }} onPress={() => { Haptics.selectionAsync().catch(() => undefined); onChange(o.value); }}
+        style={{ flex: 1, minHeight: 44, borderRadius: radius.sm + 2, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xs, backgroundColor: o.value === value ? colors.card : 'transparent', borderWidth: o.value === value ? StyleSheet.hairlineWidth : 0, borderColor: colors.rule2 }}>
+        <Txt size="small" weight={o.value === value ? 'bold' : 'medium'} color={o.value === value ? colors.ink : colors.muted} center numberOfLines={2}>{o.label}</Txt>
+      </Pressable>)}
+    </View>
+  </View>;
+}
+
+export function SwitchRow({ label, value, onChange, hint, disabled }: { label: string; value: boolean; onChange: (v: boolean) => void; hint?: string; disabled?: boolean }) {
+  const { colors } = useSession();
+  return <Pressable accessibilityRole="switch" accessibilityState={{ checked: value, disabled }} disabled={disabled} onPress={() => onChange(!value)} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 48 }}>
+    <View style={{ flex: 1 }}><Txt weight="medium">{label}</Txt>{hint ? <Txt size="small" color={colors.muted}>{hint}</Txt> : null}</View>
+    <RNSwitch value={value} onValueChange={onChange} disabled={disabled} trackColor={{ true: colors.forest, false: colors.rule2 }} thumbColor="#ffffff" accessibilityLabel={label}/>
+  </Pressable>;
+}
+
+/* One line in a list: title, detail, a figure on the right, and a chevron when it opens something. */
+export function Row({ title, detail, right, rightDetail, onPress, icon, last, accessibilityLabel, tone }: {
+  title: string; detail?: string; right?: string; rightDetail?: string; onPress?: () => void; icon?: ReactNode; last?: boolean; accessibilityLabel?: string; tone?: 'error' | 'success' | 'warning';
+}) {
+  const { colors } = useSession();
+  const toneColor = tone === 'error' ? colors.error : tone === 'success' ? colors.success : tone === 'warning' ? colors.warning : colors.ink;
+  const inner = <>
+    {icon}
+    <View style={{ flex: 1, gap: 1 }}>
+      <Txt weight="semibold" numberOfLines={1}>{title}</Txt>
+      {detail ? <Txt size="small" color={colors.muted} numberOfLines={2}>{detail}</Txt> : null}
+    </View>
+    {(right || rightDetail) && <View style={{ alignItems: 'flex-end', gap: 1, maxWidth: '45%' }}>
+      {right ? <Txt weight="bold" numeric color={toneColor} numberOfLines={1}>{right}</Txt> : null}
+      {rightDetail ? <Txt size="tiny" color={tone ? toneColor : colors.muted} numberOfLines={1}>{rightDetail}</Txt> : null}
+    </View>}
+    {onPress && <ChevronRight size={18} color={colors.muted}/>}
+  </>;
+  const style: ViewStyle = { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md, minHeight: 56, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderBottomColor: colors.rule };
+  if (!onPress) return <View style={style} accessibilityLabel={accessibilityLabel}>{inner}</View>;
+  return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? [title, detail, right].filter(Boolean).join(', ')} onPress={onPress} style={({ pressed }) => [style, pressed && { opacity: 0.6 }]}>{inner}</Pressable>;
+}
+
+export function SectionTitle({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
+  const { colors } = useSession();
+  return <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: space.xs }}>
+    <Txt size="heading" weight="bold" style={{ flex: 1 }} accessibilityRole="header">{title}</Txt>
+    {action && onAction && <Pressable accessibilityRole="button" onPress={onAction} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Txt size="small" weight="semibold" color={colors.forest}>{action}</Txt></Pressable>}
+  </View>;
+}
+
+export function Status({ state }: { state: string }) {
+  const { colors, t } = useSession();
+  const map: Record<string, [string, string, string, string]> = {
+    draft: [t('Draft', 'मस्यौदा'), colors.warning, colors.warningBg, ''],
+    posted: [t('Posted', 'प्रविष्ट'), colors.success, colors.successBg, ''],
+    paid: [t('Paid', 'भुक्तानी भयो'), colors.success, colors.successBg, ''],
+    open: [t('Due', 'बाँकी'), colors.ink2, colors.paper3, ''],
+    overdue: [t('Overdue', 'भाका नाघेको'), colors.error, colors.errorBg, ''],
+    void: [t('Void', 'रद्द'), colors.muted, colors.paper3, ''],
+  };
+  const [label, fg, bg] = map[state] ?? [state, colors.ink2, colors.paper3];
+  return <View style={{ alignSelf: 'flex-start', backgroundColor: bg, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 3 }}><Txt size="tiny" weight="bold" color={fg}>{label}</Txt></View>;
+}
+
+export function Notice({ children, tone = 'info' }: { children: ReactNode; tone?: 'info' | 'success' | 'warning' | 'error' }) {
+  const { colors } = useSession();
+  const [fg, bg] = tone === 'success' ? [colors.success, colors.successBg] : tone === 'warning' ? [colors.warning, colors.warningBg] : tone === 'error' ? [colors.error, colors.errorBg] : [colors.ink2, colors.mint];
+  const Icon = tone === 'success' ? Check : tone === 'info' ? Info : AlertTriangle;
+  return <View accessibilityRole={tone === 'error' ? 'alert' : undefined} style={{ flexDirection: 'row', gap: space.sm, backgroundColor: bg, borderRadius: radius.md, padding: space.md, alignItems: 'flex-start' }}>
+    <Icon size={18} color={fg} style={{ marginTop: 2 }}/>
+    <View style={{ flex: 1 }}>{typeof children === 'string' ? <Txt size="small" color={tone === 'info' ? colors.ink2 : fg}>{children}</Txt> : children}</View>
+  </View>;
+}
+
+export function errorMessage(error: unknown, fallback = 'Something went wrong. Try again.') {
+  if (!error) return '';
+  if (error instanceof ApiError || error instanceof Error) return error.message;
+  return fallback;
+}
+
+export function ErrorNotice({ error }: { error: unknown }) {
+  if (!error) return null;
+  return <Notice tone="error">{errorMessage(error)}</Notice>;
+}
+
+export function Empty({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {
+  const { colors } = useSession();
+  return <View style={{ alignItems: 'center', paddingVertical: space.xxl, paddingHorizontal: space.lg, gap: space.sm }}>
+    <Txt size="heading" weight="bold" center>{title}</Txt>
+    {description ? <Txt color={colors.muted} center>{description}</Txt> : null}
+    {action ? <View style={{ marginTop: space.sm, alignSelf: 'stretch' }}>{action}</View> : null}
+  </View>;
+}
+
+/* Loading, error and data states for one query, so no screen forgets any of them. */
+export function QueryView<T>({ query, children, loading }: { query: UseQueryResult<T>; children: (data: T) => ReactNode; loading?: ReactNode }) {
+  const { t } = useSession();
+  if (query.data !== undefined) return <>{children(query.data)}</>;
+  if (query.isError) return <View style={{ gap: space.md }}><ErrorNotice error={query.error}/><Button variant="quiet" title={t('Try again', 'फेरि प्रयास गर्नुहोस्')} onPress={() => query.refetch()}/></View>;
+  return <>{loading ?? <Skeleton/>}</>;
+}
+
+export function Skeleton({ rows = 4 }: { rows?: number }) {
+  const { colors, t } = useSession();
+  return <View accessibilityLabel={t('Loading', 'लोड हुँदैछ')} accessibilityRole="progressbar" style={{ gap: space.md }}>
+    {Array.from({ length: rows }).map((_, i) => <View key={i} style={{ height: i === 0 ? 92 : 56, borderRadius: radius.lg, backgroundColor: colors.paper3, opacity: 1 - i * 0.15 }}/>)}
+  </View>;
+}
+
+/* Money with the right colour for owed / owing when asked. */
+export function Money({ value, size = 'body', weight = 'bold', color, style }: { value: string | number | null | undefined; size?: Size; weight?: Weight; color?: string; style?: StyleProp<TextStyle> }) {
+  return <Txt numeric size={size} weight={weight} color={color} style={style}>{npr(value)}</Txt>;
+}
+
+/* A calendar day shown in AD or BS, whichever the person chose. BS dates come from the server's calendar. */
+export function DateText({ value, size = 'body', color, weight, withYear = true }: { value: string | null | undefined; size?: Size; color?: string; weight?: Weight; withYear?: boolean }) {
+  const label = useDateLabel(value, withYear);
+  return <Txt size={size} color={color} weight={weight}>{label}</Txt>;
+}
+
+export function useDateLabel(value: string | null | undefined, withYear = true) {
+  const { calendar, language, me } = useSession();
+  const day = value?.slice(0, 10);
+  const bs = useQuery({ queryKey: ['bs', day], queryFn: () => api<{ bs: string }>(`/calendar?date=${day}`), enabled: calendar === 'bs' && !!day && !!me, staleTime: Infinity, gcTime: 24 * 3600_000 });
+  if (!day) return '—';
+  if (calendar === 'bs') return bs.data ? bsLabel(bs.data.bs, language, withYear) : adLabel(day, withYear);
+  return adLabel(day, withYear);
+}
+
+export function Divider() {
+  const { colors } = useSession();
+  return <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.rule2 }}/>;
+}
+
+export function Chip({ label, selected, onPress, count }: { label: string; selected?: boolean; onPress: () => void; count?: number }) {
+  const { colors } = useSession();
+  return <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress}
+    style={{ minHeight: 38, paddingHorizontal: space.md, borderRadius: radius.pill, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: selected ? colors.ink : colors.card, borderWidth: 1, borderColor: selected ? colors.ink : colors.rule2 }}>
+    <Txt size="small" weight="semibold" color={selected ? colors.paper : colors.ink}>{label}</Txt>
+    {count !== undefined && <Txt size="tiny" weight="bold" numeric color={selected ? colors.paper : colors.muted}>{count}</Txt>}
+  </Pressable>;
+}
+
+export function ChipRow({ children }: { children: ReactNode }) {
+  return <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm, paddingVertical: 2 }}>{children}</ScrollView>;
+}
+
+/* A "label: value" pair in a details block. */
+export function Pair({ label, value, children }: { label: string; value?: string; children?: ReactNode }) {
+  const { colors } = useSession();
+  return <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.md, paddingVertical: 6 }}>
+    <Txt size="small" color={colors.muted}>{label}</Txt>
+    {children ?? <Txt size="small" weight="semibold" style={{ flexShrink: 1, textAlign: 'right' }}>{value ?? '—'}</Txt>}
+  </View>;
+}
+
+/* Remembers the last value of a fast-changing input, so lists don't filter on every keystroke. */
+export function useDebounced<T>(value: T, ms = 200) {
+  const [v, setV] = useState(value);
+  useEffect(() => { const id = setTimeout(() => setV(value), ms); return () => clearTimeout(id); }, [value, ms]);
+  return v;
+}

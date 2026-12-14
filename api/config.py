@@ -40,6 +40,9 @@ class Settings(BaseSettings):
     ai_model: str = ""
     ai_daily_limit: int = 25
     session_hours: int = 12
+    # The mobile app stays signed in longer (30 days): a phone is personal and locked, and the token
+    # lives in Android's encrypted storage. Signing out, password changes and deactivation still end it.
+    mobile_session_hours: int = 720
     statement_timeout_seconds: int = 25  # 0 turns the database time limit off
     # Public address people open in their browser; reset links point here.
     app_url: str = "http://127.0.0.1:5188"
