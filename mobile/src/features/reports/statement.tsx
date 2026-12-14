@@ -5,7 +5,7 @@ import { npr } from '../../lib/format';
 import type { Me } from '../../lib/api';
 import { useApp } from '../../lib/session';
 import { Txt } from '../../ui/kit';
-import { space } from '../../ui/theme';
+import { radius, space } from '../../ui/theme';
 
 /* A report read like a ledger page: name on the left, rupees on the right, a rule above subtotals and a
    double rule under the final figure, the way an accountant closes a column by hand. */
@@ -56,7 +56,7 @@ export function Total({ label, amount, tone }: { label: string; amount: string |
 
 export function Block({ children }: { children: ReactNode }) {
   const { colors } = useApp();
-  return <View style={{ backgroundColor: colors.card, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.rule2, paddingHorizontal: space.lg, paddingVertical: space.md }}>{children}</View>;
+  return <View style={{ backgroundColor: colors.card, borderRadius: radius.lg, paddingHorizontal: space.lg, paddingVertical: space.md }}>{children}</View>;
 }
 
 /* Every report, with the plain sentence a shopkeeper would use for it. */

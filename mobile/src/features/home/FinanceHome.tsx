@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
-import { ArrowDownLeft, ArrowUpRight, Sparkles } from 'lucide-react-native';
+import { Sparkles } from 'lucide-react-native';
 import type { Summary } from '../../lib/api';
 import { addDays, npr, num } from '../../lib/format';
 import { can } from '../../lib/kinds';
@@ -87,13 +87,13 @@ function Galla({ data }: { data: Summary }) {
   const hand = Number(data.cash_in_hand);
   return <Card>
     <Txt size="small" weight="semibold" color={colors.muted}>{t('In the galla and bank now', 'अहिले गल्ला र बैंकमा')}</Txt>
-    <Txt size="title" weight="bold" numeric>{npr(data.cash)}</Txt>
+    <Txt size="display" weight="heavy" numeric>{npr(data.cash)}</Txt>
     <Line label={t('Cash in hand', 'हातमा नगद')} value={npr(hand)} tone={hand < 0 ? 'error' : undefined}/>
     <Line label={t('QR, bank and cheque', 'QR, बैंक र चेक')} hint={t('From payments recorded in Hisaab', 'हिसाबमा लेखिएका भुक्तानीबाट')} value={npr(data.bank)}/>
     {hand < 0 && <Notice tone="warning">{t('Cash in hand is below zero. A payment was probably recorded as cash when it went from the bank. Check today\'s payments.', 'हातमा नगद शून्यभन्दा कम छ। बैंकबाट गएको भुक्तानी नगदमा लेखिएको हुन सक्छ। आजका भुक्तानी जाँच्नुहोस्।')}</Notice>}
     {(can(me, 'receipt') || can(me, 'payment')) && <View style={{ flexDirection: 'row', gap: space.sm, marginTop: space.xs }}>
-      {can(me, 'receipt') && <Button small variant="quiet" style={{ flex: 1 }} icon={<ArrowDownLeft size={16} color={colors.ink}/>} title={t('Record receipt', 'प्राप्ति लेख्नुहोस्')} onPress={() => router.push('/new/receipt')}/>}
-      {can(me, 'payment') && <Button small variant="quiet" style={{ flex: 1 }} icon={<ArrowUpRight size={16} color={colors.ink}/>} title={t('Record payment', 'भुक्तानी लेख्नुहोस्')} onPress={() => router.push('/new/payment')}/>}
+      {can(me, 'receipt') && <Button small variant="quiet" style={{ flex: 1 }} title={t('Record receipt', 'प्राप्ति लेख्नुहोस्')} onPress={() => router.push('/new/receipt')}/>}
+      {can(me, 'payment') && <Button small variant="quiet" style={{ flex: 1 }} title={t('Record payment', 'भुक्तानी लेख्नुहोस्')} onPress={() => router.push('/new/payment')}/>}
     </View>}
   </Card>;
 }
@@ -108,9 +108,9 @@ function Collect({ data }: { data: Summary }) {
     <SectionTitle title={t('Owed to you', 'तपाईंले पाउनुपर्ने')} action={data.collections.length ? t('See all', 'सबै हेर्नुहोस्') : undefined} onAction={() => router.push('/reports/receivables')}/>
     <Card>
       {!queue.length ? <Empty title={t('Every invoice is paid', 'सबै बीजकको भुक्तानी भयो')} description={t('Credit sales show up here until they are paid.', 'उधारो बिक्री भुक्तानी नभएसम्म यहाँ देखिन्छ।')}/> : <>
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
-          <Txt size="title" weight="bold" numeric>{npr(Math.max(Number(data.receivables), 0))}</Txt>
-          {Number(data.overdue) > 0 && <Txt size="small" weight="semibold" numeric color={colors.error}>{t(`${npr(data.overdue)} overdue`, `${npr(data.overdue)} भाका नाघेको`)}</Txt>}
+        <View style={{ gap: 2 }}>
+          <Txt size="display" weight="heavy" numeric>{npr(Math.max(Number(data.receivables), 0))}</Txt>
+          {Number(data.overdue) > 0 && <Txt size="small" weight="bold" numeric color={colors.error}>{t(`${npr(data.overdue)} of it is overdue`, `${npr(data.overdue)} भाका नाघेको`)}</Txt>}
         </View>
         {late.length > 0 && <Txt size="small" color={colors.ink2}>
           {t(`Call ${people === 1 ? 'this customer' : `these ${people} customers`} first: ${late.length} ${late.length === 1 ? 'invoice is' : 'invoices are'} late, the oldest by ${oldest} days.`,

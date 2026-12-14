@@ -10,22 +10,25 @@ export type Palette = {
   warning: string; warningBg: string; backdrop: string; chartSales: string; chartProfit: string;
 };
 
+/* Light: white surfaces on a pale ledger-paper ground. Surfaces carry no outline; the ground alone separates them. */
 export const light: Palette = {
-  paper: '#ecf4e8', paper2: '#f4f8f1', paper3: '#e2eddc', card: '#ffffff', ink: '#163a2b', ink2: '#2d4e3f', muted: '#587063',
-  rule: '#e3ecdf', rule2: '#cbdac5', forest: '#1f5f41', forestPressed: '#17503a', onForest: '#ffffff', onForestMuted: '#cfe5d6',
-  stamp: '#c3ef4d', onStamp: '#163a2b', mint: '#e8f3e1', success: '#23794a', successBg: '#e0f2e4', error: '#c03a2b', errorBg: '#fdeceb',
-  warning: '#8f6200', warningBg: '#fbf1d3', backdrop: '#0f2a1e80', chartSales: '#cfe3c7', chartProfit: '#1f5f41',
+  paper: '#f2f6f0', paper2: '#f8faf6', paper3: '#e4ebe0', card: '#ffffff', ink: '#0f2a1e', ink2: '#38503f', muted: '#62786b',
+  rule: '#e8eee5', rule2: '#d2ddce', forest: '#1b5e3f', forestPressed: '#144a31', onForest: '#ffffff', onForestMuted: '#bfdccb',
+  stamp: '#c3ef4d', onStamp: '#0f2a1e', mint: '#e5f0de', success: '#1e7a47', successBg: '#e1f3e6', error: '#b42318', errorBg: '#fdecea',
+  warning: '#8a5a00', warningBg: '#fcf1d6', backdrop: '#0b1a1299', chartSales: '#cfe3c7', chartProfit: '#1b5e3f',
 };
 
+/* Dark: a neutral near-black with a green cast, so the phone's dark mode is readable at the counter at night.
+   Contrast comes from lighter surfaces, not from coloured glows. */
 export const dark: Palette = {
-  paper: '#0d1913', paper2: '#12211a', paper3: '#1a2d23', card: '#15261d', ink: '#e4efe7', ink2: '#c2d5c8', muted: '#94ab9c',
-  rule: '#24392d', rule2: '#33503f', forest: '#2a7a54', forestPressed: '#246b4a', onForest: '#ffffff', onForestMuted: '#cfe5d6',
-  stamp: '#c3ef4d', onStamp: '#163a2b', mint: '#1c3328', success: '#79d39a', successBg: '#173a26', error: '#ff8b7b', errorBg: '#3b1e1a',
-  warning: '#eec15a', warningBg: '#3a3014', backdrop: '#000000a6', chartSales: '#2c4a39', chartProfit: '#5fb07f',
+  paper: '#0b100d', paper2: '#111814', paper3: '#1c2620', card: '#151d18', ink: '#edf3ef', ink2: '#c4d2c8', muted: '#93a399',
+  rule: '#1f2a23', rule2: '#2d3a32', forest: '#21704a', forestPressed: '#1a5c3c', onForest: '#ffffff', onForestMuted: '#cfe5d6',
+  stamp: '#c3ef4d', onStamp: '#0f2a1e', mint: '#16241c', success: '#6fd39a', successBg: '#12301f', error: '#ff8a7a', errorBg: '#3a1a16',
+  warning: '#f0c35c', warningBg: '#352b12', backdrop: '#000000b3', chartSales: '#2c4a39', chartProfit: '#5fb07f',
 };
 
 export const space = { xxs: 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
-export const radius = { sm: 8, md: 12, lg: 18, pill: 999 } as const;
+export const radius = { sm: 8, md: 12, lg: 16, pill: 999 } as const;
 
 /* Plus Jakarta Sans for English and figures; Anek Devanagari when the app is in Nepali. */
 export const fonts = {
@@ -34,10 +37,11 @@ export const fonts = {
 } as const;
 
 export const type = {
-  display: { size: 28, line: 34 },
-  title: { size: 21, line: 27 },
+  hero: { size: 38, line: 44 },
+  display: { size: 30, line: 36 },
+  title: { size: 22, line: 28 },
   heading: { size: 17, line: 23 },
-  body: { size: 15, line: 21 },
-  small: { size: 13, line: 18 },
-  tiny: { size: 11.5, line: 15 },
+  body: { size: 16, line: 22 },
+  small: { size: 13.5, line: 19 },
+  tiny: { size: 12, line: 16 },
 } as const;

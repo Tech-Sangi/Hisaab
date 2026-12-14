@@ -23,13 +23,14 @@ export function DocRow({ doc, last, showContact = true }: { doc: Doc; last?: boo
   const total = doc.status === 'draft' ? draftTotal(doc.payload as Record<string, unknown>) : Number(doc.total);
   const owed = ['sale', 'purchase_bill'].includes(doc.kind) && doc.status === 'posted' && Number(doc.outstanding) > 0;
   const who = showContact && doc.contact_name ? doc.contact_name : t(...(kindLabel[doc.kind] ?? [doc.kind, doc.kind]));
-  const what = [doc.number || t('Draft', 'मस्यौदा'), showContact && doc.contact_name ? t(...(kindLabel[doc.kind] ?? [doc.kind, doc.kind])) : ''].filter(Boolean).join('  ');
+  const plain = ['sale', 'purchase_bill'].includes(doc.kind);
+  const what = [doc.number || t('Draft', 'मस्यौदा'), showContact && doc.contact_name && !plain ? t(...(kindLabel[doc.kind] ?? [doc.kind, doc.kind])) : ''].filter(Boolean).join(', ');
   return <Row title={who} detail={what} right={npr(total)}
     rightDetail={owed ? t(`${npr(doc.outstanding)} due`, `${npr(doc.outstanding)} बाँकी`) : state === 'draft' ? t('Draft', 'मस्यौदा') : state === 'paid' ? t('Paid', 'भुक्तानी भयो') : undefined}
     tone={state === 'overdue' ? 'error' : state === 'draft' ? 'warning' : undefined}
     onPress={() => router.push(`/documents/${doc.id}`)} last={last}
     accessibilityLabel={`${who}, ${what}, ${npr(total)}${owed ? `, ${npr(doc.outstanding)} due` : ''}${state === 'overdue' ? ', overdue' : ''}`}
-    icon={<View style={{ width: 4, alignSelf: 'stretch', borderRadius: 2, backgroundColor: state === 'overdue' ? colors.error : state === 'draft' ? colors.warning : state === 'paid' ? colors.success : colors.rule2 }}/>}/>;
+    icon={state === 'overdue' || state === 'draft' ? <View style={{ width: 4, alignSelf: 'stretch', borderRadius: 2, backgroundColor: state === 'overdue' ? colors.error : colors.warning }}/> : undefined}/>;
 }
 
 /* Transactions grouped under the day they happened, newest first, like a day book. */

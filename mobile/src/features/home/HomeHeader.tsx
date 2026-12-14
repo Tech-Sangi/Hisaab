@@ -21,7 +21,7 @@ export function HomeHeader() {
   const bellLabel = items.length ? t(`Reminders: ${items.length} need attention`, `सूचना: ${items.length} वटामा ध्यान दिनुपर्छ`) : t('Reminders: nothing needs attention', 'सूचना: ध्यान दिनुपर्ने केही छैन');
   const options = [{ id: '', name: t('All warehouses', 'सबै गोदाम') }, ...me.warehouses];
   return <>
-    <Header back={false} large title={me.company.name} subtitle={subtitle} actions={<View style={{ flexDirection: 'row' }}>
+    <Header back={false} large titleSize="title" title={me.company.name} subtitle={subtitle} actions={<View style={{ flexDirection: 'row' }}>
       {canPick && <IconButton label={t(`Viewing ${viewing ?? 'all warehouses'}. Change warehouse`, `${viewing ?? 'सबै गोदाम'} हेर्दै। गोदाम बदल्नुहोस्`)} onPress={() => setPicking(true)}>
         <Warehouse size={22} color={warehouse ? colors.forest : colors.ink}/>
       </IconButton>}

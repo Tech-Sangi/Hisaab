@@ -253,7 +253,18 @@ export default function Editor() {
       {source.data && quoteId && <Notice tone="success">{t(`Converting ${source.data.number || 'quotation'}: customer, items, prices and job details were copied. Check them, then save.`, `${source.data.number || 'मूल्य प्रस्ताव'} बीजकमा बदल्दै: ग्राहक, वस्तु र मूल्य सारियो।`)}{Number(source.data.advance_paid) > 0 ? t(` Advance of ${npr(source.data.advance_paid)} is applied when you post.`, ` ${npr(source.data.advance_paid)} अग्रिम प्रविष्ट गर्दा मिलाइन्छ।`) : ''}</Notice>}
       {source.data && advanceId && <Notice tone="success">{t(`Advance payment for ${source.data.number || 'quotation'} (total ${npr(source.data.total)}). It is applied to the invoice automatically.`, `${source.data.number || ''} को अग्रिम भुक्तानी। बीजक बनेपछि आफैं मिलाइन्छ।`)}</Notice>}
 
-      <Card>
+      {/* Item bills lead with who and what; date, due date and warehouse are details, so they come last. */}
+      {showLines ? <Card>
+        {showContact && <ContactPicker label={customer ? t('Customer', 'ग्राहक') : t('Supplier', 'आपूर्तिकर्ता')} customer={customer} contacts={filteredContacts} value={draft.contact_id}
+          walkIn={['sale', 'quotation'].includes(kind) && !editId && !referenceId && !quoteId && !prefillContact && contacts.isSuccess}
+          onChange={id => setDraft(d => ({ ...d, contact_id: id, allocation_id: '', ...(['receipt', 'payment'].includes(kind) && d.allocation_id ? { warehouse_id: '' } : {}) }))}/>}
+        {tried && showContact && !draft.contact_id && <Txt size="small" color={colors.error}>{customer ? t('Choose the customer.', 'ग्राहक छान्नुहोस्।') : t('Choose the supplier.', 'आपूर्तिकर्ता छान्नुहोस्।')}</Txt>}
+
+        {kind === 'sale' && <Segmented<'cash' | 'qr' | 'later'> label={t('Paid by', 'भुक्तानी')} value={paidBy}
+          onChange={v => setDraft(d => ({ ...d, cash_sale: v !== 'later', ...(v !== 'later' ? { account: v === 'qr' ? '1010' : '1000' } : {}) }))}
+          options={[{ value: 'cash', label: t('Cash', 'नगद') }, { value: 'qr', label: t('QR or cheque', 'QR वा चेक') }, { value: 'later', label: t('Not paid yet', 'उधारो') }]}/>}
+
+      </Card> : <Card>
         {showContact && <ContactPicker label={customer ? t('Customer', 'ग्राहक') : t('Supplier', 'आपूर्तिकर्ता')} customer={customer} contacts={filteredContacts} value={draft.contact_id}
           walkIn={['sale', 'quotation'].includes(kind) && !editId && !referenceId && !quoteId && !prefillContact && contacts.isSuccess}
           onChange={id => setDraft(d => ({ ...d, contact_id: id, allocation_id: '', ...(['receipt', 'payment'].includes(kind) && d.allocation_id ? { warehouse_id: '' } : {}) }))}/>}
@@ -264,7 +275,7 @@ export default function Editor() {
           options={[{ value: 'cash', label: t('Cash', 'नगद') }, { value: 'qr', label: t('QR or cheque', 'QR वा चेक') }, { value: 'later', label: t('Not paid yet', 'उधारो') }]}/>}
 
         <DateField label={t('Date', 'मिति')} value={draft.date} onChange={v => set('date', v)} max={me.today}/>
-        {['sale', 'purchase_bill'].includes(kind) && <DateField label={t('Due date', 'भुक्तानी मिति')} value={draft.due_date} onChange={v => set('due_date', v)} min={draft.date} optional quick={false} hint={t('Leave blank to use the contact’s credit days.', 'खाली राख्दा सम्पर्कको उधारो दिन प्रयोग हुन्छ।')}/>}
+        {(kind === 'purchase_bill' || (kind === 'sale' && paidBy === 'later')) && <DateField label={t('Due date', 'भुक्तानी मिति')} value={draft.due_date} onChange={v => set('due_date', v)} min={draft.date} optional quick={false} hint={t('Leave blank to use the contact’s credit days.', 'खाली राख्दा सम्पर्कको उधारो दिन प्रयोग हुन्छ।')}/>}
 
         {showWarehouse && (manyWarehouses || kind === 'cash_transfer') && <Select label={['transfer', 'cash_transfer'].includes(kind) ? t('From warehouse', 'पठाउने गोदाम') : t('Warehouse', 'गोदाम')} value={selectedWarehouse} options={warehouseOptions}
           onChange={v => set('warehouse_id', v)} disabled={!!me.warehouse_id || settlesDocument} placeholder={t('Choose a warehouse', 'गोदाम छान्नुहोस्')}
@@ -288,7 +299,7 @@ export default function Editor() {
         {kind === 'expense' && <Select label={t('What was it for?', 'कुन खर्च?')} value={draft.expense_account} onChange={v => set('expense_account', v as Draft['expense_account'])}
           options={[{ value: '6000', label: t('Operating expenses', 'सञ्चालन खर्च'), detail: t('Tea, stationery, repairs, wages', 'चिया, स्टेशनरी, मर्मत, ज्याला') }, { value: '6100', label: t('Rent and utilities', 'भाडा र उपयोगिता') }, { value: '6200', label: t('Transport and delivery', 'ढुवानी') }]}/>}
         {kind === 'stock_adjustment' && <Segmented<'increase' | 'decrease'> label={t('Adjustment', 'समायोजन')} value={draft.adjustment} onChange={v => set('adjustment', v)} options={[{ value: 'increase', label: t('Add to stock', 'मौज्दात बढाउने') }, { value: 'decrease', label: t('Take out of stock', 'मौज्दात घटाउने') }]}/>}
-      </Card>
+      </Card>}
 
       {showLines && <View style={{ gap: space.md }}>
         <SectionTitle title={t('Items', 'वस्तुहरू')}/>
@@ -326,6 +337,35 @@ export default function Editor() {
           <SwitchRow label={t('Track as a job', 'कामको रूपमा ट्र्याक गर्नुहोस्')} hint={t('Design, printing, delivery: shows on the Jobs board.', 'डिजाइन, छपाइ, डेलिभरी: कामको बोर्डमा देखिन्छ।')} value={!!draft.job_track} onChange={v => set('job_track', v)}/>
           {draft.job_track && <DateField label={t('Promised delivery', 'दिने मिति')} value={draft.job_date || ''} onChange={v => set('job_date', v)} min={draft.date} optional quick={false}/>}
         </>}
+      </Card>}
+
+      {showLines && <Card>
+        <SectionTitle title={t('Details', 'विवरण')}/>
+        <DateField label={t('Date', 'मिति')} value={draft.date} onChange={v => set('date', v)} max={me.today}/>
+        {(kind === 'purchase_bill' || (kind === 'sale' && paidBy === 'later')) && <DateField label={t('Due date', 'भुक्तानी मिति')} value={draft.due_date} onChange={v => set('due_date', v)} min={draft.date} optional quick={false} hint={t('Leave blank to use the contact’s credit days.', 'खाली राख्दा सम्पर्कको उधारो दिन प्रयोग हुन्छ।')}/>}
+
+        {showWarehouse && (manyWarehouses || kind === 'cash_transfer') && <Select label={['transfer', 'cash_transfer'].includes(kind) ? t('From warehouse', 'पठाउने गोदाम') : t('Warehouse', 'गोदाम')} value={selectedWarehouse} options={warehouseOptions}
+          onChange={v => set('warehouse_id', v)} disabled={!!me.warehouse_id || settlesDocument} placeholder={t('Choose a warehouse', 'गोदाम छान्नुहोस्')}
+          error={tried && warehouseMissing ? t('Choose the warehouse.', 'गोदाम छान्नुहोस्।') : undefined}
+          hint={settlesDocument ? t('Taken from the document this settles.', 'यो मिलान गरिएको कागजातबाट लिइएको।') : undefined}/>}
+        {kind === 'transfer' && <Select label={t('To warehouse', 'प्राप्त गर्ने गोदाम')} value={draft.destination_id} options={warehouseOptions.filter(w => w.value !== selectedWarehouse)} onChange={v => set('destination_id', v)} placeholder={t('Choose a different warehouse', 'अर्को गोदाम छान्नुहोस्')} error={tried && !draft.destination_id ? t('Choose where the goods go.', 'सामान कहाँ जाने छान्नुहोस्।') : undefined}/>}
+        {kind === 'cash_transfer' && <>
+          <Segmented<Acct> label={t('From account', 'पठाउने खाता')} value={draft.from_account} onChange={v => set('from_account', v)} options={[{ value: '1000', label: t('Cash in hand', 'हातमा नगद') }, { value: '1010', label: t('Bank account', 'बैंक खाता') }]}/>
+          <Select label={t('To warehouse', 'प्राप्त गर्ने गोदाम')} value={draft.destination_id} options={warehouseOptions} onChange={v => set('destination_id', v)} placeholder={t('Choose a warehouse', 'गोदाम छान्नुहोस्')} error={tried && !draft.destination_id ? t('Choose where the money goes.', 'रकम कहाँ जाने छान्नुहोस्।') : undefined}/>
+          <Segmented<Acct> label={t('To account', 'प्राप्त गर्ने खाता')} value={draft.to_account} onChange={v => set('to_account', v)} options={[{ value: '1000', label: t('Cash in hand', 'हातमा नगद') }, { value: '1010', label: t('Bank account', 'बैंक खाता') }]}/>
+        </>}
+
+        {referenceKind && <Select label={kind === 'journal' ? t('Reverse a journal (optional)', 'जर्नल उल्टाउने (ऐच्छिक)') : t('Original document', 'मूल कागजात')} value={draft.reference_id} searchable
+          options={[...(kind === 'journal' ? [{ value: '', label: t('None', 'छैन') }] : []), ...(docs.data || []).filter(x => x.kind === referenceKind && x.status === 'posted' && (!draft.contact_id || x.contact_id === draft.contact_id)).map(x => ({ value: x.id, label: x.number || x.id, detail: [x.contact_name, npr(x.total)].filter(Boolean).join('   ') }))]}
+          onChange={id => { const doc = docs.data?.find(x => x.id === id); if (doc) applyReference(doc); else set('reference_id', ''); }}
+          placeholder={t('Choose the posted original', 'प्रविष्ट मूल कागजात छान्नुहोस्')}
+          hint={kind === 'purchase_bill' ? t('The bill settles the whole goods receipt; stock isn’t added twice.', 'बिलले पूरा सामान प्राप्ति मिलाउँछ; मौज्दात दोहोरिँदैन।') : returnKind ? t('Returns use the original price. Sales returns restore the original cost.', 'फिर्तामा मूल मूल्य प्रयोग हुन्छ।') : undefined}/>}
+
+        {showAmount && <Field label={t('Amount', 'रकम')} prefix="Rs." value={draft.amount} onChangeText={v => set('amount', v.replace(',', '.'))} keyboardType="decimal-pad" error={tried && !(Number(draft.amount) > 0) ? t('Enter the amount.', 'रकम लेख्नुहोस्।') : undefined} selectTextOnFocus/>}
+        {showAmount && kind !== 'cash_transfer' && <Segmented<Acct> label={kind === 'receipt' ? t('Paid with', 'भुक्तानी माध्यम') : t('Paid from', 'भुक्तानी स्रोत')} value={draft.account} onChange={v => set('account', v)} options={[{ value: '1000', label: t('Cash', 'नगद') }, { value: '1010', label: t('QR, bank or cheque', 'QR, बैंक वा चेक') }]}/>}
+        {kind === 'expense' && <Select label={t('What was it for?', 'कुन खर्च?')} value={draft.expense_account} onChange={v => set('expense_account', v as Draft['expense_account'])}
+          options={[{ value: '6000', label: t('Operating expenses', 'सञ्चालन खर्च'), detail: t('Tea, stationery, repairs, wages', 'चिया, स्टेशनरी, मर्मत, ज्याला') }, { value: '6100', label: t('Rent and utilities', 'भाडा र उपयोगिता') }, { value: '6200', label: t('Transport and delivery', 'ढुवानी') }]}/>}
+        {kind === 'stock_adjustment' && <Segmented<'increase' | 'decrease'> label={t('Adjustment', 'समायोजन')} value={draft.adjustment} onChange={v => set('adjustment', v)} options={[{ value: 'increase', label: t('Add to stock', 'मौज्दात बढाउने') }, { value: 'decrease', label: t('Take out of stock', 'मौज्दात घटाउने') }]}/>}
       </Card>}
 
       {journal && <Card>

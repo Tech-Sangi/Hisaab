@@ -62,7 +62,7 @@ export default function StockTab() {
   </View>;
 
   return <>
-    <Header title={t('Stock', 'मौज्दात')} back={false} subtitle={groups ? t(`${groups.filter(g => !g.service).length} products`, `${groups.filter(g => !g.service).length} वस्तु`) : undefined}
+    <Header title={t('Stock', 'मौज्दात')} back={false} large subtitle={groups ? t(`${groups.filter(g => !g.service).length} products`, `${groups.filter(g => !g.service).length} वस्तु`) : undefined}
       actions={<>
         <IconButton label={t('Warehouses', 'गोदामहरू')} onPress={() => router.push('/warehouses')}><WarehouseIcon size={22} color={colors.ink}/></IconButton>
         {canEdit && <IconButton label={t('Add product', 'वस्तु थप्नुहोस्')} onPress={() => router.push('/products/edit')}><Plus size={24} color={colors.forest}/></IconButton>}
@@ -98,7 +98,7 @@ function ProductCard({ group: g, showPlaces }: { group: StockGroup; showPlaces: 
   const places = showPlaces && g.places.length > 1 ? g.places : [];
   const label = [g.name, g.sku, g.service ? state : `${num(g.quantity)} ${g.unit}`, !g.service && state ? state : ''].filter(Boolean).join(', ');
   return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => router.push(`/products/${g.id}`)}
-    style={({ pressed }) => [{ backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.rule2, padding: space.lg, gap: space.sm, opacity: pressed ? 0.85 : 1 },
+    style={({ pressed }) => [{ backgroundColor: pressed ? colors.paper3 : colors.card, borderRadius: radius.lg, padding: space.lg, gap: space.sm, overflow: 'hidden' },
       g.low && { borderLeftWidth: 4, borderLeftColor: g.out ? colors.error : colors.warning }]}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
       <View style={{ flex: 1, gap: 1 }}>
