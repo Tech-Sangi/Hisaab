@@ -48,7 +48,7 @@ jobs:
       - if: env.HAS_SECRETS == 'true'
         uses: actions/checkout@v7
       - if: env.HAS_SECRETS == 'true'
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with: { python-version: '3.11' }
       - if: env.HAS_SECRETS == 'true'
         run: pip install -r requirements.lock.txt
