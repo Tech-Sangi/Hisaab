@@ -44,7 +44,7 @@ jobs:
       - run: npx playwright test e2e/security-headers.spec.ts
         env: { HISAAB_WEB_URL: 'http://127.0.0.1:8009' }
       - run: python scripts/check_books.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with: { name: test-artifacts, path: 'test-results/' }
   # Fails the run when a pinned dependency has a published vulnerability, so a fix ships before the next release.
