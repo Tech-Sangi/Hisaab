@@ -47,7 +47,7 @@ for (const theme of ['light', 'dark']) for (const [w, h] of [[375, 812], [1440, 
     const pick = page.getByRole('combobox', { name: `Product ${line}`, exact: true });
     await pick.click(); await pick.fill(sku); await page.getByRole('option', { name: new RegExp(sku) }).first().click();
   }
-  await page.getByLabel('Width 1').fill('10'); await page.getByLabel('Height 1').fill('4'); await page.getByLabel('Quantity 2').fill('600');
+  await page.getByLabel('Width line 1 size 1').fill('10'); await page.getByLabel('Height line 1 size 1').fill('4'); await page.getByLabel('Quantity 2').fill('600');
   await check('invoice line calculators');
   await ctx.close();
 }

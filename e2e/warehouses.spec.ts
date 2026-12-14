@@ -143,11 +143,13 @@ test('owner sets Works in for a staff member', async ({ page, request }) => {
   const id = (await added.json()).id;
   await signIn(page, owner);
   await page.goto('/settings?tab=team');
+  await page.getByPlaceholder('Search by name, email or role').fill(name);
   const works = page.getByLabel(`Works in: ${name}`);
   await expect(works).toHaveValue('');
   await works.selectOption({ label: pokhara.name });
   await expect.poll(async () => ((await (await request.get('/api/v1/users')).json()) as { id: string; warehouse_id: string | null }[]).find(u => u.id === id)?.warehouse_id).toBe(pokhara.id);
   await page.reload();
+  await page.getByPlaceholder('Search by name, email or role').fill(name);
   await expect(page.getByLabel(`Works in: ${name}`)).toHaveValue(pokhara.id);
 });
 
@@ -183,6 +185,7 @@ test('Works in is reachable on a phone from the Manage dialog', async ({ page, r
   await signIn(page, owner);
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto('/settings?tab=team');
+  await page.getByPlaceholder('Search by name, email or role').fill(name);
   await page.getByRole('button', { name: 'Manage ' + name }).click();
   const works = page.getByLabel('Works in', { exact: true });
   await works.selectOption({ label: pokhara.name });
@@ -198,6 +201,7 @@ test('Works in is for staff only: hidden for an Accountant, offered when adding 
   expect(added.status()).toBe(201);
   await signIn(page, owner);
   await page.goto('/settings?tab=team');
+  await page.getByPlaceholder('Search by name, email or role').fill(accountant);
   await expect(page.getByLabel(`Works in: ${accountant}`)).toHaveCount(0);
   await expect(page.getByRole('row', { name: new RegExp(accountant) })).toContainText('All warehouses');
   const form = page.locator('form', { has: page.getByRole('button', { name: 'Add member' }) });

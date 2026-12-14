@@ -11,6 +11,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
 from .calendar import calendar_info
 from .accounting import money
+from .sizes import size_area, size_text
 
 
 JOB_STAGES = {"received": "Received", "designing": "Designing", "printing": "Printing", "ready": "Ready for pickup", "delivered": "Delivered", "cancelled": "Cancelled"}
@@ -56,13 +57,17 @@ def invoice_pdf(tenant, doc, contact, balance=None, ticket=False):
               "sale_return": "Credit note", "purchase_order": "Purchase order", "goods_receipt": "Goods received note", "purchase_bill": "Purchase bill",
               "payment": "Payment voucher", "purchase_return": "Debit note", "expense": "Expense voucher"}
     title = "Job ticket" if ticket else titles.get(doc.kind, doc.kind.replace("_", " ").title())
+    # A draft is printed so it can be checked on paper before posting. It must never pass for the real thing.
+    draft = not ticket and getattr(doc, "status", None) == "draft"
+    if draft:
+        title = f"DRAFT {title.lower()}"
     seller = [p(tenant.name, "Company"), p(tenant.address or "Nepal", "SmallMuted")]
     contact_line = "   ".join(x for x in [getattr(tenant, "phone", ""), getattr(tenant, "email", "")] if x)
     if contact_line:
         seller.append(p(contact_line, "SmallMuted"))
     if tenant.pan:
         seller.append(p(f"PAN {tenant.pan}", "SmallMuted"))
-    meta = [p(title, "Title2"), p(doc.number or "Draft", "Right"), p(f"{'Received' if ticket else 'Date'} {info['ad']} (BS {info['bs']})", "RightMuted")]
+    meta = [p(title, "Title2"), p("Not posted yet" if draft else doc.number or "Draft", "Right"), p(f"{'Received' if ticket else 'Date'} {info['ad']} (BS {info['bs']})", "RightMuted")]
     if doc.due_date and doc.due_date != doc.date and doc.kind in {"sale", "purchase_bill"} and not ticket:
         meta.append(p(f"Payment due {doc.due_date.isoformat()}", "RightMuted"))
     if ticket:
@@ -82,6 +87,16 @@ def invoice_pdf(tenant, doc, contact, balance=None, ticket=False):
     head = Table([[seller, meta]], colWidths=[300, 211])
     head.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0)]))
     story = [head, Spacer(1, 14)]
+    if draft:
+        warn, warn_band = colors.HexColor("#8f2318"), colors.HexColor("#fbecea")
+        styles.add(ParagraphStyle("DraftHead", fontName="Helvetica-Bold", fontSize=13, leading=18, textColor=warn))
+        styles.add(ParagraphStyle("DraftBody", fontName="Helvetica-Bold", fontSize=9.5, leading=14, textColor=warn))
+        banner = Table([[[Paragraph("DRAFT - NOT A FINAL TRANSACTION", styles["DraftHead"]),
+                          Paragraph("For checking only. Nothing has been recorded in the books. This is not an invoice, receipt or proof of payment, "
+                                    "and the amounts may still change. Do not accept or make payment against this page.", styles["DraftBody"])]]], colWidths=[511])
+        banner.setStyle(TableStyle([("BOX", (0, 0), (-1, -1), 1.6, warn), ("BACKGROUND", (0, 0), (-1, -1), warn_band),
+                                    ("TOPPADDING", (0, 0), (-1, -1), 8), ("BOTTOMPADDING", (0, 0), (-1, -1), 9), ("LEFTPADDING", (0, 0), (-1, -1), 10)]))
+        story += [banner, Spacer(1, 14)]
     rule_table = Table([[""]], colWidths=[511], rowHeights=[1]); rule_table.setStyle(TableStyle([("LINEABOVE", (0, 0), (-1, -1), 1.2, ink)]))
     story += [rule_table, Spacer(1, 12)]
     if contact:
@@ -99,6 +114,8 @@ def invoice_pdf(tenant, doc, contact, balance=None, ticket=False):
         rows = [[p("#", "Label"), p("Item and job details", "Label"), p("Quantity", "Label"), p("Done", "Label")]]
         for n, line in enumerate(lines, 1):
             item = [p(line.get("name", ""), "Big")]
+            for size in line.get("sizes") or []:
+                item.append(p(size_text(size, priced=False)))
             if line.get("description"):
                 item.append(p(line["description"]))
             quantity = str(line.get("quantity", ""))
@@ -126,6 +143,14 @@ def invoice_pdf(tenant, doc, contact, balance=None, ticket=False):
                 row.append(p(amt(line.get("discount", 0)), "Right"))
             row.append(p(amt(line.get("total", 0)) if priced else "", "Right"))
             rows.append(row)
+            # One row per size under the item, each with its own amount before VAT.
+            for size in line.get("sizes") or []:
+                area = size_area(size["width"], size["height"], size["dim"], size["copies"])
+                sub = ["", p(size_text(size), "SmallMuted"), "", p(amt(line.get("unit_price", 0)), "RightMuted")]
+                if has_discount:
+                    sub.append(p(amt(size.get("discount") or 0) if float(size.get("discount") or 0) else "", "RightMuted"))
+                sub.append(p(amt(area * money(line.get("unit_price", 0)) - money(size.get("discount") or 0)), "RightMuted"))
+                rows.append(sub)
         widths = [22, 229 - (60 if has_discount else 0), 70, 85] + ([60] if has_discount else []) + [105]
         table = Table(rows, colWidths=widths, repeatRows=1, hAlign="LEFT")
         table.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), band), ("VALIGN", (0, 0), (-1, -1), "TOP"),
@@ -168,7 +193,7 @@ def invoice_pdf(tenant, doc, contact, balance=None, ticket=False):
         story += [p("Notes", "Label"), p(doc.payload["notes"]), Spacer(1, 10)]
     if getattr(tenant, "invoice_note", ""):
         story += [p(tenant.invoice_note, "SmallMuted"), Spacer(1, 10)]
-    if doc.kind in {"sale", "quotation", "receipt"}:
+    if doc.kind in {"sale", "quotation", "receipt"} and not draft:
         if doc.kind == "quotation":
             story.append(p("This quotation is an estimate. Prices may change if the job specification changes.", "SmallMuted"))
         # Space to sign, then the line, then who signs.
@@ -178,9 +203,18 @@ def invoice_pdf(tenant, doc, contact, balance=None, ticket=False):
     if not doc.payload.get("tax_invoice") and doc.kind == "sale":
         story += [Spacer(1, 14), p("Not a VAT/tax invoice. Issued for business records.", "SmallMuted")]
     def footer(canvas, document):
+        if draft:
+            # Across every page, so a single page torn off still says what it is.
+            canvas.saveState()
+            canvas.setFillColor(colors.HexColor("#8f2318"), alpha=0.10)
+            canvas.setFont("Helvetica-Bold", 120)
+            canvas.translate(A4[0] / 2, A4[1] / 2)
+            canvas.rotate(38)
+            canvas.drawCentredString(0, -40, "DRAFT")
+            canvas.restoreState()
         canvas.setFont(font, 8)
-        canvas.setFillColor(colors.HexColor("#5d6662"))
-        canvas.drawString(42, 28, f"{tenant.name} | {doc.number or 'Draft'}")
+        canvas.setFillColor(colors.HexColor("#8f2318") if draft else colors.HexColor("#5d6662"))
+        canvas.drawString(42, 28, f"{tenant.name} | DRAFT - not posted, not valid as an invoice or receipt" if draft else f"{tenant.name} | {doc.number or 'Draft'}")
         canvas.drawRightString(A4[0] - 42, 28, f"Page {document.page}")
-    SimpleDocTemplate(buffer, pagesize=A4, leftMargin=42, rightMargin=42, topMargin=38, bottomMargin=48, title=doc.number or "Draft", author=tenant.name).build(story, onFirstPage=footer, onLaterPages=footer)
+    SimpleDocTemplate(buffer, pagesize=A4, leftMargin=42, rightMargin=42, topMargin=38, bottomMargin=48, title=title if draft else doc.number or "Draft", author=tenant.name).build(story, onFirstPage=footer, onLaterPages=footer)
     return buffer.getvalue()

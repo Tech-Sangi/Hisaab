@@ -121,6 +121,18 @@ class WarehouseIn(Input):
     branch: str = Field(default="Main branch", min_length=2, max_length=120)
 
 
+Length = Annotated[Decimal, Field(gt=0, le=Decimal("100000"), max_digits=12, decimal_places=4, allow_inf_nan=False)]
+
+
+class SizeIn(Input):
+    """One size on a line priced by area, e.g. 4 × 4 ft, 2 copies, Rs 20 off."""
+    width: Length
+    height: Length
+    dim: Literal["ft", "in", "m", "cm"] = "ft"
+    copies: int = Field(default=1, ge=1, le=100000)
+    discount: Money = Decimal("0")
+
+
 class Item(Input):
     product_id: str
     quantity: Quantity
@@ -130,6 +142,29 @@ class Item(Input):
     unit: Literal["base", "pack"] = "base"
     # Free text printed under the item: job details such as "500 cards, 2-colour, matte".
     description: str = Field(default="", max_length=300)
+    # Products priced by area: each size and its copies. The line's quantity and discount are worked out from them.
+    sizes: list[SizeIn] = Field(default_factory=list, max_length=50)
+
+    @model_validator(mode="after")
+    def from_sizes(self):
+        if not self.sizes:
+            return self
+        from .sizes import FAMILY, size_area
+        if len({FAMILY[x.dim] for x in self.sizes}) > 1:
+            raise ValueError("Measure every size on a line in the same units: feet and inches, or metres and centimetres")
+        if self.unit != "base":
+            raise ValueError("Sizes are priced per square unit, not per pack")
+        total, discount = Decimal("0"), Decimal("0")
+        for n, size in enumerate(self.sizes, 1):
+            area = size_area(size.width, size.height, size.dim, size.copies)
+            if area <= 0:
+                raise ValueError(f"Size {n} is too small to price. Check the width, height and unit.")
+            if size.discount > area * self.unit_price:
+                raise ValueError(f"The discount on size {n} is more than its value")
+            total += area
+            discount += size.discount
+        self.quantity, self.discount = total, discount
+        return self
 
 
 class Entry(Input):

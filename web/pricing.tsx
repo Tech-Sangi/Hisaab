@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react';
+import { Plus, X } from 'lucide-react';
 import { useApp } from './context';
 import { npr, type Product } from './api';
 
@@ -5,7 +7,8 @@ import { npr, type Product } from './api';
    person at the counter can still type any price on the line. */
 export type Tier = { min_quantity: string; unit_price: string };
 export type PriceRule = { method: 'area' | 'tiers'; area_unit?: 'sqft' | 'sqm'; tiers?: Tier[] } | null;
-export type Size = { width: string; height: string; dim: string; copies: string };
+/* One size on a line priced by area. The server works out the same area and checks it. */
+export type Size = { width: string; height: string; dim: string; copies: string | number; discount?: string };
 
 const AREA = {
   sqft: { label: 'sq ft', dims: { ft: 1, in: 1 / 12 } as Record<string, number> },
@@ -35,47 +38,35 @@ export function tierPrice(product: Product | undefined, quantity: string, unit: 
 /* Width x height x copies in the product's square unit, e.g. 10 x 4 ft x 2 = 80 sq ft. */
 export function areaOf(rule: PriceRule, size: Size) {
   const w = Number(size.width), h = Number(size.height), copies = Number(size.copies || 1);
+  if (!Number.isInteger(copies)) return null;
   if (!(w > 0 && h > 0 && copies > 0)) return null;
   const factor = AREA[rule?.area_unit || 'sqft'].dims[size.dim] ?? 1;
   const quantity = trim(w * factor * h * factor * copies, 2);
   const text = `${trim(w)} × ${trim(h)} ${size.dim}${copies !== 1 ? `, ${trim(copies)} copies` : ''}`;
   return Number(quantity) > 0 ? { quantity, text } : null;
 }
-export const blankSize = (rule: PriceRule): Size => ({ width: '', height: '', dim: rule?.area_unit === 'sqm' ? 'm' : 'ft', copies: '1' });
+export const blankSize = (rule: PriceRule, dim?: string): Size => ({ width: '', height: '', dim: dim || (rule?.area_unit === 'sqm' ? 'm' : 'ft'), copies: '1', discount: '' });
 
-/* Put the size at the start of the line's job details, replacing an earlier size. */
-export function withSize(description: string, previous: string | undefined, text: string) {
-  const rest = previous && description.startsWith(previous) ? description.slice(previous.length).replace(/^[;,]\s*/, '') : description;
-  return rest ? `${text}; ${rest}` : text;
+/* Only the sizes that are filled in, as the server takes them. */
+export function completeSizes(rule: PriceRule, sizes: Size[] | undefined) {
+  return (sizes || []).filter(x => areaOf(rule, x)).map(x => ({ width: String(x.width), height: String(x.height), dim: x.dim, copies: Number(x.copies), discount: String(x.discount || '0') }));
 }
 
-type LineState = { quantity: string; unit_price: string; unit: 'base' | 'pack'; description?: string; size?: Size; size_text?: string; price_manual?: boolean };
+/* Lines for products priced by area take their quantity and discount from their sizes. */
+export function sizedTotals(rule: PriceRule, sizes: Size[]) {
+  let quantity = 0, discount = 0;
+  for (const size of sizes) { const area = areaOf(rule, size); if (area) { quantity += Number(area.quantity); discount += Number(size.discount || 0); } }
+  return { quantity: quantity ? trim(quantity, 2) : '', discount: trim(discount, 2) };
+}
+
+type LineState = { quantity: string; unit_price: string; discount?: string; discount_mode?: 'rs' | 'pct'; unit: 'base' | 'pack'; description?: string; sizes?: Size[]; price_manual?: boolean };
 
 /* The calculator shown under an invoice or quotation line for products with a price rule. */
 export function LinePricing({ product, item, index, onChange }: { product?: Product; item: LineState; index: number; onChange: (value: Partial<LineState>) => void }) {
   const { t } = useApp();
   const rule = ruleOf(product);
   if (!product || !rule) return null;
-  if (rule.method === 'area') {
-    const size = item.size || blankSize(rule);
-    const unitLabel = areaLabel(rule);
-    const result = areaOf(rule, size);
-    const update = (patch: Partial<Size>) => {
-      const next = { ...size, ...patch };
-      const area = areaOf(rule, next);
-      onChange(area ? { size: next, quantity: area.quantity, unit: 'base', description: withSize(item.description || '', item.size_text, area.text), size_text: area.text } : { size: next });
-    };
-    const dims = Object.keys(AREA[rule.area_unit || 'sqft'].dims);
-    return <fieldset className="line-calc">
-      <legend>{t(`Size of the job (priced per ${unitLabel})`, `कामको नाप (प्रति ${unitLabel})`)}</legend>
-      <label className="field"><span>{t('Width', 'चौडाइ')}</span><input aria-label={`${t('Width', 'चौडाइ')} ${index + 1}`} type="number" inputMode="decimal" min="0" step="any" value={size.width} onChange={e => update({ width: e.target.value })}/></label>
-      <span className="calc-x" aria-hidden="true">×</span>
-      <label className="field"><span>{t('Height', 'उचाइ')}</span><input aria-label={`${t('Height', 'उचाइ')} ${index + 1}`} type="number" inputMode="decimal" min="0" step="any" value={size.height} onChange={e => update({ height: e.target.value })}/></label>
-      <label className="field calc-dim"><span>{t('In', 'एकाइ')}</span><select aria-label={`${t('Measured in', 'नाप एकाइ')} ${index + 1}`} value={size.dim} onChange={e => update({ dim: e.target.value })}>{dims.map(d => <option key={d} value={d}>{d}</option>)}</select></label>
-      <label className="field calc-copies"><span>{t('Copies', 'प्रति')}</span><input aria-label={`${t('Copies', 'प्रति')} ${index + 1}`} type="number" inputMode="numeric" min="1" step="1" value={size.copies} onChange={e => update({ copies: e.target.value })}/></label>
-      <output className="calc-result" aria-live="polite">{result ? <><b>{result.quantity} {unitLabel}</b> × {npr(item.unit_price || 0)} = <b>{npr(Number(result.quantity) * Number(item.unit_price || 0))}</b></> : t('Enter width and height to work out the quantity.', 'परिमाण निकाल्न चौडाइ र उचाइ लेख्नुहोस्।')}</output>
-    </fieldset>;
-  }
+  if (rule.method === 'area') return <SizeRows rule={rule} item={item} index={index} onChange={onChange}/>;
   const suggested = tierPrice(product, item.quantity, item.unit);
   const pack = item.unit === 'pack' ? Number(product.pack_size || 1) : 1;
   const active = tierFor(rule, Number(item.quantity || 0) * pack);
@@ -85,4 +76,41 @@ export function LinePricing({ product, item, index, onChange }: { product?: Prod
     <ul>{tiers.map(tier => <li key={tier.min_quantity} className={active === tier ? 'active' : ''}>{trim(Number(tier.min_quantity))}+ {product.unit}: <b>{npr(tier.unit_price)}</b></li>)}</ul>
     {item.price_manual && suggested && Number(suggested) !== Number(item.unit_price) && <button type="button" className="text-button" onClick={() => onChange({ unit_price: suggested, price_manual: false })}>{t(`Use ${npr(suggested)} each`, `${npr(suggested)} प्रयोग गर्नुहोस्`)}</button>}
   </div>;
+}
+
+/* Several sizes on one line: width × height × copies each, with its own discount. */
+function SizeRows({ rule, item, index, onChange }: { rule: PriceRule; item: LineState; index: number; onChange: (value: Partial<LineState>) => void }) {
+  const { t } = useApp();
+  const sizes = item.sizes?.length ? item.sizes : [blankSize(rule)];
+  const unitLabel = areaLabel(rule);
+  const dims = Object.keys(AREA[rule?.area_unit || 'sqft'].dims);
+  const list = useRef<HTMLDivElement>(null);
+  const added = useRef(false);
+  useEffect(() => { if (!added.current) return; added.current = false; list.current?.lastElementChild?.querySelector<HTMLInputElement>('input')?.focus(); }, [sizes.length]);
+  const save = (next: Size[]) => { const totals = sizedTotals(rule, next); onChange({ sizes: next, quantity: totals.quantity, discount: totals.discount, discount_mode: 'rs', unit: 'base' }); };
+  const update = (n: number, patch: Partial<Size>) => save(sizes.map((x, j) => j === n ? { ...x, ...patch } : x));
+  const label = (name: string, n: number) => `${name} line ${index + 1} size ${n + 1}`;
+  const price = Number(item.unit_price || 0);
+  const total = sizedTotals(rule, sizes);
+  return <fieldset className="line-calc size-rows">
+    <legend>{t(`Sizes (priced per ${unitLabel})`, `नापहरू (प्रति ${unitLabel})`)}</legend>
+    <div className="size-list" ref={list}>{sizes.map((size, n) => {
+      const area = areaOf(rule, size);
+      const amount = area ? Number(area.quantity) * price - Number(size.discount || 0) : null;
+      return <div className="size-row" key={n}>
+        <label className="field"><span>{t('Width', 'चौडाइ')}</span><input aria-label={label('Width', n)} type="number" inputMode="decimal" min="0" step="any" value={size.width} onChange={e => update(n, { width: e.target.value })}/></label>
+        <span className="calc-x" aria-hidden="true">×</span>
+        <label className="field"><span>{t('Height', 'उचाइ')}</span><input aria-label={label('Height', n)} type="number" inputMode="decimal" min="0" step="any" value={size.height} onChange={e => update(n, { height: e.target.value })}/></label>
+        <label className="field calc-dim"><span>{t('In', 'एकाइ')}</span><select aria-label={label('Measured in', n)} value={size.dim} onChange={e => update(n, { dim: e.target.value })}>{dims.map(d => <option key={d} value={d}>{d}</option>)}</select></label>
+        <label className="field calc-copies"><span>{t('Copies', 'प्रति')}</span><input aria-label={label('Copies', n)} type="number" inputMode="numeric" min="1" step="1" value={size.copies} onChange={e => update(n, { copies: e.target.value })}/></label>
+        <label className="field calc-discount"><span>{t('Discount (Rs)', 'छुट (रु)')}</span><input aria-label={label('Discount', n)} type="number" inputMode="decimal" min="0" step="any" placeholder="0" value={size.discount || ''} onChange={e => update(n, { discount: e.target.value })}/></label>
+        <output className="size-amount" aria-live="polite">{area ? <><b>{area.quantity} {unitLabel}</b> = <b>{npr(amount!)}</b></> : t('Enter width and height', 'चौडाइ र उचाइ लेख्नुहोस्')}</output>
+        <button type="button" className="icon-button" aria-label={`Remove size ${n + 1} from line ${index + 1}`} disabled={sizes.length === 1} onClick={() => save(sizes.filter((_, j) => j !== n))}><X size={16}/></button>
+      </div>;
+    })}</div>
+    <div className="size-footer">
+      <button type="button" className="button quiet" aria-label={`Add size to line ${index + 1}`} onClick={() => { added.current = true; save([...sizes, blankSize(rule, sizes[sizes.length - 1]?.dim)]); }}><Plus size={15}/>{t('Add size', 'नाप थप्नुहोस्')}</button>
+      <output className="calc-result" aria-live="polite">{total.quantity ? <>{total.quantity} {unitLabel} × {npr(price)}{Number(total.discount) ? <> − {npr(total.discount)}</> : null} = <b>{npr(Number(total.quantity) * price - Number(total.discount))}</b></> : t('Add the sizes to work out the quantity.', 'परिमाण निकाल्न नापहरू लेख्नुहोस्।')}</output>
+    </div>
+  </fieldset>;
 }
