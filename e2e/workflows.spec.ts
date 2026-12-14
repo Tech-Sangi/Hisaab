@@ -131,6 +131,7 @@ test('print shop flow: add stock, invoice tracked as a job, A4 print', async ({ 
   await page.getByLabel('SKU', { exact: true }).fill(sku);
   await page.getByLabel('Sale price (NPR)').fill('900');
   await page.getByRole('button', { name: 'Save product' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByPlaceholder(/Search products/).fill(sku);
   const row = page.getByRole('row').filter({ hasText: sku });
   await expect(row.getByRole('cell', { name: 'Out of stock' })).toBeVisible();
@@ -149,7 +150,7 @@ test('print shop flow: add stock, invoice tracked as a job, A4 print', async ({ 
   await page.getByRole('button', { name: /Save draft/ }).click();
   await expect(page.getByRole('heading', { name: 'Job status' })).toBeVisible();
   await expect(page.getByText('Engraved plate ' + sku)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Print (A4)' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Print draft (A4)' })).toBeVisible();
   const id = page.url().split('/').pop();
   const pdf = await page.request.get(`/api/v1/documents/${id}/pdf?inline=true`);
   expect(pdf.headers()['content-disposition']).toContain('inline');
@@ -213,20 +214,18 @@ test('size-priced banner works out square feet, prints a job ticket without pric
   await expect(page.locator('.modal')).toHaveCount(0);
 
   await page.goto('/new/sale');
+  await page.getByLabel('Warehouse', { exact: true }).selectOption({ label: 'Kathmandu warehouse' });
   await pickProduct(page, 1, sku);
-  await page.getByLabel('Width 1').fill('10');
-  await page.getByLabel('Height 1').fill('4');
-  await page.getByLabel('Copies 1').fill('2');
-  await expect(page.getByLabel('Quantity 1')).toHaveValue('80');
-  await expect(page.locator('.calc-result')).toContainText('Rs. 2,000');
-  await expect(page.getByLabel('Job details 1')).toHaveValue('10 × 4 ft, 2 copies');
+  await page.getByLabel('Width line 1 size 1').fill('10');
+  await page.getByLabel('Height line 1 size 1').fill('4');
+  await page.getByLabel('Copies line 1 size 1').fill('2');
+  await expect(page.getByText('Total 80 sq ft')).toBeVisible();
+  await expect(page.locator('.size-amount')).toContainText('Rs. 2,000');
   // Inches convert to square feet: 36 x 24 in = 6 sq ft.
-  await page.getByLabel('Measured in 1').selectOption('in');
-  await page.getByLabel('Width 1').fill('36'); await page.getByLabel('Height 1').fill('24'); await page.getByLabel('Copies 1').fill('1');
-  await expect(page.getByLabel('Quantity 1')).toHaveValue('6');
-  await page.getByLabel('Job details 1').fill(await page.getByLabel('Job details 1').inputValue() + '; eyelets');
-  await page.getByLabel('Width 1').fill('48');
-  await expect(page.getByLabel('Job details 1')).toHaveValue('48 × 24 in; eyelets');
+  await page.getByLabel('Measured in line 1 size 1').selectOption('in');
+  await page.getByLabel('Width line 1 size 1').fill('36'); await page.getByLabel('Height line 1 size 1').fill('24'); await page.getByLabel('Copies line 1 size 1').fill('1');
+  await expect(page.getByText('Total 6 sq ft')).toBeVisible();
+  await page.getByLabel('Job details 1').fill('eyelets');
   await page.getByRole('button', { name: /Save draft/ }).click();
   await expect(page.getByRole('button', { name: 'Job ticket' })).toBeVisible();
   const id = page.url().split('/').pop();

@@ -36,7 +36,7 @@ export function PrintButton({ doc, primary = false, ticket = false }: { doc: Doc
     window.setTimeout(() => setBusy(false), 8000);
   }
   return <>
-    <button type="button" className={primary ? 'button' : 'button quiet'} onClick={print} disabled={busy} aria-busy={busy}><Printer size={16}/>{busy ? t('Preparing…', 'तयार हुँदै…') : ticket ? t('Job ticket', 'काम टिकट') : t('Print (A4)', 'छाप्नुहोस् (A4)')}</button>
+    <button type="button" className={primary ? 'button' : 'button quiet'} onClick={print} disabled={busy} aria-busy={busy}><Printer size={16}/>{busy ? t('Preparing…', 'तयार हुँदै…') : ticket ? t('Job ticket', 'काम टिकट') : doc.status === 'draft' ? t('Print draft (A4)', 'ड्राफ्ट छाप्नुहोस् (A4)') : t('Print (A4)', 'छाप्नुहोस् (A4)')}</button>
     {failed && <span className="muted">{t('Opened in a new tab; print from there.', 'नयाँ ट्याबमा खुल्यो; त्यहाँबाट छाप्नुहोस्।')}</span>}
   </>;
 }

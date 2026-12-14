@@ -642,6 +642,53 @@
         }
       }
     },
+    "/api/v1/contacts/{contact_id}": {
+      "put": {
+        "summary": "Update Contact",
+        "operationId": "update_contact_api_v1_contacts__contact_id__put",
+        "parameters": [
+          {
+            "name": "contact_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Contact Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/contacts/walk-in": {
       "post": {
         "summary": "Walk In Contact",
@@ -2553,6 +2600,45 @@
         }
       }
     },
+    "/api/v1/notifications": {
+      "get": {
+        "summary": "Notifications",
+        "description": "What needs attention right now, for this person's role and warehouse.",
+        "operationId": "notifications_api_v1_notifications_get",
+        "parameters": [
+          {
+            "name": "warehouse",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Warehouse"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/audit": {
       "get": {
         "summary": "Audit Log",
@@ -3486,6 +3572,14 @@
             "maxLength": 300,
             "title": "Description",
             "default": ""
+          },
+          "sizes": {
+            "items": {
+              "$ref": "#/components/schemas/SizeIn"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Sizes"
           }
         },
         "additionalProperties": false,
@@ -3887,6 +3981,76 @@
           "token"
         ],
         "title": "ResetToken"
+      },
+      "SizeIn": {
+        "properties": {
+          "width": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100000,
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Width"
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100000,
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Height"
+          },
+          "dim": {
+            "type": "string",
+            "enum": [
+              "ft",
+              "in",
+              "m",
+              "cm"
+            ],
+            "title": "Dim",
+            "default": "ft"
+          },
+          "copies": {
+            "type": "integer",
+            "maximum": 100000,
+            "minimum": 1,
+            "title": "Copies",
+            "default": 1
+          },
+          "discount": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 99999999999,
+                "minimum": 0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Discount",
+            "default": "0"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "width",
+          "height"
+        ],
+        "title": "SizeIn",
+        "description": "One size on a line priced by area, e.g. 4 × 4 ft, 2 copies, Rs 20 off."
       },
       "UnitsIn": {
         "properties": {

@@ -175,6 +175,48 @@ def outstanding(db, doc, as_of=None):
     return outstanding_many(db, doc.tenant_id, [doc], as_of)[doc.id]
 
 
+def draft_preview(db, tenant_id, doc):
+    """A draft as it will read once posted: priced lines, net, VAT and total, worked out the way
+    posting does, without touching stock or the books. Used to print a draft for checking."""
+    from types import SimpleNamespace
+    payload = dict(doc.payload)
+    raw = payload.get("lines") or []
+    ids = {x.get("product_id") for x in raw if x.get("product_id")}
+    products = {p.id: p for p in db.scalars(select(m.Product).where(m.Product.tenant_id == tenant_id, m.Product.id.in_(ids)))} if ids else {}
+    reference = db.get(m.Document, doc.reference_id) if doc.reference_id else None
+    original_lines = {x["product_id"]: x for x in (reference.payload.get("lines") or [])} if reference and reference.tenant_id == tenant_id else {}
+    returning = doc.kind.endswith("return")
+    split = None
+    if raw and not returning:
+        amounts = [money(D(str(x.get("quantity") or 0)) * D(str(x.get("unit_price") or 0)) - D(str(x.get("discount") or 0))) for x in raw]
+        split = split_vat(amounts, [D(str(x.get("tax_rate") or 0)) for x in raw], bool(payload.get("prices_include_vat")))
+    lines, net, tax = [], ZERO, ZERO
+    for index, item in enumerate(raw):
+        product = products.get(item.get("product_id"))
+        pack = product and item.get("unit") == "pack"
+        size = D(str(product.pack_size)) if pack and product.pack_size else D(1)
+        qty = (D(str(item.get("quantity") or 0)) * size).quantize(QTY, rounding=ROUND_HALF_UP)
+        unit_price = D(str(item.get("unit_price") or 0)) / size
+        original = original_lines.get(item.get("product_id"))
+        if returning and original and D(original["quantity"]):
+            share = qty / D(original["quantity"])
+            line_net, line_tax, unit_price = money(D(original["net"]) * share), money(D(original["tax"]) * share), D(original["unit_price"])
+        elif split:
+            line_net, line_tax = split[index]
+        else:
+            line_net, line_tax = ZERO, ZERO
+        lines.append({**item, "name": product.name if product else item.get("name", ""), "unit": product.unit if product else item.get("unit", ""),
+                      "quantity": str(qty), "unit_price": str(money(unit_price)), "discount": str(item.get("discount") or 0),
+                      "net": str(line_net), "tax": str(line_tax), "total": str(line_net + line_tax)})
+        net += line_net
+        tax += line_tax
+    total = money(net + tax) if raw else money(D(str(payload.get("amount") or doc.total or 0)))
+    if raw:
+        payload.update(lines=lines, net=str(net), tax=str(tax))
+    keys = ["kind", "number", "date", "due_date", "delivery_date", "job_status", "status"]
+    return SimpleNamespace(**{key: getattr(doc, key, None) for key in keys}, total=total, payload=payload)
+
+
 def serialize_docs(db, docs, user):
     """Serialize a list with batched lookups, so long lists don't run queries per row."""
     docs = [doc for doc in docs if can_read_document(user, doc.kind)]
@@ -239,7 +281,16 @@ def validate_refs(db, user, data):
     if data.reference_id:
         owned(db, m.Document, data.reference_id, user.tenant_id)
     for line in data.lines:
-        owned(db, m.Product, line.product_id, user.tenant_id)
+        product = owned(db, m.Product, line.product_id, user.tenant_id)
+        if line.sizes:
+            from .sizes import FAMILY
+            rule = product.pricing or {}
+            if data.kind not in {"sale", "quotation"}:
+                raise HTTPException(422, "Sizes can be entered on sales and quotations only")
+            if rule.get("method") != "area":
+                raise HTTPException(422, f"{product.name} is not priced by size. Remove its sizes or set it to price by size.")
+            if FAMILY[line.sizes[0].dim] != rule.get("area_unit", "sqft"):
+                raise HTTPException(422, f"{product.name} is priced per {'sq m' if rule.get('area_unit') == 'sqm' else 'sq ft'}. Measure its sizes in {'metres or centimetres' if rule.get('area_unit') == 'sqm' else 'feet or inches'}.")
     for line in data.entries:
         if line.contact_id:
             owned(db, m.Contact, line.contact_id, user.tenant_id)
@@ -535,7 +586,7 @@ def post_document(db, user, doc_id, key, tax_enabled=False):
                 # Return at the receipt's cost; recognize any difference from current average explicitly.
                 cost = stock_cost(db, tenant.id, product.id, doc.warehouse_id, qty)
                 change_stock(db, tenant.id, doc, product.id, doc.warehouse_id, -qty, -cost)
-            lines.append({"description": item.description.strip(), "product_id": product.id, "name": product.name, "sku": product.sku, "unit": product.unit, "quantity": str(qty), "unit_price": str(unit_price if item.unit == "base" else unit_price / product.pack_size), "discount": str(discount), "tax_rate": str(rate), "net": str(line_net), "tax": str(line_tax), "total": str(line_net + line_tax), "cost": str(cost)})
+            lines.append({"description": item.description.strip(), "product_id": product.id, "name": product.name, "sku": product.sku, "unit": product.unit, "quantity": str(qty), "unit_price": str(unit_price if item.unit == "base" else unit_price / product.pack_size), "discount": str(discount), "tax_rate": str(rate), "net": str(line_net), "tax": str(line_tax), "total": str(line_net + line_tax), "cost": str(cost)} | ({"sizes": [x.model_dump(mode="json") for x in item.sizes]} if item.sizes else {}))
             net += line_net
             tax += line_tax
             cost_total += cost

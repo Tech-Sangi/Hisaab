@@ -488,6 +488,26 @@ def create_app(database_url=None, testing=False, registration_enabled=None, stat
 
     WALK_IN = "Walk-in customer"
 
+    @app.put("/api/v1/contacts/{contact_id}")
+    def update_contact(contact_id: str, data: s.ContactIn, db: DB, user: USER):
+        require(user, {"Owner", "Accountant", "Sales"})
+        row = a.owned(db, m.Contact, contact_id, user.tenant_id)
+        if user.role == "Sales" and (row.kind != "customer" or data.kind != "customer"):
+            raise HTTPException(403, "Sales staff may edit customer contacts only")
+        if row.name == WALK_IN and row.kind == "customer" and (data.name != WALK_IN or data.kind != "customer"):
+            raise HTTPException(422, "The walk-in customer is shared by counter sales, so its name and type stay as they are.")
+        # Once a contact has transactions, a narrower type would no longer fit some of them.
+        if data.kind != row.kind and data.kind != "both" and db.scalar(select(m.Document.id).where(m.Document.tenant_id == user.tenant_id, m.Document.contact_id == row.id).limit(1)):
+            raise HTTPException(422, "This contact already has transactions, so its type can only change to Customer and supplier.")
+        changed = sorted(key for key, value in data.model_dump().items() if getattr(row, key) != value)
+        for key, value in data.model_dump().items():
+            setattr(row, key, value)
+        db.flush()
+        if changed:
+            a.audit(db, user, "contact.updated", row.id, {"fields": changed})
+        return {"id": row.id, **data.model_dump(mode="json")}
+
+
     @app.post("/api/v1/contacts/walk-in")
     def walk_in_contact(db: DB, user: USER):
         """The shared customer for counter sales where the buyer gives no name. Created on first use."""
@@ -748,6 +768,9 @@ def create_app(database_url=None, testing=False, registration_enabled=None, stat
         company = db.get(m.Tenant, user.tenant_id)
         contact = a.owned(db, m.Contact, doc.contact_id, user.tenant_id) if doc.contact_id else None
         filename = (doc.number or doc.id).replace("/", "-") + ".pdf"
+        if doc.status == "draft":
+            # A draft has no worked-out totals until it is posted; print what posting will record, marked as a draft.
+            return Response(invoice_pdf(company, a.draft_preview(db, user.tenant_id, doc), contact), media_type="application/pdf", headers=pdf_headers("DRAFT-" + filename, inline))
         return Response(invoice_pdf(company, doc, contact, a.outstanding(db, doc) if doc.kind in {"sale", "purchase_bill"} and doc.status == "posted" else None), media_type="application/pdf", headers=pdf_headers(filename, inline))
 
     @app.get("/api/v1/documents/{doc_id}/ticket")
@@ -992,6 +1015,12 @@ def create_app(database_url=None, testing=False, registration_enabled=None, stat
         elif settings.ai_api_key:
             result["provider_status"] = "fallback"
         return result
+
+    @app.get("/api/v1/notifications")
+    def notifications(db: DB, user: USER, warehouse: WAREHOUSE):
+        """What needs attention right now, for this person's role and warehouse."""
+        from .notifications import notifications as current
+        return current(db, user, warehouse)
 
     @app.get("/api/v1/audit")
     def audit_log(db: DB, user: USER):

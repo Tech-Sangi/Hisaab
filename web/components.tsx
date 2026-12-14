@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef, type ReactNode, type InputHTMLAttributes, type SelectHTMLAttributes } from 'react';
-import { AlertCircle, ArrowLeftRight, Check, FileText, LoaderCircle, Plus, RefreshCw, Search, X } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type ReactNode, type InputHTMLAttributes, type SelectHTMLAttributes } from 'react';
+import { AlertCircle, ArrowLeftRight, Check, ChevronLeft, ChevronRight, FileText, LoaderCircle, Plus, RefreshCw, Search, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useApp, DateText } from './context';
@@ -34,9 +34,9 @@ export function PageHeading({ title, description, action }: { title: string; des
 export function SearchInput({ value, onChange, placeholder = 'Search records' }: { value: string; onChange: (value: string) => void; placeholder?: string }) { return <label className="search"><Search size={17}/><span className="sr-only">{placeholder}</span><input value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder}/>{value && <button aria-label="Clear search" onClick={() => onChange('')}><X size={15}/></button>}</label>; }
 export function Status({ status }: { status: string }) { const { t } = useApp(); return <span className={`status ${status}`}>{status === 'posted' ? t('Posted', 'प्रविष्ट') : status === 'draft' ? t('Draft', 'मस्यौदा') : status === 'paid' ? t('Paid', 'भुक्तानी भयो') : status === 'overdue' ? t('Overdue', 'भाका नाघेको') : status}</span>; }
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  const ref = useRef<HTMLDialogElement>(null);
+  const ref = useRef<HTMLDialogElement>(null); const headingId = useId();
   useEffect(() => { ref.current?.showModal(); return () => ref.current?.close(); }, []);
-  return <dialog ref={ref} className="modal" onCancel={onClose} onClick={e => { if (e.target === e.currentTarget) onClose(); }}><div className="modal-heading"><h2>{title}</h2><button className="icon-button" aria-label="Close dialog" onClick={onClose}><X size={20}/></button></div>{children}</dialog>;
+  return <dialog ref={ref} className="modal" aria-labelledby={headingId} onCancel={onClose} onClick={e => { if (e.target === e.currentTarget) onClose(); }}><div className="modal-heading"><h2 id={headingId}>{title}</h2><button className="icon-button" aria-label="Close dialog" onClick={onClose}><X size={20}/></button></div>{children}</dialog>;
 }
 export function Button({ children, busy, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { busy?: boolean }) { return <button {...props} className={props.className ?? 'button'} disabled={busy || props.disabled} aria-busy={busy}>{busy && <LoaderCircle size={16} className="spin"/>}{children}</button>; }
 export const kindLabel: Record<string, [string, string]> = { sale: ['Sales invoice', 'बिक्री बीजक'], quotation: ['Quotation', 'मूल्य प्रस्ताव'], purchase_order: ['Purchase order', 'खरिद आदेश'], goods_receipt: ['Goods receipt', 'सामान प्राप्ति'], purchase_bill: ['Supplier bill', 'आपूर्तिकर्ता बीजक'], sale_return: ['Sales return', 'बिक्री फिर्ता'], purchase_return: ['Purchase return', 'खरिद फिर्ता'], receipt: ['Customer receipt', 'ग्राहकबाट प्राप्ति'], payment: ['Supplier payment', 'आपूर्तिकर्तालाई भुक्तानी'], expense: ['Expense', 'खर्च'], journal: ['Journal entry', 'जर्नल प्रविष्टि'], opening_balance: ['Opening balances', 'सुरु मौज्दात'], opening_stock: ['Opening stock', 'सुरु सामान'], stock_adjustment: ['Stock adjustment', 'मौज्दात समायोजन'], transfer: ['Stock transfer', 'मौज्दात स्थानान्तरण'], cash_transfer: ['Money moved', 'रकम सारिएको'] };
@@ -44,5 +44,36 @@ export const kindLabel: Record<string, [string, string]> = { sale: ['Sales invoi
 export function DocumentsTable({ docs, showContact = true }: { docs: Doc[]; showContact?: boolean }) {
   const { t } = useApp();
   if (!docs.length) return <Empty title={t('No transactions yet', 'कारोबार छैन')} description={t('Create a draft to start tracking your business.', 'कारोबार सुरु गर्न मस्यौदा बनाउनुहोस्।')}/>;
-  return <div className="table-scroll" tabIndex={0} aria-label={t('Transactions', 'कारोबार')}><table className="day-book"><thead><tr><th>{t('Date', 'मिति')}</th><th>{t('Document', 'कागजात')}</th>{showContact && <th>{t('Customer / supplier', 'ग्राहक / आपूर्तिकर्ता')}</th>}<th>{t('Status', 'अवस्था')}</th><th className="numeric">{t('Amount', 'रकम')}</th><th className="numeric">{t('Outstanding', 'बाँकी')}</th></tr></thead><tbody>{docs.map(doc => { const billed = ['sale', 'purchase_bill'].includes(doc.kind); return <tr key={doc.id}><td className="cell-date"><DateText value={doc.date}/></td><td className="cell-doc"><Link className="record-link" to={`/documents/${doc.id}`}>{doc.number || t('Draft', 'मस्यौदा')}</Link><small>{t(...(kindLabel[doc.kind] || [doc.kind, doc.kind]))}</small></td>{showContact && <td className="cell-party">{doc.contact_id ? <Link className="party-link" to={`/contacts/${doc.contact_id}`}><span className="party-avatar" aria-hidden="true">{(doc.contact_name || '?').split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join('').toUpperCase()}</span>{doc.contact_name}</Link> : '—'}</td>}<td className="cell-status"><Status status={doc.status === 'posted' && billed && Number(doc.outstanding) === 0 ? 'paid' : doc.status}/></td><td className="numeric cell-amount">{npr(doc.total)}</td><td className={`numeric cell-due${billed && Number(doc.outstanding) > 0 ? ' has-due' : ''}`}>{billed ? <><span className="mobile-label">{t('Due', 'बाँकी')} </span>{npr(doc.outstanding)}</> : '—'}</td></tr>; })}</tbody></table></div>;
+  return <Paged rows={docs}>{shown=><div className="table-scroll" tabIndex={0} aria-label={t('Transactions', 'कारोबार')}><table className="day-book"><thead><tr><th>{t('Date', 'मिति')}</th><th>{t('Document', 'कागजात')}</th>{showContact && <th>{t('Customer / supplier', 'ग्राहक / आपूर्तिकर्ता')}</th>}<th>{t('Status', 'अवस्था')}</th><th className="numeric">{t('Amount', 'रकम')}</th><th className="numeric">{t('Outstanding', 'बाँकी')}</th></tr></thead><tbody>{shown.map(doc => { const billed = ['sale', 'purchase_bill'].includes(doc.kind); return <tr key={doc.id}><td className="cell-date"><DateText value={doc.date}/></td><td className="cell-doc"><Link className="record-link" to={`/documents/${doc.id}`}>{doc.number || t('Draft', 'मस्यौदा')}</Link><small>{t(...(kindLabel[doc.kind] || [doc.kind, doc.kind]))}</small></td>{showContact && <td className="cell-party">{doc.contact_id ? <Link className="party-link" to={`/contacts/${doc.contact_id}`}><span className="party-avatar" aria-hidden="true">{(doc.contact_name || '?').split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join('').toUpperCase()}</span>{doc.contact_name}</Link> : '—'}</td>}<td className="cell-status"><Status status={doc.status === 'posted' && billed && Number(doc.outstanding) === 0 ? 'paid' : doc.status}/></td><td className="numeric cell-amount">{npr(doc.total)}</td><td className={`numeric cell-due${billed && Number(doc.outstanding) > 0 ? ' has-due' : ''}`}>{billed ? <><span className="mobile-label">{t('Due', 'बाँकी')} </span>{npr(doc.outstanding)}</> : '—'}</td></tr>; })}</tbody></table></div>}</Paged>;
+}
+
+/* Long lists show 20 rows at a time. Printing shows every row, so a printed report is never cut short.
+   The page goes back to 1 when the list changes length, e.g. after a search or filter. */
+export function Paged<T>({ rows, size = 20, reveal, children }: { rows: T[]; size?: number; reveal?: (row: T) => boolean; children: (shown: T[]) => ReactNode }) {
+  const [page, setPage] = useState(1);
+  const [printing, setPrinting] = useState(false);
+  const target = reveal ? rows.findIndex(reveal) : -1;
+  useEffect(() => setPage(target >= 0 ? Math.floor(target / size) + 1 : 1), [rows.length, target, size]);
+  useEffect(() => {
+    const on = () => setPrinting(true), off = () => setPrinting(false);
+    window.addEventListener('beforeprint', on); window.addEventListener('afterprint', off);
+    return () => { window.removeEventListener('beforeprint', on); window.removeEventListener('afterprint', off); };
+  }, []);
+  const pages = Math.max(1, Math.ceil(rows.length / size));
+  const current = Math.min(page, pages);
+  const shown = printing ? rows : rows.slice((current - 1) * size, current * size);
+  return <>{children(shown)}{pages > 1 && <Pager page={current} pages={pages} total={rows.length} size={size} onPage={setPage}/>}</>;
+}
+
+function Pager({ page, pages, total, size, onPage }: { page: number; pages: number; total: number; size: number; onPage: (page: number) => void }) {
+  const { t } = useApp();
+  const first = (page - 1) * size + 1, last = Math.min(page * size, total);
+  return <nav className="pager" aria-label={t('Pages', 'पृष्ठहरू')}>
+    <span className="pager-count">{t(`Showing ${first}–${last} of ${total}`, `${total} मध्ये ${first}–${last}`)}</span>
+    <div className="pager-controls">
+      <button type="button" className="button quiet" disabled={page === 1} onClick={() => onPage(page - 1)}><ChevronLeft size={16}/>{t('Previous', 'अघिल्लो')}</button>
+      <span className="pager-page" aria-live="polite">{t(`Page ${page} of ${pages}`, `पृष्ठ ${page} / ${pages}`)}</span>
+      <button type="button" className="button quiet" disabled={page === pages} onClick={() => onPage(page + 1)}>{t('Next', 'अर्को')}<ChevronRight size={16}/></button>
+    </div>
+  </nav>;
 }
