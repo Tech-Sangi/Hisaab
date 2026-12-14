@@ -27,7 +27,7 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
     const detail = body.detail;
-    const message = typeof detail === 'string' ? detail : Array.isArray(detail) ? detail.map((x: { loc: string[]; msg: string }) => `${x.loc.slice(1).join(' ')}: ${x.msg}`).join('; ') : `Request failed (${response.status})`;
+    const message = typeof detail === 'string' ? detail : Array.isArray(detail) ? detail.map((x: { loc: string[]; msg: string }) => `${x.loc.slice(1).join(' ')}: ${x.msg.replace(/^Value error, /, '')}`).join('; ') : `Request failed (${response.status})`;
     if (response.status === 401 && !path.startsWith('/auth/')) window.dispatchEvent(new Event('hisaab:session-expired'));
     throw new ApiError(response.status, message);
   }

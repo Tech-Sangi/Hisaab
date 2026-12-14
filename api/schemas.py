@@ -4,7 +4,8 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 Money = Annotated[Decimal, Field(ge=0, le=Decimal("99999999999"), max_digits=18, decimal_places=2, allow_inf_nan=False)]
-Quantity = Annotated[Decimal, Field(gt=0, le=Decimal("999999999"), max_digits=16, decimal_places=4, allow_inf_nan=False)]
+QUANTITY_MAX = Decimal("999999999")
+Quantity = Annotated[Decimal, Field(gt=0, le=QUANTITY_MAX, max_digits=16, decimal_places=4, allow_inf_nan=False)]
 Role = Literal["Owner", "Accountant", "Sales", "Warehouse", "Viewer"]
 Kind = Literal["sale", "quotation", "purchase_order", "goods_receipt", "purchase_bill", "sale_return", "purchase_return", "receipt", "payment", "expense", "journal", "opening_balance", "opening_stock", "stock_adjustment", "transfer", "cash_transfer"]
 
@@ -163,6 +164,9 @@ class Item(Input):
                 raise ValueError(f"The discount on size {n} is more than its value")
             total += area
             discount += size.discount
+        # The sizes set the quantity after the field checks ran, so hold it to the same limit here.
+        if total > QUANTITY_MAX:
+            raise ValueError(f"These sizes come to {total:,.2f} square units, more than one line can hold ({QUANTITY_MAX:,}). Check the width, height and copies.")
         self.quantity, self.discount = total, discount
         return self
 

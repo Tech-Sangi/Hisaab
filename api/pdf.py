@@ -12,6 +12,7 @@ from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, Tabl
 from .calendar import calendar_info
 from .accounting import money
 from .sizes import size_area, size_text
+from .vat import _share
 
 
 JOB_STAGES = {"received": "Received", "designing": "Designing", "printing": "Printing", "ready": "Ready for pickup", "delivered": "Delivered", "cancelled": "Cancelled"}
@@ -129,6 +130,7 @@ def invoice_pdf(tenant, doc, contact, balance=None, ticket=False):
                                    ("TOPPADDING", (0, 0), (-1, -1), 9), ("BOTTOMPADDING", (0, 0), (-1, -1), 9)]))
         story += [table, Spacer(1, 16)]
     elif lines:
+        inclusive = bool(doc.payload.get("prices_include_vat"))
         has_discount = any(float(x.get("discount") or 0) for x in lines)
         header = ["#", "Item and details", "Qty", "Rate"] + (["Discount"] if has_discount else []) + ["Amount"]
         styles.add(ParagraphStyle("LabelRight", parent=styles["Label"], alignment=TA_RIGHT))
@@ -141,15 +143,22 @@ def invoice_pdf(tenant, doc, contact, balance=None, ticket=False):
                    p(amt(line.get("unit_price", 0)) if priced else "", "Right")]
             if has_discount:
                 row.append(p(amt(line.get("discount", 0)), "Right"))
-            row.append(p(amt(line.get("total", 0)) if priced else "", "Right"))
+            # The line's amount as entered: quantity × rate − discount. With VAT added on top that is the line's
+            # amount before VAT, so the lines add up to the Subtotal; with prices that include VAT it is the
+            # amount typed, so the lines add up to the Total.
+            line_amount = money(line.get("net", 0)) + (money(line.get("tax", 0)) if inclusive else 0)
+            row.append(p(amt(line_amount) if priced else "", "Right"))
             rows.append(row)
-            # One row per size under the item, each with its own amount before VAT.
-            for size in line.get("sizes") or []:
-                area = size_area(size["width"], size["height"], size["dim"], size["copies"])
+            # One row per size under the item. The rows split the line amount exactly: each is area × rate − discount,
+            # and any paisa lost to rounding goes on the largest, so they always add up to the line.
+            sizes = line.get("sizes") or []
+            values = [size_area(x["width"], x["height"], x["dim"], x["copies"]) * money(line.get("unit_price", 0)) - money(x.get("discount") or 0) for x in sizes]
+            shares = _share(line_amount, values) if sizes and sum(values) > 0 else [money(v) for v in values]
+            for size, share in zip(sizes, shares):
                 sub = ["", p(size_text(size), "SmallMuted"), "", p(amt(line.get("unit_price", 0)), "RightMuted")]
                 if has_discount:
                     sub.append(p(amt(size.get("discount") or 0) if float(size.get("discount") or 0) else "", "RightMuted"))
-                sub.append(p(amt(area * money(line.get("unit_price", 0)) - money(size.get("discount") or 0)), "RightMuted"))
+                sub.append(p(amt(share), "RightMuted"))
                 rows.append(sub)
         widths = [22, 229 - (60 if has_discount else 0), 70, 85] + ([60] if has_discount else []) + [105]
         table = Table(rows, colWidths=widths, repeatRows=1, hAlign="LEFT")
