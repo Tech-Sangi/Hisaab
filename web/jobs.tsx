@@ -288,10 +288,18 @@ export default function JobsPage() {
                   .sort((a, b) => (a.delivery_date || '9999').localeCompare(b.delivery_date || '9999'));
                 const next = STAGES[STAGES.indexOf(stage as (typeof STAGES)[number]) + 1];
                 return (
-                  <section key={stage} className="job-column" aria-label={t(...stageLabel[stage])}>
+                  <section key={stage} className={`job-column stage-${stage}`} aria-label={t(...stageLabel[stage])}>
                     <h2>
                       {t(...stageLabel[stage])} <span className="job-count">{list.length}</span>
                     </h2>
+                    {/* How far along the order a job in this column is: received is the first step, delivered the last. */}
+                    <span
+                      className="job-stage-bar"
+                      aria-hidden="true"
+                      style={{
+                        ['--stage' as string]: (STAGES.indexOf(stage as (typeof STAGES)[number]) + 1) / STAGES.length,
+                      }}
+                    />
                     {list.map(j => {
                       const due = stage !== 'delivered' ? dueText(t, j.delivery_date, me.today) : null;
                       return (
@@ -355,7 +363,7 @@ export default function JobsPage() {
                         </article>
                       );
                     })}
-                    {!list.length && <p className="muted job-empty">{t('Nothing here', 'केही छैन')}</p>}
+                    {!list.length && <p className="muted job-empty">{t('No jobs at this stage', 'यो चरणमा काम छैन')}</p>}
                   </section>
                 );
               })}

@@ -9,6 +9,63 @@
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
   --ease-stamp: cubic-bezier(0.3, 1.5, 0.5, 1);
 }
+:root[data-theme='light'] .site {
+  /* The public pages keep the mint-and-forest light palette they were designed in (#68); the signed-in
+     app's light theme moved to ink and lime (web/style.css). */
+  --color-paper: #ecf4e8;
+  --color-paper-2: #f4f8f1;
+  --color-paper-3: #e2eddc;
+  --color-cotton: #ffffff;
+  --color-ink: #163a2b;
+  --color-ink-2: #2d4e3f;
+  --color-muted: #587063;
+  --color-rule: #e3ecdf;
+  --color-rule-2: #cbdac5;
+  --color-ruling: #e3ecdf;
+  --color-accent: #c3ef4d;
+  --color-accent-ink: #163a2b;
+  --color-accent-2: #1f6b45;
+  --color-focus: #1f6b45;
+  --color-forest: #1f5f41;
+  --color-mint: #e8f3e1;
+  --color-track: #e7f0e3;
+  --color-deep: #1f5f41;
+  --color-deep-hover: #17503a;
+  --color-on-deep: #ffffff;
+  --color-on-deep-muted: #cfe5d6;
+  --color-bar-muted: #bcd3b4;
+  --color-hover: #f3f8f0;
+  --color-hatch: #d5e2cf;
+  --color-board: #c3ef4d;
+  --color-board-type: #163a2b;
+  --color-success: #23794a;
+  --color-success-bg: #e0f2e4;
+  --color-error: #c03a2b;
+  --color-error-bg: #fdeceb;
+  --color-warning: #8f6200;
+  --color-warning-bg: #fbf1d3;
+  --color-marigold: #c3ef4d;
+  --color-marigold-bg: #f1fbd6;
+  --color-chart-sales: #cfe3c7;
+  --color-chart-profit: #1f5f41;
+  --color-chart-area: #eef5ea;
+  --color-backdrop: #0f2a1e80;
+  --color-avatar: #e8f3e1;
+  --color-avatar-2: #f1fbd6;
+  --color-avatar-3: #e0f2e4;
+  --color-selection: #c3ef4d;
+  --color-brand-period: #1f6b45;
+  --chart-lime: #8ccf2f;
+  --chart-olive: #5b8f72;
+  --chart-straw: #e0a526;
+  --chart-coral: #e2685b;
+  --chart-brick: #a8281c;
+  --chart-teal: #5b8f72;
+  --chart-stone: #bcd3b4;
+  --chart-stone-2: #1f5f41;
+  --chart-pale: #b7d9a0;
+  --chart-line: #1f5f41;
+}
 .site a {
   color: var(--color-forest);
   text-underline-offset: 3px;

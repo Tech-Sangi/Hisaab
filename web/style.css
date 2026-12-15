@@ -19,50 +19,68 @@
   --font-display: 'Plus Jakarta Sans Variable', 'Anek Devanagari Variable', 'Hisaab Nepali', sans-serif;
   --font-body: var(--font-display);
   --font-outlier: var(--font-body);
-  --color-paper: #ecf4e8;
-  --color-paper-2: #f4f8f1;
-  --color-paper-3: #e2eddc;
+  /* Light companion to the ink-black theme: a cool off-white page, white panels, olive-black ink, and
+     the same lime. Lime is a fill only here (main button, chosen option); as text it is too faint on
+     white, so links and small accents use deep olive. Near-black chips (current page, company card)
+     carry the dark theme into the light one. */
+  --color-paper: #f3f4ef;
+  --color-paper-2: #f8f9f5;
+  --color-paper-3: #e9ebe3;
   --color-cotton: #ffffff;
-  --color-ink: #163a2b;
-  --color-ink-2: #2d4e3f;
-  --color-muted: #587063;
-  --color-rule: #e3ecdf;
-  --color-rule-2: #cbdac5;
-  --color-ruling: #e3ecdf;
-  --color-accent: #c3ef4d;
-  --color-accent-ink: #163a2b;
-  --color-accent-2: #1f6b45;
-  --color-focus: #1f6b45;
-  --color-forest: #1f5f41;
-  --color-mint: #e8f3e1;
-  --color-track: #e7f0e3;
-  --color-deep: #1f5f41;
-  --color-deep-hover: #17503a;
-  --color-on-deep: #ffffff;
-  --color-on-deep-muted: #cfe5d6;
-  --color-bar-muted: #bcd3b4;
-  --color-hover: #f3f8f0;
-  --color-hatch: #d5e2cf;
-  --color-board: #c3ef4d;
-  --color-board-type: #163a2b;
-  --color-success: #23794a;
-  --color-success-bg: #e0f2e4;
-  --color-error: #c03a2b;
-  --color-error-bg: #fdeceb;
-  --color-warning: #8f6200;
-  --color-warning-bg: #fbf1d3;
-  --color-marigold: #c3ef4d;
-  --color-marigold-bg: #f1fbd6;
-  --color-chart-sales: #cfe3c7;
-  --color-chart-profit: #1f5f41;
-  --color-chart-area: #eef5ea;
+  --color-ink: #161812;
+  --color-ink-2: #3b3e34;
+  --color-muted: #5f6357;
+  --color-rule: #e6e8df;
+  --color-rule-2: #d3d6ca;
+  --color-ruling: #e6e8df;
+  --color-accent: #b0f03c;
+  --color-accent-ink: #161812;
+  --color-accent-2: #4c6a10;
+  --color-focus: #4c6a10;
+  --color-forest: #4c6a10;
+  --color-mint: #eef3e0;
+  --color-track: #e9ebe3;
+  --color-deep: #161812;
+  --color-deep-hover: #262920;
+  --color-on-deep: #f3f4ef;
+  --color-on-deep-muted: #b9bdae;
+  --color-bar-muted: #b9bdae;
+  --color-hover: #eff1ea;
+  --color-hatch: #d9dccf;
+  --color-board: #b0f03c;
+  --color-board-type: #161812;
+  --color-success: #3d7012;
+  --color-success-bg: #eaf3d9;
+  --color-error: #c0392b;
+  --color-error-bg: #fbe9e6;
+  --color-warning: #7a6200;
+  --color-warning-bg: #f6efcc;
+  --color-marigold: #b0f03c;
+  --color-marigold-bg: #f1f8de;
+  --color-chart-sales: #d3d6ca;
+  --color-chart-profit: #5f7f1c;
+  --color-chart-area: #eef2e2;
   --color-transparent: transparent;
-  --color-backdrop: #0f2a1e80;
-  --color-avatar: #e8f3e1;
-  --color-avatar-2: #f1fbd6;
-  --color-avatar-3: #e0f2e4;
-  --color-selection: #c3ef4d;
-  --color-brand-period: #1f6b45;
+  --color-backdrop: #16181280;
+  --color-avatar: #eef3e0;
+  --color-avatar-2: #f1f8de;
+  --color-avatar-3: #eaf3d9;
+  --color-selection: #b0f03c;
+  --color-brand-period: #8cc21f;
+  /* Same chart palette as dark, each colour deepened a step so it holds on white. */
+  --chart-lime: #9ad61f;
+  --chart-olive: #6b8a2a;
+  --chart-straw: #d4b52a;
+  --chart-coral: #e5604f;
+  --chart-brick: #b83a2e;
+  --chart-teal: #3f9f86;
+  --chart-stone: #a3a798;
+  --chart-stone-2: #6f7366;
+  --chart-pale: #cfdcaa;
+  --chart-line: #5f7f1c;
+  --nav-active-bg: var(--color-deep);
+  --nav-active-ink: var(--color-on-deep);
+  --sidebar-bg: var(--color-cotton);
   --space-control: 12px;
   --space-panel: 26px;
   --space-shell: 28px;
@@ -70,8 +88,8 @@
   --header-height: 76px;
   --radius-panel: 22px;
   --radius-input: 14px;
-  --shadow-modal: 0 30px 80px #0f2a1e40;
-  --shadow-sheet: 0 1px 2px #163a2b0f, 0 14px 34px -22px #163a2b40;
+  --shadow-modal: 0 30px 80px #16181238;
+  --shadow-sheet: 0 1px 2px #1618120d, 0 14px 34px -22px #16181233;
   --tracking-display: -0.025em;
   --display-weight: 700;
 }
@@ -4781,12 +4799,13 @@ a.workspace span {
   --chart-teal: #6fc2a8;
   --chart-stone: #8a8f7c;
   --chart-pale: #dbe8b4;
+  --chart-stone-2: #a7ac98;
+  --chart-line: var(--chart-lime);
+  --nav-active-bg: var(--color-paper-3);
+  --nav-active-ink: var(--color-ink);
+  --sidebar-bg: var(--color-paper-2);
   --shadow-modal: 0 30px 80px #000000a6;
   --shadow-sheet: 0 1px 0 #ffffff08 inset, 0 14px 34px -24px #000000cc;
-}
-:root[data-theme='dark'] .area-stop-top {
-  stop-color: #8ccf2f;
-  stop-opacity: 0.28;
 }
 :root[data-theme='dark'] .marker-halo {
   opacity: 0.35;
@@ -7359,139 +7378,139 @@ td.row-actions .icon-button:hover {
   box-shadow: inset 0 0 0 1px var(--color-rule-2);
 }
 
-/* ---- Dark theme: components (tokens are in :root[data-theme='dark'] above) ----------------------- */
-:root[data-theme='dark'] .bar-sold,
-:root[data-theme='dark'] .legend-sold {
+/* ---- Components that follow the palette, in both themes (tokens are set per theme above) ---------- */
+.bar-sold,
+.legend-sold {
   fill: var(--chart-stone);
   background: var(--chart-stone);
 }
-:root[data-theme='dark'] .bar-sold.today {
-  fill: #a7ac98;
+.bar-sold.today {
+  fill: var(--chart-stone-2);
 }
-:root[data-theme='dark'] .bar-in,
-:root[data-theme='dark'] .chart-legend .legend-in {
-  fill: var(--color-accent);
-  background: var(--color-accent);
+.bar-in,
+.chart-legend .legend-in {
+  fill: var(--chart-lime);
+  background: var(--chart-lime);
 }
-:root[data-theme='dark'] .area-stop-top {
-  stop-color: var(--color-accent);
-  stop-opacity: 0.2;
+.area-stop-top {
+  stop-color: var(--chart-lime);
+  stop-opacity: 0.22;
 }
-:root[data-theme='dark'] .area-stop-bottom {
-  stop-color: var(--color-accent);
+.area-stop-bottom {
+  stop-color: var(--chart-lime);
   stop-opacity: 0;
 }
-:root[data-theme='dark'] .area-line {
-  stroke: var(--color-accent);
+.area-line {
+  stroke: var(--chart-line);
 }
-:root[data-theme='dark'] .wf-bar.up,
-:root[data-theme='dark'] .wf-bar.total {
-  fill: var(--color-accent);
+.wf-bar.up,
+.wf-bar.total {
+  fill: var(--chart-lime);
 }
-:root[data-theme='dark'] .wf-bar.neg {
-  fill: var(--color-error);
+.wf-bar.neg {
+  fill: var(--chart-coral);
 }
 /* Donut slices: teal for goods cost (neither good nor bad), straw for expenses, lime for what is left. */
-:root[data-theme='dark'] .seg-0 {
+.seg-0 {
   stroke: var(--chart-teal);
   background: var(--chart-teal);
 }
-:root[data-theme='dark'] .seg-1 {
+.seg-1 {
   stroke: var(--chart-straw);
   background: var(--chart-straw);
 }
-:root[data-theme='dark'] .seg-2 {
+.seg-2 {
   stroke: var(--chart-lime);
   background: var(--chart-lime);
 }
-:root[data-theme='dark'] .seg-3 {
+.seg-3 {
   stroke: var(--chart-olive);
   background: var(--chart-olive);
 }
-:root[data-theme='dark'] .seg-4 {
+.seg-4 {
   stroke: var(--chart-stone);
   background: var(--chart-stone);
 }
 /* Ageing reads like a traffic light: lime while nothing is late, then olive, straw, coral, brick. */
-:root[data-theme='dark'] .b0 {
+.b0 {
   background: var(--chart-lime);
 }
-:root[data-theme='dark'] .b1 {
+.b1 {
   background: var(--chart-olive);
 }
-:root[data-theme='dark'] .b2 {
+.b2 {
   background: var(--chart-straw);
 }
-:root[data-theme='dark'] .b3 {
+.b3 {
   background: var(--chart-coral);
 }
-:root[data-theme='dark'] .b4 {
+.b4 {
   background: var(--chart-brick);
 }
 /* Category splits (warehouses, expense accounts, document types): none of them is good or bad. */
-:root[data-theme='dark'] .p0 {
+.p0 {
   background: var(--chart-lime);
 }
-:root[data-theme='dark'] .p1 {
+.p1 {
   background: var(--chart-teal);
 }
-:root[data-theme='dark'] .p2 {
+.p2 {
   background: var(--chart-straw);
 }
-:root[data-theme='dark'] .p3 {
+.p3 {
   background: var(--chart-olive);
 }
-:root[data-theme='dark'] .p4 {
+.p4 {
   background: var(--chart-stone);
 }
-:root[data-theme='dark'] .p5 {
+.p5 {
   background: var(--chart-pale);
 }
 .dot.loss,
-:root[data-theme='dark'] .dot.loss {
+.dot.loss {
   background: var(--color-error);
 }
 
 /* Segmented controls: the chosen option is a lime pill. */
-:root[data-theme='dark'] .segmented {
+.segmented {
   background: var(--color-paper-2);
   box-shadow: inset 0 0 0 1px var(--color-rule);
 }
-:root[data-theme='dark'] .segmented button[aria-pressed='true'],
-:root[data-theme='dark'] .segmented label.selected {
+.segmented button[aria-pressed='true'],
+.segmented label.selected {
   background: var(--color-accent);
   color: var(--color-accent-ink);
   box-shadow: none;
 }
-:root[data-theme='dark'] .segmented button[aria-pressed='true'] b {
+.segmented button[aria-pressed='true'] b {
   background: var(--color-accent-ink);
   color: var(--color-accent);
 }
 
 /* Sidebar: a flat rail on the page, the current page marked by a lime icon tile. */
-:root[data-theme='dark'] .sidebar {
-  background: var(--color-paper-2);
+.sidebar {
+  background: var(--sidebar-bg);
   box-shadow: none;
 }
-:root[data-theme='dark'] .sidebar nav > .nav-group > a svg,
-:root[data-theme='dark'] .sidebar-bottom > a svg {
+.sidebar nav > .nav-group > a svg,
+.sidebar-bottom > a svg {
   box-sizing: content-box;
   padding: 6px;
   margin: -6px;
   border-radius: 10px;
   flex: none;
 }
-:root[data-theme='dark'] .sidebar nav > .nav-group > a.active,
-:root[data-theme='dark'] .sidebar nav > .nav-group > a.active:hover {
-  background: var(--color-paper-3);
-  color: var(--color-ink);
+.sidebar nav > .nav-group > a.active,
+.sidebar nav > .nav-group > a.active:hover {
+  background: var(--nav-active-bg);
+  color: var(--nav-active-ink);
 }
-:root[data-theme='dark'] .sidebar nav > .nav-group > a.active svg {
+.sidebar nav > .nav-group > a.active svg {
   background: var(--color-accent);
   color: var(--color-accent-ink);
 }
-:root[data-theme='dark'] .workspace {
-  background: var(--color-paper-3);
+.workspace {
+  background: var(--color-deep);
   box-shadow: inset 0 0 0 1px var(--color-rule);
 }
 
@@ -7501,4 +7520,100 @@ td.row-actions .icon-button:hover {
   letter-spacing: 0;
   font-size: 0.8125rem;
   font-weight: 550;
+}
+
+/* ---- Jobs board: columns as stages of one order ---------------------------------------------------- */
+.job-board {
+  align-items: stretch;
+}
+.job-column {
+  align-content: start;
+  min-height: 320px;
+  background: var(--color-paper-2);
+}
+.job-stage-bar {
+  display: block;
+  height: 4px;
+  margin: -2px 4px 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--chart-olive) calc(var(--stage) * 100%),
+    var(--color-track) calc(var(--stage) * 100%)
+  );
+}
+.stage-ready .job-stage-bar,
+.stage-delivered .job-stage-bar {
+  background: linear-gradient(
+    to right,
+    var(--chart-lime) calc(var(--stage) * 100%),
+    var(--color-track) calc(var(--stage) * 100%)
+  );
+}
+.stage-ready .job-count {
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+.job-empty {
+  display: grid;
+  place-items: center;
+  min-height: 120px;
+  margin: 0;
+  border: 1.5px dashed var(--color-rule-2);
+  border-radius: 12px;
+}
+
+/* ---- Money in and out: a day book, one heading per day with that day's net ------------------------- */
+.money-days .money-list a {
+  grid-template-columns: minmax(0, 1fr) auto 140px;
+}
+.money-day + .money-day {
+  border-top: 1px solid var(--color-rule);
+}
+.money-day-head {
+  max-width: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-md);
+  margin: 0;
+  padding: 10px var(--space-lg);
+  background: var(--color-paper-2);
+  border-bottom: 1px solid var(--color-rule);
+  font-size: 0.8125rem;
+  font-weight: 650;
+  color: var(--color-ink-2);
+}
+.money-day-head .in {
+  color: var(--color-success);
+}
+.money-day-head .out {
+  color: var(--color-muted);
+}
+@media (max-width: 640px) {
+  .money-days .money-list a {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'what amount' 'method method';
+  }
+  .money-days .money-method {
+    justify-self: start;
+  }
+  .money-day-head {
+    padding-inline: var(--space-md);
+  }
+}
+
+/* ---- Insights: as many signal columns as fit, so no card is left alone on a row -------------------- */
+.insights-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+}
+
+/* ---- A disabled main button reads as unavailable, not as a darker lime ----------------------------- */
+.button:disabled,
+.button[aria-disabled='true'] {
+  background: var(--color-paper-3);
+  border-color: var(--color-rule-2);
+  color: var(--color-muted);
+  opacity: 1;
+  box-shadow: none;
 }
