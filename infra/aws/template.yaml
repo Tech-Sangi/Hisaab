@@ -53,7 +53,6 @@ Globals:
   Function:
     Runtime: python3.12            # Amazon Linux 2023: takes the newer manylinux_2_28 wheels
     Architectures: [arm64]          # cheaper per GB-second than x86 and in the same free tier
-    CodeUri: ../../build/lambda      # made by scripts/aws_deploy.py
     MemorySize: 512
     Environment:
       Variables:
