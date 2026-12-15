@@ -91,6 +91,38 @@ It prints the site's address at the end (`https://<id>.cloudfront.net`).
 - Logs: `aws logs tail /aws/lambda/<ApiFunctionName> --region us-east-1 --since 10m`.
 - The first request after a quiet spell is slower (a Lambda cold start, about 1–3 s).
 
+## Deploy from GitHub
+
+`.github/workflows/deploy-staging.yml` deploys staging on every merge to `main` (docs-only changes are skipped)
+and checks that `/api/v1/health` reports the database as ready. It signs in to AWS with OpenID Connect,
+so no AWS keys are stored in GitHub. Only the `staging` environment of this repository can take the role.
+
+One-time setup, by an account admin:
+
+```sh
+aws cloudformation deploy --region us-east-1 --stack-name hisaab-github-deploy \
+  --template-file infra/aws/github-deploy-role.yaml --capabilities CAPABILITY_NAMED_IAM \
+  --parameter-overrides DeployPolicyArn=arn:aws:iam::<account-id>:policy/HisaabDeploy
+aws cloudformation describe-stacks --region us-east-1 --stack-name hisaab-github-deploy \
+  --query "Stacks[0].Outputs[?OutputKey=='RoleArn'].OutputValue" --output text
+gh variable set AWS_DEPLOY_ROLE_ARN --repo Tech-Sangi/Hisaab --body <RoleArn>
+```
+
+Until `AWS_DEPLOY_ROLE_ARN` is set, the workflow is skipped. You can also run it by hand from the Actions tab.
+
+## Alarms
+
+The stack creates three CloudWatch alarms on one SNS topic, `hisaab-<env>-alarms`:
+
+| Alarm | Fires when |
+| --- | --- |
+| `ApiErrors` | the API Lambda fails 3+ times in 5 minutes (crash, timeout, import error) |
+| `WorkerErrors` | the job Lambda fails once |
+| `ApiServerErrors` | API Gateway returns 5+ server errors in 5 minutes |
+
+To get emails, deploy with `--set AlarmEmail=you@example.com`, then click the confirmation link AWS sends.
+Also set an [AWS Budget](https://console.aws.amazon.com/billing/home#/budgets) (for example $5/month) so a mistake can't cost money unnoticed.
+
 ## Roll back or remove
 
 - Bad code: check out the previous commit and deploy again. The stack keeps working while a
