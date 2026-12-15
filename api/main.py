@@ -170,7 +170,9 @@ def create_app(database_url=None, testing=False, registration_enabled=None, stat
                     return await super().get_response(path, scope)
                 except StarletteHTTPException as error:
                     if error.status_code == 404 and "." not in path.rsplit("/", 1)[-1]:
-                        return await super().get_response("app.html" if (dist / "app.html").exists() else "index.html", scope)
+                        return await super().get_response(
+                            "app.html" if (dist / "app.html").exists() else "index.html", scope
+                        )
                     raise
 
         app.mount("/", SPAFiles(directory=str(dist), html=True), name="web")
