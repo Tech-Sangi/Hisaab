@@ -226,7 +226,9 @@ def test_cat_01_a_draft_saved_back_as_loaded_is_accepted(client, trading):
     r = _draft_sale(client, trading, trading["product"])
     shown = client.get(f"/api/v1/documents/{r.json()['id']}").json()
     lines = [{**x, "unit_price": "1600"} for x in shown["payload"]["lines"]]
-    saved = client.patch(f"/api/v1/documents/{shown['id']}", json={"lines": lines}, headers={"If-Match": str(shown["version"])})
+    saved = client.patch(
+        f"/api/v1/documents/{shown['id']}", json={"lines": lines}, headers={"If-Match": str(shown["version"])}
+    )
     assert saved.status_code == 200, saved.text
     line = saved.json()["payload"]["lines"][0]
     assert line["unit_price"] == "1600" and line["name"] == "Rice 25kg", line
