@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 're
 import { flushSync } from 'react-dom';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
-import { COMPANY, FEATURES, SITE_URL, pageMeta, PUBLIC_PATHS } from './content';
+import { COMPANY, SITE_URL, pageMeta, PUBLIC_PATHS } from './content';
 
 /* Intrinsic sizes of public/site screenshots, so the page reserves their space and nothing jumps as they load. */
 const SHOT_SIZES: Record<string, [number, number]> = {
@@ -139,37 +139,36 @@ function SiteNav({ signedIn }: { signedIn: boolean }) {
   );
 }
 
+/* A ledger-page foot rather than a template's four columns: the brand and its line on the left, every page in one
+   wrapping list on the right, and a ruled base line. */
 function SiteFooter() {
+  const links: [string, string][] = [
+    ['/features', 'Features'],
+    ['/pricing', 'Pricing'],
+    ['/about', 'About'],
+    ['/contact', 'Contact'],
+    ['/faq', 'Questions'],
+    ['/security', 'Security'],
+    ['/privacy', 'Privacy'],
+    ['/terms', 'Terms'],
+    ['/login', 'Sign in'],
+  ];
   return (
     <footer className="site-foot">
       <div className="site-wrap site-foot-grid">
         <div>
           <Brand size={30} />
-          <p>Billing, stock and accounting for Nepali businesses.</p>
+          <p>The books for Nepal’s shops, wholesalers and print shops.</p>
           <p lang="ne">व्यवसायको स्पष्ट हिसाब।</p>
         </div>
-        <nav aria-label="Product">
-          <h2>Product</h2>
-          <Link to="/features">All features</Link>
-          {FEATURES.slice(0, 5).map(f => (
-            <Link key={f.slug} to={`/features/${f.slug}`}>
-              {f.name}
-            </Link>
-          ))}
-          <Link to="/pricing">Pricing</Link>
-        </nav>
-        <nav aria-label="Company">
-          <h2>Company</h2>
-          <Link to="/about">About</Link>
-          <Link to="/contact">Contact</Link>
-          <Link to="/faq">Questions</Link>
-          <Link to="/security">Security</Link>
-        </nav>
-        <nav aria-label="Legal">
-          <h2>Legal</h2>
-          <Link to="/privacy">Privacy</Link>
-          <Link to="/terms">Terms</Link>
-          <Link to="/login">Sign in</Link>
+        <nav aria-label="Footer">
+          <ul className="site-foot-links">
+            {links.map(([to, label]) => (
+              <li key={to}>
+                <Link to={to}>{label}</Link>
+              </li>
+            ))}
+          </ul>
         </nav>
       </div>
       <div className="site-wrap site-foot-base">
