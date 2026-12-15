@@ -20,6 +20,7 @@ from ..session import (
     end_sessions,
     refuse_if_blocked,
     require_human,
+    SIGNED_IN_HINT,
     session_cookie,
     user_info,
 )
@@ -83,6 +84,7 @@ def logout(request: Request, response: Response, db: DB):
         if auth:
             db.delete(auth)
     response.delete_cookie("hisaab_session", path="/")
+    response.delete_cookie(SIGNED_IN_HINT, path="/")
     return {"signed_out": True}
 
 

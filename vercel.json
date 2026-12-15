@@ -21,7 +21,7 @@
     {
       "src": "/((?!api/).*)",
       "headers": {
-        "Content-Security-Policy": "default-src 'self'; script-src 'self' 'sha256-P9FFWB+3F10mmO45bfdYZ4VOIxeJQxdyz2EL1Gg9btM='; style-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+        "Content-Security-Policy": "default-src 'self'; script-src 'self' 'sha256-R/16sdGxBjysUujRcTptNO00U/aGj5xEwcMOAzKm4RM='; style-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
         "X-Frame-Options": "DENY",
         "X-Content-Type-Options": "nosniff",
         "Referrer-Policy": "same-origin",
@@ -37,8 +37,12 @@
       "handle": "filesystem"
     },
     {
+      "src": "/(features|features/(?:billing|stock|purchases|collections|jobs|reports|nepali|team)|pricing|about|contact|faq|security|privacy|terms)/?",
+      "dest": "/$1/index.html"
+    },
+    {
       "src": "/(.*)",
-      "dest": "/index.html"
+      "dest": "/app.html"
     }
   ]
 }

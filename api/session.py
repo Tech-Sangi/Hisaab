@@ -51,6 +51,9 @@ def refuse_if_blocked(request: Request, *checks):
             )
 
 
+SIGNED_IN_HINT = "hisaab_signed_in"
+
+
 def session_cookie(request: Request, response, token):
     response.set_cookie(
         "hisaab_session",
@@ -59,6 +62,17 @@ def session_cookie(request: Request, response, token):
         httponly=True,
         secure=settings.cookie_secure and not request.app.state.testing,
         samesite="strict",
+        path="/",
+    )
+    # Not secret, readable by the page: only tells the page before it loads that someone is signed in, so the
+    # home address can show "Opening your workspace" instead of flashing the public landing page first.
+    response.set_cookie(
+        SIGNED_IN_HINT,
+        "1",
+        max_age=settings.session_hours * 3600,
+        httponly=False,
+        secure=settings.cookie_secure and not request.app.state.testing,
+        samesite="lax",
         path="/",
     )
 
