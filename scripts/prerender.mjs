@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import Beasties from 'beasties';
+import subsetFont from 'subset-font';
 
 const dist = 'dist';
 const ssr = await import(pathToFileURL(join('build', 'ssr', 'site-server.js')).href);
@@ -138,7 +139,29 @@ const fullCssFile = (shell.match(/href="\/(assets\/index-[^"]+\.css)"/) ?? [])[1
 const fontFaces = fullCssFile
   ? (readFileSync(join(dist, fullCssFile), 'utf8').match(/@font-face\{[^}]*\}/g) ?? [])
   : [];
-const critical = extracted && fontFaces.join('') + extracted;
+// Nepali on public pages: only the Devanagari characters they actually contain, cut from the app's Anek Devanagari as
+// two fixed weights (regular and bold, about 30 KB each, fetched only when a page uses that weight) instead of the
+// app's 700 KB variable font.
+const devanagari = [...new Set(bodies.join('').match(/[\u0900-\u097F\u200C\u200D]/g) ?? [])].join('');
+let nepaliFace = '';
+if (devanagari) {
+  const source = readFileSync(
+    'node_modules/@fontsource-variable/anek-devanagari/files/anek-devanagari-devanagari-wght-normal.woff2',
+  );
+  for (const [weight, range] of [
+    [450, '100 549'],
+    [650, '550 900'],
+  ]) {
+    const cut = await subsetFont(source, devanagari + ' ', { targetFormat: 'woff2', variationAxes: { wght: weight } });
+    const file = `assets/site-ne-${weight}-${createHash('sha256').update(cut).digest('hex').slice(0, 10)}.woff2`;
+    writeFileSync(join(dist, file), cut);
+    nepaliFace += `@font-face{font-family:'Hisaab Site Devanagari';font-style:normal;font-display:swap;font-weight:${range};src:url(/${file}) format('woff2');unicode-range:U+0900-097F,U+200C-200D}`;
+    console.log(`Nepali ${weight}: ${devanagari.length} characters, ${(cut.length / 1024).toFixed(1)} KB`);
+  }
+}
+const critical =
+  extracted &&
+  nepaliFace + fontFaces.filter(face => !/Anek Devanagari/.test(face) || !/U\+09/i.test(face)).join('') + extracted;
 const latinFont = fontFaces
   .find(f => /Plus Jakarta/.test(f) && /U\+0000-00FF/i.test(f))
   ?.match(/url\(([^)]+\.woff2)\)/)?.[1];
