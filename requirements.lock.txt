@@ -19,6 +19,7 @@ httpx==0.28.1
 idna==3.21
 iniconfig==2.3.1
 Mako==1.4.3
+mangum==0.22.0
 MarkupSafe==3.0.4
 nepali-datetime==1.0.8.5
 openpyxl==3.1.5

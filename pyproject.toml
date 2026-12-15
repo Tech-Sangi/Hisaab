@@ -9,6 +9,7 @@ dependencies = [
   "pydantic-settings>=2.8,<3", "httpx>=0.28,<1",
   "nepali-datetime==1.0.8.5", "cryptography>=50,<52",
   "reportlab>=4.3,<6", "alembic>=1.15,<2", "uharfbuzz>=0.45,<1", "openpyxl>=3.1,<4",
+  "mangum>=0.19,<1",  # AWS Lambda adapter (api/lambda_handler.py)
 ]
 [project.optional-dependencies]
 dev = ["pytest>=8.3,<10", "pytest-cov>=6,<8", "pypdf>=5,<7"]
