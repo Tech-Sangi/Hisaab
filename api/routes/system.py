@@ -55,7 +55,7 @@ def ask(data: s.AskIn, db: DB, user: FIN, warehouse: WAREHOUSE):
 @router.get("/api/v1/notifications")
 def notifications(db: DB, user: USER, warehouse: WAREHOUSE):
     """What needs attention right now, for this person's role and warehouse."""
-    from .notifications import notifications as current
+    from ..notifications import notifications as current
 
     return current(db, user, warehouse)
 
