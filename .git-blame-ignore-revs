@@ -1,0 +1,3 @@
+# Formatting-only commits; hide them from git blame with:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+3b1a8f2115856d7d3b8716adf215417f5d59ad2c
