@@ -99,7 +99,7 @@ export function InventoryCharts({ rows, finance }: { rows: StockRow[]; finance: 
           </ul>
           <div className="cover-key">
             <span>
-              <i className="dot" style={{ background: '#e0a526' }} />
+              <i className="dot" style={{ background: 'var(--chart-straw)' }} />
               {t('Below reorder level', 'न्यूनतमभन्दा कम')}
             </span>
             <span>
