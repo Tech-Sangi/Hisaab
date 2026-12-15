@@ -1,0 +1,52 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  Lets GitHub Actions in Tech-Sangi/Hisaab deploy staging without stored AWS keys (OpenID Connect).
+  Only the main branch and the "staging" environment of this one repository can take the role.
+  Deploy once by hand (see docs/aws.md), then set the repository variable AWS_DEPLOY_ROLE_ARN to the RoleArn output.
+
+Parameters:
+  Repository:
+    Type: String
+    Default: Tech-Sangi/Hisaab
+  DeployPolicyArn:
+    Type: String
+    Description: Managed policy with the deploy permissions (the same one the deploying IAM user has).
+  CreateProvider:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'true'
+    Description: false if this account already has the token.actions.githubusercontent.com provider.
+
+Conditions:
+  MakeProvider: !Equals [!Ref CreateProvider, 'true']
+
+Resources:
+  GitHubProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: MakeProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+
+  DeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: hisaab-github-deploy
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                # The deploy job runs in the "staging" environment, so the token's subject names it.
+                token.actions.githubusercontent.com:sub: !Sub repo:${Repository}:environment:staging
+      ManagedPolicyArns: [!Ref DeployPolicyArn]
+
+Outputs:
+  RoleArn:
+    Value: !GetAtt DeployRole.Arn

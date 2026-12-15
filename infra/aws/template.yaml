@@ -44,10 +44,15 @@ Parameters:
     Type: String
     Default: rate(15 minutes)
     Description: How often queued background jobs (imports, insights, PDFs) are run.
+  AlarmEmail:
+    Type: String
+    Default: ''
+    Description: Email that gets alarm notices (AWS sends a confirmation link first). Empty = alarms only show in the console.
 
 Conditions:
   NoAppUrl: !Equals [!Ref AppUrl, '']
   CapConcurrency: !Not [!Equals [!Ref ApiConcurrency, 0]]
+  HasAlarmEmail: !Not [!Equals [!Ref AlarmEmail, '']]
 
 Globals:
   Function:
@@ -261,6 +266,76 @@ Resources:
             # viewer-address header, but not Host, which API Gateway must see as its own name.
             OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
             ResponseHeadersPolicyId: !Ref ApiHeaders
+
+  # Alarms: one topic, so a single email subscription covers them all. Standard alarms are free up to 10.
+  Alarms:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub hisaab-${EnvName}-alarms
+  AlarmEmailSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlarmEmail
+    Properties:
+      TopicArn: !Ref Alarms
+      Protocol: email
+      Endpoint: !Ref AlarmEmail
+
+  ApiErrors:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub hisaab-${EnvName}-ApiErrors
+      AlarmDescription: The API Lambda failed (crash, timeout or import error) 3+ times in 5 minutes.
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref ApiFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 3
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Alarms]
+      OKActions: [!Ref Alarms]
+
+  WorkerErrors:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub hisaab-${EnvName}-WorkerErrors
+      AlarmDescription: The background job Lambda failed.
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref WorkerFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Alarms]
+      OKActions: [!Ref Alarms]
+
+  ApiServerErrors:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub hisaab-${EnvName}-ApiServerErrors
+      AlarmDescription: The API returned 5+ server errors (5xx) in 5 minutes.
+      Namespace: AWS/ApiGateway
+      MetricName: 5xx
+      Dimensions:
+        - Name: ApiId
+          Value: !Ref Api
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 5
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Alarms]
+      OKActions: [!Ref Alarms]
 
 Outputs:
   SiteUrl:

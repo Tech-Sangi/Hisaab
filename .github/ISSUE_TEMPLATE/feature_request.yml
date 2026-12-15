@@ -1,0 +1,22 @@
+name: Feature request
+description: Suggest something Hisaab should do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: Who has this problem, and what do they do today instead?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you'd like
+    validations:
+      required: true
+  - type: textarea
+    id: measure
+    attributes:
+      label: How we'd know it worked
+      description: For example "a month-end close takes 1 hour instead of 3".
