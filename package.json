@@ -28,6 +28,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^4.4.0",
+    "beasties": "^0.5.7",
     "openapi-typescript": "^7.8.0",
     "prettier": "3.10.3",
     "typescript": "~5.9.3",

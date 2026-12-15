@@ -1331,3 +1331,8 @@ html.site-menu-open {
     order: -1;
   }
 }
+
+/* FAQ questions use the full width of their row (the app's heading measure would wrap them after a few words). */
+.site-faq summary h2 {
+  max-width: none;
+}

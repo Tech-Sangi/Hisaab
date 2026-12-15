@@ -3,7 +3,9 @@
 // HISAAB_NOINDEX=1 (staging and previews) marks every page noindex and disallows crawling.
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
+import Beasties from 'beasties';
 
 const dist = 'dist';
 const ssr = await import(pathToFileURL(join('build', 'ssr', 'site-server.js')).href);
@@ -113,13 +115,52 @@ const write = (file, text) => {
   writeFileSync(file, text);
 };
 
-for (const page of PAGES) {
-  const body = render(page.path);
-  write(
-    page.path === '/' ? join(dist, 'index.html') : join(dist, page.path.slice(1), 'index.html'),
-    pageHtml(page, body),
-  );
-}
+// First paint without the app's full stylesheet: the rules every public page needs (worked out by Beasties over all
+// of them at once) go into one small file of their own, linked in <head>; the full stylesheet moves to the end of
+// <body>, where it no longer holds up the first paint. Both are files on this site, so the strict CSP
+// (style-src 'self', no inline styles) is unchanged. Dark-mode and reduced-motion rules are kept because they are only
+// chosen in the browser.
+const bodies = PAGES.map(page => render(page.path));
+const beasties = new Beasties({
+  path: dist,
+  publicPath: '/',
+  pruneSource: false,
+  inlineFonts: false,
+  keyframes: 'critical',
+  allowRules: [/data-theme/, /data-app/, /prefers-reduced-motion/],
+  logLevel: 'warn',
+});
+const everyPage = shell.replace('<div id="root"></div>', `<div id="root">${bodies.join('')}</div>`);
+const extracted = ((await beasties.process(everyPage)).match(/<style>([\s\S]*?)<\/style>/) ?? [])[1] ?? '';
+// The web fonts' @font-face rules come along too (browsers only fetch the files a page's text needs), so headings
+// paint in the right face instead of swapping in later; the Latin face that sets most text is preloaded.
+const fullCssFile = (shell.match(/href="\/(assets\/index-[^"]+\.css)"/) ?? [])[1];
+const fontFaces = fullCssFile
+  ? (readFileSync(join(dist, fullCssFile), 'utf8').match(/@font-face\{[^}]*\}/g) ?? [])
+  : [];
+const critical = extracted && fontFaces.join('') + extracted;
+const latinFont = fontFaces
+  .find(f => /Plus Jakarta/.test(f) && /U\+0000-00FF/i.test(f))
+  ?.match(/url\(([^)]+\.woff2)\)/)?.[1];
+const siteCss = `assets/site-${createHash('sha256').update(critical).digest('hex').slice(0, 10)}.css`;
+write(join(dist, siteCss), critical);
+const fullCss = (shell.match(/<link rel="stylesheet"[^>]*>/) ?? [])[0];
+const lightHead = html =>
+  critical && fullCss
+    ? html
+        .replace(
+          fullCss,
+          (latinFont
+            ? `<link rel="preload" as="font" type="font/woff2" href="${latinFont}" crossorigin />\n    `
+            : '') + `<link rel="stylesheet" href="/${siteCss}">`,
+        )
+        .replace('</body>', `  ${fullCss}\n  </body>`)
+    : html;
+
+PAGES.forEach((page, i) => {
+  const file = page.path === '/' ? join(dist, 'index.html') : join(dist, page.path.slice(1), 'index.html');
+  write(file, lightHead(pageHtml(page, bodies[i])));
+});
 write(
   join(dist, '404.html'),
   pageHtml(
