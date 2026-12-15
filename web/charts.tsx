@@ -250,7 +250,8 @@ export function Donut({
             />
           );
           offset += share;
-          return el;
+          // An empty part (a loss, or nothing spent) would still draw its rounded line ends as a dot.
+          return share > 0 ? el : null;
         })}
       </svg>
       <div className="donut-center">{children}</div>
