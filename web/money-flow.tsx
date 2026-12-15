@@ -31,6 +31,13 @@ const KINDS: Record<string, [string, string]> = {
 };
 
 /** One row per cash (1000) or QR/bank (1010) ledger line, newest first. A cash↔bank transfer gives two rows. */
+/* Entries grouped by day, newest day first, keeping each day's entries in their order. */
+function byDay<T extends { date: string }>(rows: T[]): [string, T[]][] {
+  const days = new Map<string, T[]>();
+  for (const row of rows) days.set(row.date, [...(days.get(row.date) ?? []), row]);
+  return [...days.entries()];
+}
+
 export function toMovements(journals: Journal[]): Movement[] {
   const rows: Movement[] = [];
   for (const journal of journals) {
@@ -157,34 +164,46 @@ export default function MoneyFlow() {
               );
             return (
               <>
-                <ul className="money-list">
-                  {rows.slice(0, shown).map(row => (
-                    <li key={row.id}>
-                      <Link to={`/documents/${row.documentId}`}>
-                        <span className="money-date">
-                          <DateText value={row.date} />
-                        </span>
-                        <span className="money-what">
-                          <strong>
-                            {KINDS[row.prefix] ? t(...KINDS[row.prefix]) : row.number}
-                            {row.contactId && names.get(row.contactId) ? `, ${names.get(row.contactId)}` : ''}
-                          </strong>
-                          <small>
-                            {row.number}
-                            {row.note ? ` ${row.note}` : ''}
-                          </small>
-                        </span>
-                        <span className={'money-method ' + row.method}>
-                          {row.method === 'cash' ? t('Cash', 'नगद') : t('QR or cheque', 'QR वा चेक')}
-                        </span>
-                        <strong className={'money-amount numeric ' + (row.amount >= 0 ? 'in' : 'out')}>
-                          {row.amount >= 0 ? '+ ' : '− '}
-                          {npr(Math.abs(row.amount))}
-                        </strong>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
+                <div className="money-days">
+                  {byDay(rows.slice(0, shown)).map(([date, dayRows]) => {
+                    const net = dayRows.reduce((sum, x) => sum + x.amount, 0);
+                    return (
+                      <section key={date} className="money-day" aria-label={date}>
+                        <h3 className="money-day-head">
+                          <DateText value={date} />
+                          <span className={'numeric ' + (net >= 0 ? 'in' : 'out')}>
+                            {net >= 0 ? t('Net in', 'खुद आएको') : t('Net out', 'खुद गएको')} {npr(Math.abs(net))}
+                          </span>
+                        </h3>
+                        <ul className="money-list">
+                          {dayRows.map(row => (
+                            <li key={row.id}>
+                              <Link to={`/documents/${row.documentId}`}>
+                                <span className="money-what">
+                                  <strong>
+                                    {KINDS[row.prefix] ? t(...KINDS[row.prefix]) : row.number}
+                                    {row.contactId && names.get(row.contactId) ? `, ${names.get(row.contactId)}` : ''}
+                                  </strong>
+                                  <small>
+                                    {row.number}
+                                    {row.note ? ` ${row.note}` : ''}
+                                  </small>
+                                </span>
+                                <span className={'money-method ' + row.method}>
+                                  {row.method === 'cash' ? t('Cash', 'नगद') : t('QR or cheque', 'QR वा चेक')}
+                                </span>
+                                <strong className={'money-amount numeric ' + (row.amount >= 0 ? 'in' : 'out')}>
+                                  {row.amount >= 0 ? '+ ' : '− '}
+                                  {npr(Math.abs(row.amount))}
+                                </strong>
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
+                    );
+                  })}
+                </div>
                 {rows.length > shown && (
                   <div className="money-more">
                     <button type="button" className="button quiet" onClick={() => setShown(n => n + PAGE)}>
