@@ -55,7 +55,7 @@ test('light mode is the default, even on a device set to dark', async ({ page })
 test('public pages open straight away, without the workspace splash', async ({ page }) => {
   for (const [path, heading] of [
     ['/pricing', 'Plans and pricing'],
-    ['/about', 'From the bahi-khata to books that balance themselves'],
+    ['/about', 'From the bahi-khata to books that always balance'],
     ['/contact', 'Talk to us'],
     ['/faq', 'Questions and answers'],
     ['/security', 'How Hisaab protects your books'],
@@ -84,4 +84,47 @@ test('a landing-page question opens its answer on the FAQ page', async ({ page }
   await page.locator('.site-qlist a').first().click();
   await expect(page).toHaveURL(/\/faq#/);
   await expect(page.locator('.site-faq details[open]')).toHaveCount(1);
+});
+
+test('the phone menu closes with Escape and gives focus back to its button', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/pricing');
+  const button = page.getByRole('button', { name: 'Menu' });
+  await button.click();
+  await expect(page.getByRole('navigation', { name: 'Site' }).getByRole('link', { name: 'About' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(button).toHaveAttribute('aria-expanded', 'false');
+  await expect(button).toBeFocused();
+});
+
+test('yearly prices say what you save', async ({ page }) => {
+  await page.goto('/pricing');
+  await page.getByRole('button', { name: /Yearly/ }).click();
+  await expect(page.getByText('You save NPR 3,000 a year')).toBeVisible();
+});
+
+test('with reduced motion, pages appear complete with nothing animating', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const running = await page.evaluate(
+    () =>
+      document
+        .getAnimations()
+        .filter(a => a.playState === 'running' && !(a.effect as KeyframeEffect)?.target?.closest?.('.site-top')).length,
+  );
+  expect(running).toBe(0);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCSS('opacity', '1');
+});
+
+test('moving between public pages keeps working, including Back', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto('/');
+  await page.getByRole('navigation', { name: 'Site' }).getByRole('link', { name: 'Pricing' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Plans and pricing');
+  await page.getByRole('navigation', { name: 'Site' }).getByRole('link', { name: 'About' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('bahi-khata');
+  await page.goBack();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Plans and pricing');
+  expect(errors).toEqual([]);
 });

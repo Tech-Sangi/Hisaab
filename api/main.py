@@ -164,8 +164,14 @@ def create_app(database_url=None, testing=False, registration_enabled=None, stat
         class SPAFiles(StaticFiles):
             async def get_response(self, path, scope):
                 # Starlette passes an OS path here (backslashes on Windows), so normalise before matching.
-                if path.replace("\\", "/").startswith(("api/", "openapi")):
+                clean = path.replace("\\", "/").strip("/")
+                if clean.startswith(("api/", "openapi")):
                     raise StarletteHTTPException(404)
+                # A pre-rendered page (/pricing -> pricing/index.html) is served at its own address, without the
+                # trailing-slash redirect, so it matches its canonical link.
+                page = (dist / clean / "index.html").resolve()
+                if clean and "." not in clean and page.is_relative_to(dist.resolve()) and page.is_file():
+                    return await super().get_response(f"{clean}/index.html", scope)
                 try:
                     return await super().get_response(path, scope)
                 except StarletteHTTPException as error:

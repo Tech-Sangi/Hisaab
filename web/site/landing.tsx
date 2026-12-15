@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FAQ, FEATURES, PLANS, featureBySlug, npr } from './content';
 import { Closing, Page, PrimaryAction, Shot, usePageMeta } from './layout';
@@ -14,6 +14,28 @@ const ITEMS = [
 
 /* The signature: a bill on the left, the ledger lines Hisaab posts for it on the right. */
 function LedgerDemo() {
+  const box = useRef<HTMLDivElement>(null);
+  const [seen, setSeen] = useState(false);
+  const [touched, setTouched] = useState(false);
+  // The books "write themselves" once, just before the demo scrolls into view.
+  useEffect(() => {
+    const el = box.current;
+    if (!el || !('IntersectionObserver' in window)) {
+      setSeen(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      entries => {
+        if (entries.some(e => e.isIntersecting)) {
+          setSeen(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: '0px 0px 120px 0px' },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
   const [item, setItem] = useState(0);
   const [qty, setQty] = useState(12);
   const [cash, setCash] = useState(false);
@@ -28,8 +50,13 @@ function LedgerDemo() {
     ['Inventory', 'Stock leaving the shelf', 0, cogs],
   ];
   return (
-    <div className="ledger-demo">
-      <form className="ledger-bill" onSubmit={e => e.preventDefault()} aria-label="Example bill">
+    <div ref={box} className={`ledger-demo${seen ? ' in-view' : ''}${touched ? ' touched' : ''}`}>
+      <form
+        className="ledger-bill"
+        onSubmit={e => e.preventDefault()}
+        onChange={() => setTouched(true)}
+        aria-label="Example bill"
+      >
         <h3>Sales invoice</h3>
         <label className="site-field">
           <span>Item</span>
@@ -89,8 +116,8 @@ function LedgerDemo() {
                   {a}
                   <small>{note}</small>
                 </td>
-                <td className="n">{d ? rs(d) : ''}</td>
-                <td className="n">{c ? rs(c) : ''}</td>
+                <td className="n">{d ? <span key={d}>{rs(d)}</span> : ''}</td>
+                <td className="n">{c ? <span key={c}>{rs(c)}</span> : ''}</td>
               </tr>
             ))}
           </tbody>
@@ -98,10 +125,10 @@ function LedgerDemo() {
             <tr>
               <td>Total</td>
               <td className="n">
-                <span>{rs(sale + cogs)}</span>
+                <span key={sale + cogs}>{rs(sale + cogs)}</span>
               </td>
               <td className="n">
-                <span>{rs(sale + cogs)}</span>
+                <span key={sale + cogs}>{rs(sale + cogs)}</span>
               </td>
             </tr>
           </tfoot>
@@ -172,7 +199,13 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
               bill; it keeps the double-entry books, in English or <span lang="ne">नेपाली</span>, with BS dates.
             </p>
             <div className="site-actions">
-              <PrimaryAction signedIn={signedIn} />
+              {signedIn ? (
+                <PrimaryAction signedIn />
+              ) : (
+                <Link className="site-button primary" to="/pricing">
+                  See plans and pricing
+                </Link>
+              )}
               <Link className="site-button" to="/features">
                 See all features
               </Link>

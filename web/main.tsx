@@ -1,5 +1,5 @@
 import { Component, Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
-import { createRoot } from 'react-dom/client';
+import { createRoot, hydrateRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { api, ApiError, type Me } from './api';
@@ -89,6 +89,12 @@ function App() {
   useEffect(() => {
     if (unauthorised) clearHint();
   }, [unauthorised]);
+  useEffect(() => {
+    if (path !== '/login') return;
+    const warm = () => void import('./site');
+    const id = setTimeout(warm, 1200);
+    return () => clearTimeout(id);
+  }, [path]);
   if (resetting) return <ResetPassword />;
   if (expired) return <SignIn expired />;
   // Public pages never wait for the session. "/" becomes the dashboard once a signed-in session is confirmed.
@@ -127,10 +133,36 @@ document.addEventListener(
   },
   { passive: true },
 );
-createRoot(document.getElementById('root')!).render(
+type PublicRoutesType = typeof import('./site').PublicRoutes;
+
+/* A pre-rendered public page is hydrated in place (no blank, no redraw). It hands over to the full app when the
+   person moves to an app address, or when "/" turns out to belong to a signed-in person. */
+function PublicEntry({ Routes: Pages }: { Routes: PublicRoutesType }) {
+  const path = useLocation().pathname;
+  // Only ask who is signed in when the sign-in hint says someone might be: a visitor's page makes no failing request.
+  const session = useQuery({
+    queryKey: ['me'],
+    queryFn: () => api<Me>('/me'),
+    retry: false,
+    staleTime: Infinity,
+    enabled: hinted() || !isPublic(path),
+  });
+  const signedIn = !!session.data;
+  if (isPublic(path) && !(path === '/' && signedIn)) return <Pages signedIn={signedIn} />;
+  return <App />;
+}
+
+const providers = (children: ReactNode) => (
   <QueryClientProvider client={client}>
-    <BrowserRouter>
-      <App />
-    </BrowserRouter>
-  </QueryClientProvider>,
+    <BrowserRouter>{children}</BrowserRouter>
+  </QueryClientProvider>
 );
+const rootElement = document.getElementById('root')!;
+const prerendered = rootElement.querySelector('[data-prerendered]');
+if (prerendered && isPublic(location.pathname) && !(location.pathname === '/' && hinted())) {
+  import('./site').then(({ PublicRoutes: Pages }) =>
+    hydrateRoot(prerendered, providers(<PublicEntry Routes={Pages} />)),
+  );
+} else {
+  createRoot(rootElement).render(providers(<App />));
+}
