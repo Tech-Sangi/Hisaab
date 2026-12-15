@@ -136,7 +136,7 @@ export function Waterfall({ steps, label, zoom = false, scaleNote = 'Scale start
     {bars.map((b, i) => { const cx = left + slot * i + slot / 2; const y1 = y(Math.max(b.from, b.to)), y2 = y(Math.min(b.from, b.to)); const tone = b.kind === 'total' ? (b.to < 0 ? 'neg' : 'total') : b.kind; return <g key={b.key}>
       {i > 0 && <line x1={cx - slot + bw / 2} x2={cx - bw / 2} y1={y(bars[i - 1].to)} y2={y(bars[i - 1].to)} className="wf-link"/>}
       <rect x={cx - bw / 2} y={y1} width={bw} height={Math.max(y2 - y1, 2)} rx="6" className={`wf-bar ${tone} ${b.kind === 'down' ? 'grow-down' : 'grow'}`} style={{ animationDelay: `${200 + i * 160}ms` }}/>
-      <text x={cx} y={y1 - 7} textAnchor="middle" className="wf-value" style={{ animationDelay: `${500 + i * 160}ms` }}>{b.kind === 'down' ? '−' : b.kind === 'up' ? '+' : ''}{short(Math.abs(b.value))}</text>
+      <text x={cx} y={y1 - 7} textAnchor="middle" className="wf-value" style={{ animationDelay: `${500 + i * 160}ms` }}>{b.kind === 'down' || (b.kind === 'total' && b.value < 0) ? '−' : b.kind === 'up' ? '+' : ''}{short(Math.abs(b.value))}</text>
       {lines(b.label).map((l, j) => <text key={j} x={cx} y={base + 18 + j * 14} textAnchor="middle" className={`chart-label ${b.kind === 'total' ? 'strong' : ''}`}>{l}</text>)}
     </g>; })}
   </svg>;

@@ -75,14 +75,14 @@ export function Overview() {
       const spend = [
         { label: t('Goods cost', 'सामानको लागत'), value: Number(data.cost_of_goods_sold) },
         { label: t('Expenses', 'खर्च'), value: Number(data.expenses) },
-        { label: t('Net profit', 'खुद नाफा'), value: net, keep: true },
+        { label: net < 0 ? t('Net loss', 'खुद नोक्सान') : t('Net profit', 'खुद नाफा'), value: net, keep: true },
       ];
       return <div className="dash">
         <section className="card balance-card" aria-labelledby="balance-title">
           <div className="balance-main">
             <h2 id="balance-title" className="card-kicker">{t('Cash and bank, all accounts', 'नगद र बैंक, सबै खाता')}</h2>
             <Money value={data.cash} className="hero-figure"/>
-            <p className="balance-sub"><span className={net < 0 ? 'chip chip-risk' : 'chip chip-good'}>{net < 0 ? <ArrowDownLeft size={14}/> : <ArrowUpRight size={14}/>}{npr(net)}</span>{t('net profit', 'खुद नाफा')} {when}</p>
+            <p className="balance-sub"><span className={net < 0 ? 'chip chip-risk' : 'chip chip-good'}>{net < 0 ? <ArrowDownLeft size={14}/> : <ArrowUpRight size={14}/>}{npr(net)}</span>{net < 0 ? t('net loss', 'खुद नोक्सान') : t('net profit', 'खुद नाफा')} {when}</p>
             {canRecord && <div className="balance-actions"><Link className="button quiet" to="/new/receipt"><ArrowDownLeft size={16}/>{t('Record receipt', 'प्राप्ति लेख्नुहोस्')}</Link><Link className="button quiet" to="/new/payment"><ArrowUpRight size={16}/>{t('Record payment', 'भुक्तानी लेख्नुहोस्')}</Link></div>}
           </div>
           <div className="balance-accounts"><h3>{t('Where it sits', 'रकम कहाँ छ')}</h3><ul>

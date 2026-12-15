@@ -11,6 +11,11 @@ from .scope import document_filter
 # (ledger lines, documents and stock of that warehouse). The company figure is the sum of the warehouses'.
 
 
+def net_result_label(amount) -> str:
+    """Name the bottom line by its sign (FIN-04): a loss is never written out as "Net profit"."""
+    return "Net loss" if Decimal(str(amount)) < 0 else "Net profit"
+
+
 def shown_accounts(db, tenant_id, values):
     """Accounts to list. "Between warehouses" (1900) is hidden in the Simple style while it is zero,
     as it always is company-wide; one warehouse's statements show it when it holds a balance, or they would not balance."""
@@ -169,7 +174,7 @@ def product_margins(db, tenant_id, start=None, end=None, *, warehouse_id=None):
         query = query.where(m.Document.date >= start)
     if end:
         query = query.where(m.Document.date <= end)
-    totals = defaultdict(lambda: {"quantity": ZERO, "revenue": ZERO, "cost": ZERO})
+    totals = defaultdict(lambda: {"quantity": ZERO, "revenue": ZERO, "cost": ZERO, "uncosted": ZERO})
     for doc in db.scalars(query):
         sign = -1 if doc.kind == "sale_return" else 1
         for line in doc.payload["lines"]:
@@ -178,7 +183,19 @@ def product_margins(db, tenant_id, start=None, end=None, *, warehouse_id=None):
             row["quantity"] += sign * Decimal(line["quantity"])
             row["revenue"] += sign * Decimal(line["net"])
             row["cost"] += sign * Decimal(line["cost"])
-    return [{"id": pid, "name": value["name"], "quantity": str(value["quantity"]), "revenue": str(money(value["revenue"])), "cost": str(money(value["cost"])), "profit": str(money(value["revenue"] - value["cost"])), "margin": str(money((value["revenue"] - value["cost"]) / value["revenue"] * 100)) if value["revenue"] else None} for pid, value in totals.items()]
+            # FIN-03: services and made-to-order lines carry no stock cost. Zero cost on a priced line means the
+            # cost was never recorded, not that it was free, so no profit or margin is claimed for that product.
+            if Decimal(line["cost"]) == 0 and Decimal(line["net"]) != 0:
+                row["uncosted"] += sign * Decimal(line["net"])
+    result = []
+    for pid, value in totals.items():
+        complete = value["uncosted"] == 0
+        profit = value["revenue"] - value["cost"]
+        result.append({"id": pid, "name": value["name"], "quantity": str(value["quantity"]), "revenue": str(money(value["revenue"])), "cost": str(money(value["cost"])),
+                       "cost_complete": complete, "uncosted_revenue": str(money(value["uncosted"])),
+                       "profit": str(money(profit)) if complete else None,
+                       "margin": str(money(profit / value["revenue"] * 100)) if complete and value["revenue"] else None})
+    return result
 
 
 def inventory_valuation(db, tenant_id, end=None, *, warehouse_id=None):

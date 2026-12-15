@@ -162,8 +162,9 @@ def outstanding_many(db, tenant_id, docs, as_of=None):
     returned = {key: D(str(value)) for key, value in db.execute(return_query)}
     result = {}
     for doc in docs:
-        if doc.payload.get("cash_sale"):
-            result[doc.id] = ZERO
+        # A quotation is an offer, not an invoice: nobody owes anything on it until it is converted (FIN-02).
+        if doc.payload.get("cash_sale") or doc.kind == "quotation":
+            result[doc.id] = money(ZERO)
             continue
         less = allocated.get(doc.id, ZERO) + returned.get(doc.id, ZERO)
         if doc.kind == "purchase_bill" and doc.reference_id:
@@ -234,17 +235,42 @@ def draft_preview(db, tenant_id, doc):
     return SimpleNamespace(**{key: getattr(doc, key, None) for key in keys}, total=total, payload=payload)
 
 
+def unnamed_product_ids(docs):
+    return {x["product_id"] for doc in docs for x in (doc.payload or {}).get("lines") or [] if isinstance(x, dict) and x.get("product_id") and not x.get("name")}
+
+
+def products_by_id(db, tenant_id, ids):
+    return {p.id: p for p in db.scalars(select(m.Product).where(m.Product.tenant_id == tenant_id, m.Product.id.in_(ids)))} if ids else {}
+
+
+def name_lines(lines, products):
+    """CAT-01: a draft stores only product ids; show each line with the product's current name, SKU and unit.
+    A line whose product cannot be found is flagged, never matched to another SKU, and posting it is refused."""
+    named = []
+    for x in lines:
+        if not isinstance(x, dict) or not x.get("product_id") or x.get("name"):
+            named.append(x)
+            continue
+        product = products.get(x["product_id"])
+        if not product:
+            named.append({**x, "missing_product": True})
+            continue
+        named.append({**x, "name": product.name, "sku": product.sku, "unit_label": product.pack_unit if x.get("unit") == "pack" else product.unit})
+    return named
+
+
 def serialize_docs(db, docs, user):
     """Serialize a list with batched lookups, so long lists don't run queries per row."""
     docs = [doc for doc in docs if can_read_document(user, doc.kind)]
+    products = products_by_id(db, user.tenant_id, unnamed_product_ids(docs))
     owed = outstanding_many(db, user.tenant_id, docs)
     contact_ids = {doc.contact_id for doc in docs if doc.contact_id}
     contacts = {c.id: c for c in db.scalars(select(m.Contact).where(m.Contact.tenant_id == user.tenant_id, m.Contact.id.in_(contact_ids)))} if contact_ids else {}
     reversals = reversals_of(db, user.tenant_id, [doc for doc in docs if doc.kind in REVERSIBLE and doc.status == "posted"])
-    return [serialize_doc(db, doc, user, owed=owed[doc.id], contacts=contacts, reversals=reversals) for doc in docs]
+    return [serialize_doc(db, doc, user, owed=owed[doc.id], contacts=contacts, reversals=reversals, products=products) for doc in docs]
 
 
-def serialize_doc(db, doc, user, owed=None, contacts=None, reversals=None):
+def serialize_doc(db, doc, user, owed=None, contacts=None, reversals=None, products=None):
     if not can_read_document(user, doc.kind):
         raise HTTPException(403, "This transaction is restricted to your accounting team")
     if doc.contact_id:
@@ -252,6 +278,9 @@ def serialize_doc(db, doc, user, owed=None, contacts=None, reversals=None):
     else:
         contact = None
     payload = dict(doc.payload)
+    missing = unnamed_product_ids([doc])
+    if missing:
+        payload["lines"] = name_lines(payload["lines"], products if products is not None else products_by_id(db, user.tenant_id, missing))
     if user.role not in READ_COSTS:
         payload = {k: v for k, v in payload.items() if k not in {"entries", "cost_total"}}
         payload["lines"] = [{k: v for k, v in line.items() if k not in {"unit_cost", "cost", "inventory_cost"} and not (doc.kind in {"goods_receipt", "purchase_return", "stock_adjustment", "transfer"} and k in {"unit_price", "net", "tax", "total"})} for line in payload.get("lines", [])]
@@ -556,7 +585,10 @@ def post_document(db, user, doc_id, key, tax_enabled=False):
             split = split_vat(amounts, [x.tax_rate for x in data.lines], data.prices_include_vat)
         previous_returns = db.scalars(select(m.Document).where(m.Document.tenant_id == tenant.id, m.Document.reference_id == doc.reference_id, m.Document.kind == doc.kind, m.Document.status == "posted")).all() if doc.kind.endswith("return") else []
         for index, item in enumerate(data.lines):
-            product = owned(db, m.Product, item.product_id, tenant.id)
+            product = db.scalar(select(m.Product).where(m.Product.id == item.product_id, m.Product.tenant_id == tenant.id))
+            if not product:
+                # CAT-01: never post a line whose product is gone, and never let it fall back to another SKU.
+                raise HTTPException(422, f"Line {index + 1}: its product can't be found in your company. Choose the product again, then post.")
             qty = (item.quantity * (product.pack_size if item.unit == "pack" else 1)).quantize(QTY, rounding=ROUND_HALF_UP)
             if qty <= 0:
                 raise HTTPException(422, f"{item.quantity} packs of {product.name} is less than 0.0001 {product.unit}. Enter a larger quantity.")
