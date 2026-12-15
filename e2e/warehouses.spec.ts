@@ -4,7 +4,7 @@ const owner = { email: 'owner@hisaab.demo', password: 'Hisaab-demo-2026!' };
 type Me = { warehouse_id: string | null; warehouses: { id: string; name: string }[] };
 
 async function signIn(page: Page, account: { email: string; password: string }) {
-  await page.goto('/');
+  await page.goto('/login');
   await page.getByLabel('Email address').fill(account.email);
   await page.getByLabel('Password', { exact: true }).fill(account.password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
@@ -137,7 +137,7 @@ test('owner moves money from Pokhara cash to Kathmandu cash', async ({ page, req
   await expect(page.getByText('Posted', { exact: true }).first()).toBeVisible();
   expect(await cashIn()).toBe(before - 1000);
   await page.getByLabel('Viewing warehouse').selectOption({ label: pokhara.name });
-  await page.goto('/');
+  await page.goto('/login');
   const after = Number((await (await request.get('/api/v1/reports/summary?warehouse=' + pokhara.id)).json()).cash);
   await expect.poll(() => figure(page)).toBe(after);
 });

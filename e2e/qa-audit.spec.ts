@@ -21,7 +21,7 @@ async function setVat(page: Page, on: boolean) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/login');
   await page.getByLabel('Email address').fill('owner@hisaab.demo');
   await page.getByLabel('Password', { exact: true }).fill('Hisaab-demo-2026!');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();

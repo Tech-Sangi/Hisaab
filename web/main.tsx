@@ -1,6 +1,6 @@
-import { Component, useEffect, useState, type ReactNode } from 'react';
+import { Component, Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, useLocation } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { api, ApiError, type Me } from './api';
 import { AppProvider } from './context';
@@ -34,9 +34,35 @@ class Boundary extends Component<{ children: ReactNode }, { error: boolean }> {
   }
 }
 
+// Public pages (landing, features). Their own chunk, so the signed-in app never downloads them.
+const site = () => import('./site');
+const Landing = lazy(() => site().then(m => ({ default: m.Landing })));
+const FeaturesIndex = lazy(() => site().then(m => ({ default: m.FeaturesIndex })));
+const FeaturePage = lazy(() => site().then(m => ({ default: m.FeaturePage })));
+
+function PublicSite({ signedIn }: { signedIn: boolean }) {
+  return (
+    <Suspense
+      fallback={
+        <div className="startup">
+          <img src="/hisaab.svg" width="52" height="52" alt="Hisaab" />
+        </div>
+      }
+    >
+      <Routes>
+        <Route path="/" element={<Landing signedIn={signedIn} />} />
+        <Route path="/features" element={<FeaturesIndex signedIn={signedIn} />} />
+        <Route path="/features/:slug" element={<FeaturePage signedIn={signedIn} />} />
+      </Routes>
+    </Suspense>
+  );
+}
+
 function App() {
   const [expired, setExpired] = useState(false);
-  const resetting = useLocation().pathname === '/reset-password';
+  const path = useLocation().pathname;
+  const resetting = path === '/reset-password';
+  const featurePage = path === '/features' || path.startsWith('/features/');
   const session = useQuery({ queryKey: ['me'], queryFn: () => api<Me>('/me'), retry: false, staleTime: Infinity });
   useEffect(() => {
     const onExpire = () => {
@@ -55,6 +81,7 @@ function App() {
   }, []);
   if (resetting) return <ResetPassword />;
   if (expired) return <SignIn expired />;
+  if (featurePage) return <PublicSite signedIn={!!session.data} />;
   if (session.isPending)
     return (
       <div className="startup">
@@ -63,7 +90,9 @@ function App() {
       </div>
     );
   if (session.isError) {
-    if (session.error instanceof ApiError && session.error.status === 401) return <SignIn expired={expired} />;
+    // Signed out: the home address shows the landing page; /login and any app address show sign-in.
+    if (session.error instanceof ApiError && session.error.status === 401)
+      return path === '/' ? <PublicSite signedIn={false} /> : <SignIn expired={expired} />;
     return (
       <div className="startup">
         <h1>Couldn’t connect to Hisaab</h1>
@@ -72,6 +101,7 @@ function App() {
       </div>
     );
   }
+  if (path === '/login') return <Navigate to="/" replace />;
   return (
     <AppProvider me={session.data}>
       <BackupProvider>

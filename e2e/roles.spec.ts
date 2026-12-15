@@ -19,7 +19,7 @@ for (const role of roles) {
     }
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(error.message));
-    await page.goto('/');
+    await page.goto('/login');
     await page.getByLabel('Email address').fill(account.email);
     await page.getByLabel('Password', { exact: true }).fill(account.password);
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
@@ -50,7 +50,7 @@ for (const role of roles) {
 }
 
 test('sales receipt posts and links to its internal PDF', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/login');
   await page.getByLabel('Email address').fill('owner@hisaab.demo');
   await page.getByLabel('Password', { exact: true }).fill('Hisaab-demo-2026!');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();

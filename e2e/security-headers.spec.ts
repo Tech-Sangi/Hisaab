@@ -19,7 +19,7 @@ function watchForBlocks(page: Page) {
 }
 
 async function signIn(page: Page) {
-  await page.goto('/');
+  await page.goto('/login');
   await page.getByLabel('Email address').fill(owner.email);
   await page.getByLabel('Password', { exact: true }).fill(owner.password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();

@@ -31,7 +31,7 @@ const row = (page: Page, label: string) =>
   page.locator('.bill-breakdown div', { has: page.getByText(label, { exact: true }) }).locator('strong');
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/login');
   await page.getByLabel('Email address').fill('owner@hisaab.demo');
   await page.getByLabel('Password', { exact: true }).fill('Hisaab-demo-2026!');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();

@@ -6,7 +6,7 @@ async function setStyle(page: Page, advanced: boolean) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/login');
   await page.getByLabel('Email address').fill('owner@hisaab.demo');
   await page.getByLabel('Password', { exact: true }).fill('Hisaab-demo-2026!');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
@@ -89,7 +89,7 @@ test('payment forms and overview say QR, bank or cheque', async ({ page }) => {
   await page.goto('/new/receipt');
   const select = page.getByLabel('Paid with', { exact: true });
   await expect(select.locator('option')).toHaveText(['Cash', 'QR, bank or cheque']);
-  await page.goto('/');
+  await page.goto('/login');
   await expect(page.getByText('QR, bank & cheque', { exact: true })).toBeVisible();
 });
 

@@ -4,7 +4,7 @@ import { test, expect } from '@playwright/test';
 // never needs a scroll back to the top. The new line's product box takes the cursor.
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/login');
   await page.getByLabel('Email address').fill('owner@hisaab.demo');
   await page.getByLabel('Password', { exact: true }).fill('Hisaab-demo-2026!');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();

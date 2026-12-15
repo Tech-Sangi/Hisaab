@@ -3,7 +3,7 @@ import { test, expect, type Page } from '@playwright/test';
 const AXE = process.env.AXE_PATH;
 
 async function signIn(page: Page) {
-  await page.goto('/');
+  await page.goto('/login');
   await page.getByLabel('Email address').fill('owner@hisaab.demo');
   await page.getByLabel('Password', { exact: true }).fill('Hisaab-demo-2026!');
   await Promise.all([
@@ -136,7 +136,7 @@ test.describe('forms and states', () => {
 });
 
 test('keyboard: sign-in can be done with Tab and Enter only, focus is visible', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/login');
   const order: string[] = [];
   for (let i = 0; i < 6; i++) {
     await page.keyboard.press('Tab');
@@ -175,7 +175,7 @@ test('accessibility scan of the main screens', async ({ page }) => {
   test.setTimeout(120_000); // 11 screens; the 30 s default is too short when other tests run alongside
   test.skip(!AXE, 'set AXE_PATH to the @axe-core/playwright package');
   const { default: AxeBuilder } = await import(AXE!);
-  await page.goto('/');
+  await page.goto('/login');
   const results: string[] = [];
   const scan = async (name: string) => {
     await page.waitForLoadState('networkidle');
@@ -216,7 +216,7 @@ test('accessibility scan of the main screens', async ({ page }) => {
 
 test('BUG-008: screen readers can read money amounts', async ({ page }) => {
   await signIn(page);
-  await page.goto('/');
+  await page.goto('/login');
   await page.waitForLoadState('networkidle');
   // The headline balance as a screen reader in reading mode meets it: today an empty node.
   const read = await page.locator('.hero-figure').first().ariaSnapshot();

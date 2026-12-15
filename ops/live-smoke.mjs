@@ -15,7 +15,7 @@ try {
     const context = await browser.newContext({ baseURL: origin.origin });
     try {
       const page = await context.newPage();
-      await page.goto('/');
+      await page.goto('/login');
       await page.getByLabel('Email address').fill(process.env[role.toUpperCase() + '_EMAIL']);
       await page.getByLabel('Password', { exact: true }).fill(process.env[role.toUpperCase() + '_PASSWORD']);
       await page.getByRole('button', { name: 'Sign in', exact: true }).click();
