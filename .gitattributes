@@ -1,3 +1,6 @@
+# Keep LF line endings in every checkout (Prettier and Ruff expect LF; Windows would otherwise get CRLF).
+* text=auto eol=lf
+
 docs/handover/*.pdf binary
 ops/*.sh text eol=lf
 ops/*.cron text eol=lf
