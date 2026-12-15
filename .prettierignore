@@ -1,0 +1,5 @@
+# Generated from the API's OpenAPI schema by `npm run api:types`; CI compares it byte for byte.
+web/generated/
+dist/
+node_modules/
+test-results/
