@@ -11,7 +11,7 @@ from ..calendar import today
 from ..config import settings
 from ..deps import DB, USER, WAREHOUSE
 from ..pdf import invoice_pdf
-from ..security import FINANCE, require
+from ..security import FINANCE, allow_document, require
 
 router = APIRouter()
 
@@ -65,7 +65,7 @@ def document(doc_id: str, db: DB, user: USER):
 def edit_document(doc_id: str, data: dict, db: DB, user: USER, if_match: str = Header(default="")):
     a.tenant_lock(db, user.tenant_id)
     doc = sc.workable(db, user, doc_id)
-    a.allow_document(user, doc.kind)
+    allow_document(user, doc.kind)
     if doc.status != "draft":
         raise HTTPException(409, "Posted records cannot be edited. Create a linked correction.")
     if if_match != str(doc.version):
@@ -169,7 +169,7 @@ def allocate_payment(doc_id: str, data: s.AllocateIn, db: DB, user: USER):
     payment = sc.workable(db, user, doc_id)
     for item in data.allocations:
         sc.readable(db, user, item.document_id)
-    a.allow_document(user, payment.kind)
+    allow_document(user, payment.kind)
     if payment.kind not in {"receipt", "payment"} or payment.status != "posted":
         raise HTTPException(422, "Select a posted payment or receipt")
     a.allocate(db, user, payment, data.allocations)
@@ -182,7 +182,7 @@ def set_job(doc_id: str, data: s.JobIn, db: DB, user: USER):
     if user.role == "Viewer":
         raise HTTPException(403, "Viewers cannot change job status")
     doc = sc.workable(db, user, doc_id)
-    a.allow_document(user, doc.kind)
+    allow_document(user, doc.kind)
     if doc.kind not in {"sale", "quotation"}:
         raise HTTPException(422, "Only sales invoices and quotations can be tracked as jobs")
     if doc.status == "void":
