@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 // A contact's page has "Edit details": the form opens filled in, and saving updates the page.
 
 test('owner edits a contact from its page and sees the new details', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/login');
   await page.getByLabel('Email address').fill('owner@hisaab.demo');
   await page.getByLabel('Password', { exact: true }).fill('Hisaab-demo-2026!');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();

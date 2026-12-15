@@ -63,7 +63,8 @@ export function AppProvider({ me, children }: { me: Me; children: ReactNode }) {
   // Light, dark, or follow the device. "system" re-applies when the device setting changes.
   const [themeChoice, setTheme] = useState<ThemeChoice>(() => {
     const saved = localStorage.getItem('hisaab.theme');
-    return saved === 'light' || saved === 'dark' ? saved : 'system';
+    // Light by default; dark or "match device" only when the person chose it.
+    return saved === 'dark' || saved === 'system' ? saved : 'light';
   });
   const [deviceDark, setDeviceDark] = useState(systemDark);
   useEffect(() => {

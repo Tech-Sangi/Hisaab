@@ -86,13 +86,12 @@ moved by dump and restore with no code changes.
 | Path | Contents |
 | --- | --- |
 | `api/` | FastAPI app: routes, accounting engine, reports, jobs, insights, `lambda_handler.py` for AWS |
-| `web/` | React interface and generated API types (`web/generated/api.ts`) |
+| `web/` | React interface, the public site (`web/site.tsx`: landing and feature pages) and generated API types |
 | `migrations/` | Alembic database migrations |
 | `tests/`, `e2e/` | pytest suites and Playwright browser tests |
 | `scripts/` | Local start-up, AWS deploy, backups, DB-usage report, type generation, book checks |
 | `infra/aws/` | CloudFormation/SAM template for the AWS stack |
 | `ops/` | Self-hosting helpers: backup cron, off-site copies |
-| `showcase/` | One-page project showcase (static HTML; open `showcase/index.html`) |
 | `docs/` | Guides, AWS notes, verification evidence, user manual and handover documents |
 | `shots/` | Reference screenshots used in design review |
 
