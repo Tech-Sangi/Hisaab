@@ -3008,8 +3008,8 @@ tbody tr:hover,
   border-color: var(--color-accent);
 }
 .button:hover {
-  background: #b2e23a;
-  border-color: #b2e23a;
+  background: color-mix(in srgb, var(--color-accent) 85%, var(--color-ink));
+  border-color: color-mix(in srgb, var(--color-accent) 85%, var(--color-ink));
   color: var(--color-ink);
 }
 .button.quiet {
@@ -3096,7 +3096,7 @@ a:hover {
 .segmented button[aria-pressed='true'] {
   background: var(--color-cotton);
   color: var(--color-ink);
-  box-shadow: 0 1px 3px #163a2b1f;
+  box-shadow: 0 1px 3px rgb(22 24 18 / 0.12);
 }
 .segmented button b {
   font-size: 0.75rem;
@@ -3292,7 +3292,7 @@ a:hover {
   background: var(--color-forest);
 }
 .segments .late {
-  background: #e2685b;
+  background: var(--chart-coral);
 }
 .split-figures {
   display: grid;
@@ -3373,7 +3373,7 @@ a:hover {
   fill: var(--color-forest);
 }
 .bar-in.today {
-  fill: #a9dc2c;
+  fill: var(--chart-pale);
 }
 .bar-out {
   fill: var(--color-chart-sales);
@@ -3429,10 +3429,10 @@ a:hover {
   border-radius: 999px;
 }
 .track .fill.keep {
-  background: #8ccf2f;
+  background: var(--chart-lime);
 }
 .track .fill.warn {
-  background: #e0a526;
+  background: var(--chart-straw);
 }
 .row-list {
   width: 100%;
@@ -3688,7 +3688,7 @@ a:hover {
   .tab-bar a.active {
     color: var(--color-ink);
     font-weight: 700;
-    box-shadow: inset 0 3px 0 #9bd12a;
+    box-shadow: inset 0 3px 0 var(--color-accent);
   }
   .topbar {
     height: 68px;
@@ -3793,10 +3793,10 @@ a:hover {
   fill: var(--color-forest);
 }
 .bar-sold.today {
-  fill: #a9dc2c;
+  fill: var(--chart-pale);
 }
 .bar-in {
-  fill: #8ccf2f;
+  fill: var(--chart-lime);
 }
 .bar-out {
   fill: var(--color-bar-muted);
@@ -3805,7 +3805,7 @@ a:hover {
   background: var(--color-forest);
 }
 .chart-legend .legend-in {
-  background: #8ccf2f;
+  background: var(--chart-lime);
 }
 .chart-legend .legend-out {
   background: var(--color-bar-muted);
@@ -4058,11 +4058,11 @@ a:hover {
   overflow: visible;
 }
 .area-stop-top {
-  stop-color: #8ccf2f;
+  stop-color: var(--chart-lime);
   stop-opacity: 0.45;
 }
 .area-stop-bottom {
-  stop-color: #8ccf2f;
+  stop-color: var(--chart-lime);
   stop-opacity: 0;
 }
 .area-fill {
@@ -4089,7 +4089,7 @@ a:hover {
   animation: pop-in 500ms 1600ms both;
 }
 .marker-halo {
-  fill: #c3ef4d;
+  fill: var(--chart-pale);
   opacity: 0.55;
 }
 .marker-dot {
@@ -4143,7 +4143,7 @@ a:hover {
   stroke: var(--color-forest);
 }
 .gauge.risk .tick.on {
-  stroke: #e2685b;
+  stroke: var(--chart-coral);
 }
 .gauge-track {
   fill: none;
@@ -4163,7 +4163,7 @@ a:hover {
   stroke: var(--color-forest);
 }
 .gauge.risk .gauge-value {
-  stroke: #e2685b;
+  stroke: var(--chart-coral);
 }
 .gauge .tick {
   animation: fade-in 600ms both;
@@ -4199,7 +4199,7 @@ a:hover {
   vertical-align: 0;
 }
 .dot.late {
-  background: #e2685b;
+  background: var(--chart-coral);
 }
 .dot.fine {
   background: var(--color-forest);
@@ -4234,12 +4234,12 @@ a:hover {
   background: var(--color-forest);
 }
 .seg-1 {
-  stroke: #e0a526;
-  background: #e0a526;
+  stroke: var(--chart-straw);
+  background: var(--chart-straw);
 }
 .seg-2 {
-  stroke: #8ccf2f;
-  background: #8ccf2f;
+  stroke: var(--chart-lime);
+  background: var(--chart-lime);
 }
 .donut-center {
   position: absolute;
@@ -4301,16 +4301,16 @@ a:hover {
   background: var(--color-forest);
 }
 .b1 {
-  background: #8ccf2f;
+  background: var(--chart-lime);
 }
 .b2 {
-  background: #e0a526;
+  background: var(--chart-straw);
 }
 .b3 {
-  background: #e2685b;
+  background: var(--chart-coral);
 }
 .b4 {
-  background: #a8281c;
+  background: var(--chart-brick);
 }
 .aging-legend {
   list-style: none;
@@ -4344,7 +4344,7 @@ a:hover {
   animation: draw-line 1200ms 500ms ease-out both;
 }
 .spark-fill {
-  fill: #8ccf2f;
+  fill: var(--chart-lime);
   opacity: 0.18;
   animation: fade-in 600ms 1300ms both;
 }
@@ -4495,7 +4495,7 @@ a:hover {
   background: var(--color-forest);
 }
 .cover-track .fill.warn {
-  background: #e0a526;
+  background: var(--chart-straw);
 }
 .cover-track .mark {
   position: absolute;
@@ -4525,30 +4525,30 @@ a:hover {
 }
 
 .seg-3 {
-  stroke: #5b8f72;
-  background: #5b8f72;
+  stroke: var(--chart-teal);
+  background: var(--chart-teal);
 }
 .seg-4 {
-  stroke: #b7d9a0;
-  background: #b7d9a0;
+  stroke: var(--chart-pale);
+  background: var(--chart-pale);
 }
 .p0 {
   background: var(--color-forest);
 }
 .p1 {
-  background: #8ccf2f;
+  background: var(--chart-lime);
 }
 .p2 {
-  background: #e0a526;
+  background: var(--chart-straw);
 }
 .p3 {
-  background: #5b8f72;
+  background: var(--chart-teal);
 }
 .p4 {
-  background: #b7d9a0;
+  background: var(--chart-pale);
 }
 .p5 {
-  background: #7a6a3a;
+  background: var(--chart-stone);
 }
 .split-label {
   font-size: 0.875rem;
@@ -4568,13 +4568,13 @@ a:hover {
   fill: var(--color-forest);
 }
 .wf-bar.up {
-  fill: #8ccf2f;
+  fill: var(--chart-lime);
 }
 .wf-bar.down {
-  fill: #e0a526;
+  fill: var(--chart-straw);
 }
 .wf-bar.neg {
-  fill: #c03a2b;
+  fill: var(--chart-brick);
 }
 .wf-link {
   stroke: var(--color-muted);
@@ -5641,7 +5641,7 @@ a.workspace span {
 }
 .brand img {
   border-radius: 10px;
-  box-shadow: 0 1px 2px #0f2a1e33;
+  box-shadow: 0 1px 2px rgb(22 24 18 / 0.2);
 }
 .brand-period {
   display: inline-block;
@@ -5649,13 +5649,10 @@ a.workspace span {
   height: 0.26em;
   margin-left: 0.06em;
   border-radius: 50%;
-  background: #b5e33c;
+  background: var(--color-brand-period);
   color: transparent;
   vertical-align: baseline;
   overflow: hidden;
-}
-:root:not([data-theme='dark']) .brand-period {
-  background: #8cc21f;
 }
 .topbar-mark img {
   border-radius: 9px;
@@ -5695,7 +5692,7 @@ a.workspace span {
   color: var(--color-on-deep);
   font-weight: 650;
   box-shadow:
-    0 1px 2px #0f2a1e2e,
+    0 1px 2px rgb(22 24 18 / 0.18),
     inset 0 1px 0 #ffffff14;
 }
 .sidebar nav > .nav-group > a.active svg {
@@ -5880,16 +5877,16 @@ a.workspace span {
   white-space: nowrap;
 }
 .pick-badge.in {
-  background: #e3f3e6;
-  color: #1d5a32;
+  background: var(--color-success-bg);
+  color: var(--color-success);
 }
 .pick-badge.out {
-  background: #fbe7e4;
-  color: #8a2a1c;
+  background: var(--color-error-bg);
+  color: var(--color-error);
 }
 .pick-badge.service {
-  background: #e8eefb;
-  color: #23407a;
+  background: var(--color-paper-3);
+  color: var(--color-ink-2);
 }
 .pick-create {
   color: var(--color-forest);
@@ -5981,7 +5978,7 @@ a.workspace span {
 }
 .pick-list li.active,
 .pick-list li.active small {
-  color: #14261d;
+  color: var(--color-accent-ink);
 }
 
 /* Contrast fixes found by scripts/contrast-audit.mjs (WCAG AA 4.5:1 for text) */
@@ -5990,13 +5987,13 @@ a.workspace span {
 }
 :root[data-theme='dark'] input::placeholder,
 :root[data-theme='dark'] textarea::placeholder {
-  color: #9fb5a8;
+  color: var(--color-muted);
 }
 .nav a.active .nav-label,
 .nav-link.active .nav-label,
 [aria-current='page'] .nav-label {
-  color: #eaf6da;
-  border-color: rgba(234, 246, 218, 0.45);
+  color: var(--nav-active-ink);
+  border-color: color-mix(in srgb, var(--nav-active-ink) 45%, transparent);
 }
 .footer-divider {
   color: var(--color-muted);
@@ -6067,18 +6064,13 @@ td.row-actions .icon-button:hover {
   background: var(--color-mint);
 }
 .status.out-of-stock {
-  background: #fbe9e6;
-  border-color: #efc3bb;
-  color: #8a2a1c;
+  background: var(--color-error-bg);
+  border-color: color-mix(in srgb, var(--color-error) 35%, transparent);
+  color: var(--color-error);
 }
 .status.neutral {
   background: transparent;
   color: var(--color-ink);
-}
-:root[data-theme='dark'] .status.out-of-stock {
-  background: #3a1f1b;
-  border-color: #6b3128;
-  color: #ffb4a8;
 }
 
 /* Stock reason choices */
@@ -6222,10 +6214,7 @@ td.row-actions .icon-button:hover {
   color: var(--color-ink);
 }
 .job-due.late {
-  color: #a3321f;
-}
-:root[data-theme='dark'] .job-due.late {
-  color: #ff9c8c;
+  color: var(--color-error);
 }
 .job-inline {
   display: flex;
@@ -7616,4 +7605,49 @@ td.row-actions .icon-button:hover {
   color: var(--color-muted);
   opacity: 1;
   box-shadow: none;
+}
+
+/* ---- Page tabs: one row that scrolls sideways on narrow screens, never wraps ----------------------- */
+.page-tabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.page-tabs::-webkit-scrollbar {
+  display: none;
+}
+.page-tabs > button {
+  flex: none;
+  min-height: 44px;
+  white-space: nowrap;
+  font-size: 0.875rem;
+}
+.page-tabs > button.selected {
+  border-color: var(--color-accent-2);
+}
+
+/* ---- Jobs board on tablets and phones: columns size to their own content -------------------------- */
+@media (max-width: 1100px) {
+  .job-board {
+    align-items: start;
+  }
+  .job-column {
+    min-height: 0;
+  }
+  .job-empty {
+    min-height: 72px;
+  }
+}
+
+/* More than 90 days late: the brick of the ageing scale, so the worst debts stand out in lists too */
+.status.overdue.very-late,
+.at-risk.very-late {
+  color: var(--color-on-deep);
+  background: var(--chart-brick);
+  border-color: var(--chart-brick);
+}
+:root[data-theme='dark'] .status.overdue.very-late,
+:root[data-theme='dark'] .at-risk.very-late {
+  color: var(--color-paper);
 }

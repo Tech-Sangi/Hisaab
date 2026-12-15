@@ -551,7 +551,7 @@ export function Overview() {
                           <td className="numeric row-amount">{npr(row.amount)}</td>
                           <td className="row-status">
                             {row.days_overdue ? (
-                              <span className="status overdue">
+                              <span className={`status overdue${row.days_overdue > 90 ? ' very-late' : ''}`}>
                                 {row.days_overdue} {t('days late', 'दिन ढिला')}
                               </span>
                             ) : (
@@ -590,7 +590,7 @@ export function Overview() {
                             <strong>{d.contact_name}</strong>
                             <small>
                               {d.days_overdue ? (
-                                <span className="at-risk">
+                                <span className={`at-risk${d.days_overdue > 90 ? ' very-late' : ''}`}>
                                   {d.days_overdue} {t('days late', 'दिन ढिला')}
                                 </span>
                               ) : (
