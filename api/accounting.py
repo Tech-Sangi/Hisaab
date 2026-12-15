@@ -243,6 +243,14 @@ def products_by_id(db, tenant_id, ids):
     return {p.id: p for p in db.scalars(select(m.Product).where(m.Product.tenant_id == tenant_id, m.Product.id.in_(ids)))} if ids else {}
 
 
+# Fields name_lines() adds for display. A client that saves a draft back as it was loaded sends them too.
+DISPLAY_ONLY = {"name", "sku", "unit_label", "missing_product"}
+
+
+def without_display_fields(lines):
+    return [{k: v for k, v in x.items() if k not in DISPLAY_ONLY} if isinstance(x, dict) else x for x in lines]
+
+
 def name_lines(lines, products):
     """CAT-01: a draft stores only product ids; show each line with the product's current name, SKU and unit.
     A line whose product cannot be found is flagged, never matched to another SKU, and posting it is refused."""

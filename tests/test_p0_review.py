@@ -155,3 +155,14 @@ def test_fin_03_export_leaves_unknown_margin_blank(client, trading):
     rows = list(csv.DictReader(io.StringIO(client.get("/api/v1/reports/export?kind=margins").text)))
     row = next(r for r in rows if r["id"] == service)
     assert row["profit"] == "" and row["margin"] == "" and row["cost_complete"] in {"False", "false"}, row
+
+
+def test_cat_01_a_draft_saved_back_as_loaded_is_accepted(client, trading):
+    """The editor loads a draft and saves its lines back: the names the API added must not be rejected."""
+    r = _draft_sale(client, trading, trading["product"])
+    shown = client.get(f"/api/v1/documents/{r.json()['id']}").json()
+    lines = [{**x, "unit_price": "1600"} for x in shown["payload"]["lines"]]
+    saved = client.patch(f"/api/v1/documents/{shown['id']}", json={"lines": lines}, headers={"If-Match": str(shown["version"])})
+    assert saved.status_code == 200, saved.text
+    line = saved.json()["payload"]["lines"][0]
+    assert line["unit_price"] == "1600" and line["name"] == "Rice 25kg", line

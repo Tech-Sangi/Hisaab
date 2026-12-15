@@ -694,6 +694,8 @@ def create_app(database_url=None, testing=False, registration_enabled=None, stat
             raise HTTPException(412, "This draft changed. Reload before saving.")
         if "kind" in data and data["kind"] != doc.kind:
             raise HTTPException(422, "A draft's transaction type cannot change")
+        if isinstance(data.get("lines"), list):
+            data = {**data, "lines": a.without_display_fields(data["lines"])}
         try:
             value = s.DocumentIn.model_validate({**doc.payload, **data})
         except Exception as exc:
