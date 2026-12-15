@@ -694,6 +694,8 @@ def create_app(database_url=None, testing=False, registration_enabled=None, stat
             raise HTTPException(412, "This draft changed. Reload before saving.")
         if "kind" in data and data["kind"] != doc.kind:
             raise HTTPException(422, "A draft's transaction type cannot change")
+        if isinstance(data.get("lines"), list):
+            data = {**data, "lines": a.without_display_fields(data["lines"])}
         try:
             value = s.DocumentIn.model_validate({**doc.payload, **data})
         except Exception as exc:
@@ -888,7 +890,7 @@ def create_app(database_url=None, testing=False, registration_enabled=None, stat
         elif kind in {"profit", "balance", "cashflow"}:
             data = reports.financial_statements(db, user.tenant_id, start, end, warehouse_id=warehouse)
             if kind == "profit":
-                values = [{"group": group, **row} for group in ["income", "expenses"] for row in data["profit_loss"][group]] + [{"group": "result", "account": "", "name": "Net profit", "amount": data["profit_loss"]["net_profit"]}]
+                values = [{"group": group, **row} for group in ["income", "expenses"] for row in data["profit_loss"][group]] + [{"group": "result", "account": "", "name": reports.net_result_label(data["profit_loss"]["net_profit"]), "amount": data["profit_loss"]["net_profit"]}]
             elif kind == "balance":
                 values = [{"group": group, **row} for group in ["assets", "liabilities", "equity"] for row in data["balance_sheet"][group]] + [{"group": "equity", "account": "", "name": "Accumulated earnings", "amount": data["balance_sheet"]["retained_earnings"]}]
             else:

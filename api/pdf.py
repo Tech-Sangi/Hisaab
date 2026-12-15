@@ -1,3 +1,4 @@
+from decimal import Decimal
 from io import BytesIO
 from pathlib import Path
 import re
@@ -58,6 +59,12 @@ def invoice_pdf(tenant, doc, contact, balance=None, ticket=False):
               "sale_return": "Credit note", "purchase_order": "Purchase order", "goods_receipt": "Goods received note", "purchase_bill": "Purchase bill",
               "payment": "Payment voucher", "purchase_return": "Debit note", "expense": "Expense voucher"}
     title = "Job ticket" if ticket else titles.get(doc.kind, doc.kind.replace("_", " ").title())
+    lines = doc.payload.get("lines", [])
+    if doc.kind == "stock_adjustment" and not ticket:
+        # FIN-01: an adjustment is valued at stock cost, not at a typed rate. A reduction is entered without a rate,
+        # so print the cost the books used (per unit and per line) and say which way the stock moved.
+        title = "Stock reduced" if doc.payload.get("adjustment") == "decrease" else "Stock added"
+        lines = [{**x, "unit_price": str(money(x["cost"]) / Decimal(x["quantity"])), "net": x["cost"], "tax": "0"} if x.get("cost") and Decimal(x.get("quantity") or 0) else x for x in lines]
     # A draft is printed so it can be checked on paper before posting. It must never pass for the real thing.
     draft = not ticket and getattr(doc, "status", None) == "draft"
     if draft:
@@ -108,7 +115,6 @@ def invoice_pdf(tenant, doc, contact, balance=None, ticket=False):
             if extra:
                 block.append(p(extra, "SmallMuted"))
         story += block + [Spacer(1, 14)]
-    lines = doc.payload.get("lines", [])
     priced = any("unit_price" in x for x in lines)
     if lines and ticket:
         styles.add(ParagraphStyle("Big", parent=styles["Normal"], fontSize=12, leading=18))
@@ -132,9 +138,10 @@ def invoice_pdf(tenant, doc, contact, balance=None, ticket=False):
     elif lines:
         inclusive = bool(doc.payload.get("prices_include_vat"))
         has_discount = any(float(x.get("discount") or 0) for x in lines)
-        header = ["#", "Item and details", "Qty", "Rate"] + (["Discount"] if has_discount else []) + ["Amount"]
+        at_cost = doc.kind == "stock_adjustment"
+        header = ["#", "Item and details", "Qty", "Unit cost" if at_cost else "Rate"] + (["Discount"] if has_discount else []) + ["Value" if at_cost else "Amount"]
         styles.add(ParagraphStyle("LabelRight", parent=styles["Label"], alignment=TA_RIGHT))
-        rows = [[p(h, "LabelRight" if h in {"Rate", "Discount", "Amount"} else "Label") for h in header]]
+        rows = [[p(h, "LabelRight" if h in {"Rate", "Unit cost", "Discount", "Amount", "Value"} else "Label") for h in header]]
         for n, line in enumerate(lines, 1):
             item = [p(line.get("name", ""))]
             if line.get("description"):

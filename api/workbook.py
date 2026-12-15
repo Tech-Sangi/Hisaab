@@ -125,14 +125,22 @@ def build(db, tenant_id, prepared_by: str, warehouse_id: str | None = None) -> b
           [("Date (AD)", 12, DATE), ("Date (BS)", 12, None), ("Number", 22, None), ("Type", 18, None), ("Status", 10, None), ("Customer / supplier", 30, None), ("Due date", 12, DATE), ("Warehouse", 18, None), ("Total (Rs.)", 16, MONEY), ("Notes", 40, None)],
           [[d.date, bs(d.date), d.number or "Draft", KIND_LABELS.get(d.kind, d.kind), d.status.title(), contact_name(d.contact_id), d.due_date, warehouses[d.warehouse_id].name if d.warehouse_id in warehouses else None, num(d.total), (d.payload or {}).get("notes") or None] for d in docs])
 
+    def adjustment_value(d, line):
+        """FIN-01: an adjustment has no price; its value is the stock cost, negative when stock was reduced."""
+        if d.kind != "stock_adjustment" or not line.get("cost"):
+            return None
+        value = num(line["cost"])
+        return -value if (d.payload or {}).get("adjustment") == "decrease" else value
+
     line_rows = []
     for d in docs:
         for line in (d.payload or {}).get("lines") or []:
             product = products.get(line.get("product_id"))
             line_rows.append([d.date, d.number or "Draft", KIND_LABELS.get(d.kind, d.kind), d.status.title(), line.get("name") or (product.name if product else None), line.get("sku") or (product.sku if product else None),
-                              num(line.get("quantity")), line.get("unit") or (product.unit if product else None), num(line.get("unit_price")), num(line.get("discount")), num(line.get("tax_rate")), num(line.get("net")), num(line.get("tax"))])
+                              num(line.get("quantity")), line.get("unit") or (product.unit if product else None), num(line.get("unit_price")), num(line.get("discount")), num(line.get("tax_rate")), num(line.get("net")), num(line.get("tax")),
+                              adjustment_value(d, line)])
     sheet(wb, "Transaction lines",
-          [("Date (AD)", 12, DATE), ("Number", 22, None), ("Type", 18, None), ("Status", 10, None), ("Product", 30, None), ("SKU", 14, None), ("Quantity", 12, QUANTITY), ("Unit", 10, None), ("Unit price (Rs.)", 16, MONEY), ("Discount (Rs.)", 14, MONEY), ("Tax rate (%)", 12, PERCENT), ("Net (Rs.)", 14, MONEY), ("Tax (Rs.)", 12, MONEY)],
+          [("Date (AD)", 12, DATE), ("Number", 22, None), ("Type", 18, None), ("Status", 10, None), ("Product", 30, None), ("SKU", 14, None), ("Quantity", 12, QUANTITY), ("Unit", 10, None), ("Unit price (Rs.)", 16, MONEY), ("Discount (Rs.)", 14, MONEY), ("Tax rate (%)", 12, PERCENT), ("Net (Rs.)", 14, MONEY), ("Tax (Rs.)", 12, MONEY), ("Stock adjustment value (Rs.)", 18, MONEY)],
           line_rows)
 
     numbers = {d.id: d.number for d in docs}
@@ -153,7 +161,7 @@ def build(db, tenant_id, prepared_by: str, warehouse_id: str | None = None) -> b
     sheet(wb, "Profit and loss",
           [("Group", 12, None), ("Account", 10, None), ("Name", 32, None), (f"Fiscal year {fiscal_year(end)} to date (Rs.)", 30, MONEY)],
           [["Income", r["account"], r["name"], num(r["amount"])] for r in pl["income"]] + [["Expenses", r["account"], r["name"], num(r["amount"])] for r in pl["expenses"]],
-          totals=["Net profit", None, None, num(pl["net_profit"])])
+          totals=[reports.net_result_label(pl["net_profit"]), None, None, num(pl["net_profit"])])
 
     sheet_data = statements["balance_sheet"]
     sheet(wb, "Balance sheet",
