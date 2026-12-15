@@ -5,9 +5,12 @@ Description: >-
   Deploy once by hand (see docs/aws.md), then set the repository variable AWS_DEPLOY_ROLE_ARN to the RoleArn output.
 
 Parameters:
-  Repository:
+  SubjectPrefix:
     Type: String
-    Default: Tech-Sangi/Hisaab
+    Default: repo:Tech-Sangi@180042941/Hisaab@1469065443
+    Description: >-
+      Start of the OIDC token's subject. This repository uses GitHub's immutable subject format (owner and repo
+      with their numeric ids); see `gh api repos/<owner>/<repo>/actions/oidc/customization/sub`.
   DeployPolicyArn:
     Type: String
     Description: Managed policy with the deploy permissions (the same one the deploying IAM user has).
@@ -44,8 +47,38 @@ Resources:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
                 # The deploy job runs in the "staging" environment, so the token's subject names it.
-                token.actions.githubusercontent.com:sub: !Sub repo:${Repository}:environment:staging
+                token.actions.githubusercontent.com:sub: !Sub ${SubjectPrefix}:environment:staging
       ManagedPolicyArns: [!Ref DeployPolicyArn]
+      # What the deploy policy leaves to the IAM user's broader AWS-managed policies, narrowed to hisaab-* here.
+      Policies:
+        - PolicyName: hisaab-deploy-extras
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: Functions
+                Effect: Allow
+                Action: ['lambda:*']
+                Resource: !Sub arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:function:hisaab-*
+              - Sid: FunctionRoles
+                Effect: Allow
+                Action: [iam:CreateRole, iam:DeleteRole, iam:GetRole, iam:UpdateRole, iam:PassRole, iam:TagRole, iam:UntagRole,
+                         iam:AttachRolePolicy, iam:DetachRolePolicy, iam:PutRolePolicy, iam:DeleteRolePolicy, iam:GetRolePolicy,
+                         iam:ListRolePolicies, iam:ListAttachedRolePolicies, iam:UpdateAssumeRolePolicy]
+                # Only the stacks' own roles: never this deploy role itself.
+                Resource:
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/hisaab-staging-*
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/hisaab-production-*
+              - Sid: Buckets
+                Effect: Allow
+                Action: ['s3:*']
+                Resource: ['arn:aws:s3:::hisaab-*', 'arn:aws:s3:::hisaab-*/*']
+              - Sid: ReadSecureParameters
+                Effect: Allow
+                Action: [kms:Decrypt]
+                Resource: '*'
+                Condition:
+                  StringEquals:
+                    kms:ViaService: !Sub ssm.${AWS::Region}.amazonaws.com
 
 Outputs:
   RoleArn:
