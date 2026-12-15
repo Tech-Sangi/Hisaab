@@ -124,6 +124,7 @@ Resources:
         Schedule:
           Type: ScheduleV2
           Properties:
+            Name: !Sub hisaab-${EnvName}-jobs   # a hisaab-* name, which the deploy policy allows
             ScheduleExpression: !Ref JobSchedule
 
   WorkerLogs:
