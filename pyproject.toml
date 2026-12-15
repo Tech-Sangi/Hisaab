@@ -12,7 +12,7 @@ dependencies = [
   "mangum>=0.19,<1",  # AWS Lambda adapter (api/lambda_handler.py)
 ]
 [project.optional-dependencies]
-dev = ["pytest>=8.3,<10", "pytest-cov>=6,<8", "pypdf>=5,<7"]
+dev = ["pytest>=8.3,<10", "pytest-cov>=6,<8", "pypdf>=5,<8"]
 [tool.setuptools.packages.find]
 include = ["api*"]
 [tool.pytest.ini_options]
