@@ -215,7 +215,7 @@ Resources:
         SecurityHeadersConfig:
           ContentSecurityPolicy:
             Override: true
-            ContentSecurityPolicy: "default-src 'self'; script-src 'self' 'sha256-R/16sdGxBjysUujRcTptNO00U/aGj5xEwcMOAzKm4RM='; style-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+            ContentSecurityPolicy: "default-src 'self'; script-src 'self' 'sha256-8ckjReJNe0XCtre8se6n4rk9kthtHeCinN141ktjTbE='; style-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
           FrameOptions: {FrameOption: DENY, Override: true}
           ContentTypeOptions: {Override: true}
           ReferrerPolicy: {ReferrerPolicy: same-origin, Override: true}

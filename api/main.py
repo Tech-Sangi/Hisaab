@@ -23,7 +23,7 @@ logger = logging.getLogger("hisaab")
 # the pages itself; tests/test_hardening.py keeps the two copies identical. The sha256 is the theme
 # script inside index.html: change that script and its hash must change with it.
 PAGE_HEADERS = {
-    "Content-Security-Policy": "default-src 'self'; script-src 'self' 'sha256-R/16sdGxBjysUujRcTptNO00U/aGj5xEwcMOAzKm4RM='; style-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+    "Content-Security-Policy": "default-src 'self'; script-src 'self' 'sha256-8ckjReJNe0XCtre8se6n4rk9kthtHeCinN141ktjTbE='; style-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
     "X-Frame-Options": "DENY",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "same-origin",
