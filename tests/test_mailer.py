@@ -17,16 +17,23 @@ def resend(monkeypatch):
 def recording(*statuses):
     """A fake Resend that answers with the given statuses in turn and records each request."""
     calls, answers = [], list(statuses)
+
     def handler(request):
         calls.append(request)
         status = answers.pop(0)
         return httpx.Response(status, json={"id": "email-1"} if status == 200 else {"message": "nope"})
+
     return calls, httpx.MockTransport(handler)
 
 
 def test_resend_request_shape(resend):
     calls, transport = recording(200)
-    mailer.send_resend("owner@test.np", "Reset your Hisaab password", "Hello\n\nOpen https://books.example.com/reset-password#token=abc", transport=transport)
+    mailer.send_resend(
+        "owner@test.np",
+        "Reset your Hisaab password",
+        "Hello\n\nOpen https://books.example.com/reset-password#token=abc",
+        transport=transport,
+    )
     request = calls[0]
     assert str(request.url) == "https://api.resend.com/emails"
     assert request.headers["Authorization"] == "Bearer re_test_key"
@@ -55,6 +62,7 @@ def test_resend_does_not_retry_a_rejected_request(resend):
 def test_send_email_logs_failures_instead_of_raising(resend, monkeypatch, caplog):
     def broken(*args, **kwargs):
         raise RuntimeError("Resend refused the email: status=401")
+
     monkeypatch.setattr(mailer, "send_resend", broken)
     mailer.send_email("owner@test.np", "s", "b")
     assert "email_failed backend=resend" in caplog.text
@@ -64,12 +72,15 @@ def test_html_version_escapes_content():
     assert "&lt;script&gt;" in mailer.as_html("Hello <script>")
 
 
-@pytest.mark.parametrize("backend,key,sender,message", [
-    ("resend", "", "Hisaab <a@mail.example.com>", "RESEND_API_KEY"),
-    ("resend", "re_x", "Hisaab <no-reply@localhost>", "MAIL_FROM"),
-    ("smtp", "", "Hisaab <a@mail.example.com>", "SMTP_HOST"),
-    ("sendgrid", "", "x", "console, resend or smtp"),
-])
+@pytest.mark.parametrize(
+    "backend,key,sender,message",
+    [
+        ("resend", "", "Hisaab <a@mail.example.com>", "RESEND_API_KEY"),
+        ("resend", "re_x", "Hisaab <no-reply@localhost>", "MAIL_FROM"),
+        ("smtp", "", "Hisaab <a@mail.example.com>", "SMTP_HOST"),
+        ("sendgrid", "", "x", "console, resend or smtp"),
+    ],
+)
 def test_startup_refuses_incomplete_mail_settings(monkeypatch, backend, key, sender, message):
     monkeypatch.setattr(settings, "mail_backend", backend)
     monkeypatch.setattr(settings, "resend_api_key", key)

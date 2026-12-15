@@ -3,17 +3,32 @@ import { test, expect, type Page } from '@playwright/test';
 async function setVat(page: Page, on: boolean) {
   const me = await (await page.request.get('/api/v1/me')).json();
   const c = me.company;
-  const r = await page.request.put('/api/v1/company', { data: { name: c.name, pan: c.pan || '', address: c.address || '', phone: c.phone || '', email: c.email || '', invoice_note: c.invoice_note || '', vat_registered: on } });
+  const r = await page.request.put('/api/v1/company', {
+    data: {
+      name: c.name,
+      pan: c.pan || '',
+      address: c.address || '',
+      phone: c.phone || '',
+      email: c.email || '',
+      invoice_note: c.invoice_note || '',
+      vat_registered: on,
+    },
+  });
   expect(r.ok()).toBeTruthy();
 }
 
 async function product(page: Page, line: number, query: string) {
   const box = page.getByRole('combobox', { name: `Product ${line}`, exact: true });
-  await box.click(); await box.fill(query);
-  await page.getByRole('option', { name: new RegExp(query, 'i') }).first().click();
+  await box.click();
+  await box.fill(query);
+  await page
+    .getByRole('option', { name: new RegExp(query, 'i') })
+    .first()
+    .click();
 }
 
-const row = (page: Page, label: string) => page.locator('.bill-breakdown div', { has: page.getByText(label, { exact: true }) }).locator('strong');
+const row = (page: Page, label: string) =>
+  page.locator('.bill-breakdown div', { has: page.getByText(label, { exact: true }) }).locator('strong');
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
@@ -25,7 +40,9 @@ test.beforeEach(async ({ page }) => {
   await setVat(page, true);
 });
 
-test.afterEach(async ({ page }) => { await setVat(page, false); });
+test.afterEach(async ({ page }) => {
+  await setVat(page, false);
+});
 
 test('percent discount shows rupees', async ({ page }) => {
   await page.goto('/new/sale');

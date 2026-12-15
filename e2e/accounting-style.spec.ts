@@ -15,7 +15,9 @@ test.beforeEach(async ({ page }) => {
   await setStyle(page, false);
 });
 
-test.afterEach(async ({ page }) => { await setStyle(page, false); });
+test.afterEach(async ({ page }) => {
+  await setStyle(page, false);
+});
 
 test('simple accounting shows money in plain words, with no accountant terms', async ({ page }) => {
   await page.goto('/accounting');
@@ -61,7 +63,12 @@ test('a sale paid by QR is counted as QR money, not cash', async ({ page }) => {
   const paidBy = page.getByRole('group', { name: 'Paid by' });
   await expect(paidBy.getByRole('radio', { name: 'Cash' })).toBeChecked();
   const box = page.getByRole('combobox', { name: 'Product 1', exact: true });
-  await box.click(); await box.fill('Basmati'); await page.getByRole('option', { name: /Basmati/ }).first().click();
+  await box.click();
+  await box.fill('Basmati');
+  await page
+    .getByRole('option', { name: /Basmati/ })
+    .first()
+    .click();
   await page.getByLabel('Quantity 1').fill('1');
   await paidBy.getByRole('radio', { name: 'QR or cheque' }).check();
   await page.reload();

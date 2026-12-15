@@ -3,6 +3,7 @@
 Each test uses a throwaway company with invented records. FIN-04: a period that lost money must
 be called a loss wherever the result is written out, not "Net profit" with a minus sign.
 """
+
 import csv
 import io
 
@@ -37,8 +38,10 @@ def test_fin_04_zero_and_positive_periods_stay_net_profit(client, trading):
 
 # ---------------------------------------------------------------- FIN-02: a quote is not money owed
 
+
 def test_fin_02_unconverted_quote_reports_nothing_outstanding(client, trading):
     from tests.test_quote_advance import quote, receipt, svc
+
     q = quote(client, trading, svc(client), "8800")
     receipt(client, trading, "2000", q["id"])
     shown = client.get(f"/api/v1/documents/{q['id']}").json()
@@ -52,6 +55,7 @@ def test_fin_02_unconverted_quote_reports_nothing_outstanding(client, trading):
 
 def test_fin_02_converting_once_creates_the_receivable(client, trading):
     from tests.test_quote_advance import invoice_from, quote, receipt, svc
+
     q = quote(client, trading, svc(client), "8800")
     receipt(client, trading, "2000", q["id"])
     inv = invoice_from(client, trading, q)
@@ -61,12 +65,24 @@ def test_fin_02_converting_once_creates_the_receivable(client, trading):
 
 # ---------------------------------------------------------------- FIN-01: a stock reduction shows its cost and direction
 
+
 def _reduced_paper(client, trading):
     from tests.conftest import post_doc
-    r = client.post("/api/v1/products", json={"name": "Art paper A3", "sku": "ART-A3", "unit": "sheet", "sale_price": "30"})
+
+    r = client.post(
+        "/api/v1/products", json={"name": "Art paper A3", "sku": "ART-A3", "unit": "sheet", "sale_price": "30"}
+    )
     paper = r.json()["id"]
-    post_doc(client, "goods_receipt", trading, contact_id=trading["supplier"], lines=[{"product_id": paper, "quantity": "4400", "unit_price": "18"}])
-    return post_doc(client, "stock_adjustment", trading, adjustment="decrease", lines=[{"product_id": paper, "quantity": "4400"}])
+    post_doc(
+        client,
+        "goods_receipt",
+        trading,
+        contact_id=trading["supplier"],
+        lines=[{"product_id": paper, "quantity": "4400", "unit_price": "18"}],
+    )
+    return post_doc(
+        client, "stock_adjustment", trading, adjustment="decrease", lines=[{"product_id": paper, "quantity": "4400"}]
+    )
 
 
 def test_fin_01_reduction_records_cost_and_direction(client, trading):
@@ -78,6 +94,7 @@ def test_fin_01_reduction_records_cost_and_direction(client, trading):
 
 def test_fin_01_printed_adjustment_shows_unit_cost_value_and_reduction(client, trading):
     from pypdf import PdfReader
+
     adj = _reduced_paper(client, trading)
     r = client.get(f"/api/v1/documents/{adj['id']}/pdf")
     assert r.status_code == 200, r.text
@@ -97,16 +114,27 @@ def test_fin_01_workbook_carries_the_signed_adjustment_value(client, trading):
 
 # ---------------------------------------------------------------- CAT-01: a draft names its products
 
+
 def _draft_sale(client, trading, product_id, unit="base"):
-    return client.post("/api/v1/documents", json={"kind": "sale", "date": trading["date"], "warehouse_id": trading["warehouse"], "contact_id": trading["customer"],
-                                                  "lines": [{"product_id": product_id, "quantity": "2", "unit_price": "1500", "unit": unit}]})
+    return client.post(
+        "/api/v1/documents",
+        json={
+            "kind": "sale",
+            "date": trading["date"],
+            "warehouse_id": trading["warehouse"],
+            "contact_id": trading["customer"],
+            "lines": [{"product_id": product_id, "quantity": "2", "unit_price": "1500", "unit": unit}],
+        },
+    )
 
 
 def test_cat_01_saved_draft_returns_product_name_and_unit(client, trading):
     r = _draft_sale(client, trading, trading["product"])
     assert r.status_code == 201, r.text
-    for doc in [client.get(f"/api/v1/documents/{r.json()['id']}").json(),
-                next(d for d in client.get("/api/v1/documents?kind=sale").json() if d["id"] == r.json()["id"])]:
+    for doc in [
+        client.get(f"/api/v1/documents/{r.json()['id']}").json(),
+        next(d for d in client.get("/api/v1/documents?kind=sale").json() if d["id"] == r.json()["id"]),
+    ]:
         line = doc["payload"]["lines"][0]
         assert line["name"] == "Rice 25kg" and line["sku"] == "RICE25" and line["unit_label"] == "bag", line
         assert not line.get("missing_product")
@@ -117,7 +145,10 @@ def test_cat_01_renamed_product_shows_its_current_name_on_the_draft(client, trad
     product = client.get(f"/api/v1/products").json()
     body = next(p for p in product if p["id"] == trading["product"])
     body = {k: v for k, v in body.items() if k not in {"id", "stock", "value", "average_cost", "on_hand"}}
-    assert client.put(f"/api/v1/products/{trading['product']}", json={**body, "name": "Rice 25kg (Jeera)"}).status_code == 200
+    assert (
+        client.put(f"/api/v1/products/{trading['product']}", json={**body, "name": "Rice 25kg (Jeera)"}).status_code
+        == 200
+    )
     line = client.get(f"/api/v1/documents/{r.json()['id']}").json()["payload"]["lines"][0]
     assert line["name"] == "Rice 25kg (Jeera)", line
 
@@ -129,11 +160,19 @@ def test_cat_01_unknown_product_is_refused_not_swapped(client, trading):
 
 # ---------------------------------------------------------------- FIN-03: no recorded cost is not a 100% margin
 
+
 def test_fin_03_service_without_cost_shows_no_margin_claim(client, trading):
     from tests.conftest import post_doc
     from tests.test_quote_advance import svc
+
     service = svc(client)
-    post_doc(client, "sale", trading, contact_id=trading["customer"], lines=[{"product_id": service, "quantity": "1", "unit_price": "1500"}])
+    post_doc(
+        client,
+        "sale",
+        trading,
+        contact_id=trading["customer"],
+        lines=[{"product_id": service, "quantity": "1", "unit_price": "1500"}],
+    )
     row = next(r for r in client.get("/api/v1/reports/margins").json() if r["id"] == service)
     assert row["revenue"] == "1500.00" and row["cost_complete"] is False, row
     assert row["profit"] is None and row["margin"] is None, row  # not 1500 profit at 100%
@@ -141,17 +180,42 @@ def test_fin_03_service_without_cost_shows_no_margin_claim(client, trading):
 
 def test_fin_03_stock_item_with_recorded_cost_keeps_its_margin(client, trading):
     from tests.conftest import post_doc
-    post_doc(client, "goods_receipt", trading, contact_id=trading["supplier"], lines=[{"product_id": trading["product"], "quantity": "10", "unit_price": "1000"}])
-    post_doc(client, "sale", trading, contact_id=trading["customer"], lines=[{"product_id": trading["product"], "quantity": "2", "unit_price": "1500"}])
+
+    post_doc(
+        client,
+        "goods_receipt",
+        trading,
+        contact_id=trading["supplier"],
+        lines=[{"product_id": trading["product"], "quantity": "10", "unit_price": "1000"}],
+    )
+    post_doc(
+        client,
+        "sale",
+        trading,
+        contact_id=trading["customer"],
+        lines=[{"product_id": trading["product"], "quantity": "2", "unit_price": "1500"}],
+    )
     row = next(r for r in client.get("/api/v1/reports/margins").json() if r["id"] == trading["product"])
-    assert row["cost_complete"] is True and row["cost"] == "2000.00" and row["profit"] == "1000.00" and row["margin"] == "33.33", row
+    assert (
+        row["cost_complete"] is True
+        and row["cost"] == "2000.00"
+        and row["profit"] == "1000.00"
+        and row["margin"] == "33.33"
+    ), row
 
 
 def test_fin_03_export_leaves_unknown_margin_blank(client, trading):
     from tests.conftest import post_doc
     from tests.test_quote_advance import svc
+
     service = svc(client)
-    post_doc(client, "sale", trading, contact_id=trading["customer"], lines=[{"product_id": service, "quantity": "1", "unit_price": "1500"}])
+    post_doc(
+        client,
+        "sale",
+        trading,
+        contact_id=trading["customer"],
+        lines=[{"product_id": service, "quantity": "1", "unit_price": "1500"}],
+    )
     rows = list(csv.DictReader(io.StringIO(client.get("/api/v1/reports/export?kind=margins").text)))
     row = next(r for r in rows if r["id"] == service)
     assert row["profit"] == "" and row["margin"] == "" and row["cost_complete"] in {"False", "false"}, row

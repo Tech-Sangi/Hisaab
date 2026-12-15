@@ -4,7 +4,12 @@ from api import admin, models as m
 from api.main import create_app
 from api.schemas import Register
 
-OWNER = {"company": "Closed Traders", "name": "Closed Owner", "email": "closed@test.np", "password": "Closed-password-2026!"}
+OWNER = {
+    "company": "Closed Traders",
+    "name": "Closed Owner",
+    "email": "closed@test.np",
+    "password": "Closed-password-2026!",
+}
 
 
 def test_registration_is_closed_by_default(tmp_path):
@@ -13,7 +18,10 @@ def test_registration_is_closed_by_default(tmp_path):
         r = client.post("/api/v1/auth/register", json=OWNER)
         assert r.status_code == 403
         assert "administrator" in r.json()["detail"]
-        assert client.post("/api/v1/auth/login", json={"email": OWNER["email"], "password": OWNER["password"]}).status_code == 401
+        assert (
+            client.post("/api/v1/auth/login", json={"email": OWNER["email"], "password": OWNER["password"]}).status_code
+            == 401
+        )
 
 
 def test_options_report_open_registration(client):

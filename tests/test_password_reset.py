@@ -31,7 +31,9 @@ def test_reset_flow_changes_password_and_signs_out_everywhere(client):
     c = fresh(client)
     r = request_link(c, "Owner@Test.np ")
     assert r.status_code == 202
-    assert len(outbox) == 1 and outbox[0]["To"] == "owner@test.np" and outbox[0]["Subject"] == "Reset your Hisaab password"
+    assert (
+        len(outbox) == 1 and outbox[0]["To"] == "owner@test.np" and outbox[0]["Subject"] == "Reset your Hisaab password"
+    )
     token = token_from(outbox[0])
 
     assert c.post("/api/v1/auth/password-reset/check", json={"token": token}).json() == {"email": "owner@test.np"}
@@ -80,7 +82,10 @@ def test_expired_link_is_refused(client):
     with client.app.state.session_factory.begin() as db:
         db.execute(update(m.PasswordResetToken).values(expires_at=datetime.now(timezone.utc) - timedelta(minutes=1)))
     assert c.post("/api/v1/auth/password-reset/check", json={"token": token}).status_code == 400
-    assert c.post("/api/v1/auth/password-reset/confirm", json={"token": token, "password": NEW_PASSWORD}).status_code == 400
+    assert (
+        c.post("/api/v1/auth/password-reset/confirm", json={"token": token, "password": NEW_PASSWORD}).status_code
+        == 400
+    )
 
 
 def test_new_password_must_meet_the_length_rule(client):

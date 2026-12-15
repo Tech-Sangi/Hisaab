@@ -1,5 +1,6 @@
 import time
 import httpx
+
 for attempt in range(30):
     try:
         if httpx.get("http://127.0.0.1:8008/api/v1/health", timeout=2).is_success:

@@ -4,6 +4,7 @@ Counters use fixed 15-minute windows. ``FailureLimiter`` keeps them in memory (o
 ``SharedFailureLimiter`` keeps them in the database so every serverless instance sees the same
 counts, which is what stops a brute-force attack spread across instances.
 """
+
 import hashlib
 import time
 
@@ -53,12 +54,14 @@ class SharedFailureLimiter(FailureLimiter):
 
     def _count(self, key: str) -> int:
         from . import models as m
+
         with self.factory() as db:
             row = db.get(m.AuthThrottle, self._row_key(key))
             return row.count if row and row.bucket == self._bucket() else 0
 
     def fail(self, key: str) -> None:
         from . import models as m
+
         bucket = self._bucket()
         with self.factory() as db:
             row = db.get(m.AuthThrottle, self._row_key(key), with_for_update=db.bind.dialect.name == "postgresql")
@@ -70,11 +73,16 @@ class SharedFailureLimiter(FailureLimiter):
                 row.count += 1
             # Old windows are useless; trim them now and then so the table stays small.
             if bucket % 7 == 0:
-                db.execute(delete(m.AuthThrottle).where(m.AuthThrottle.bucket < bucket - 1, m.AuthThrottle.key.like(f"{self.name}:%")))
+                db.execute(
+                    delete(m.AuthThrottle).where(
+                        m.AuthThrottle.bucket < bucket - 1, m.AuthThrottle.key.like(f"{self.name}:%")
+                    )
+                )
             db.commit()
 
     def clear(self, key: str) -> None:
         from . import models as m
+
         with self.factory() as db:
             db.execute(delete(m.AuthThrottle).where(m.AuthThrottle.key == self._row_key(key)))
             db.commit()

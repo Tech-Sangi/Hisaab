@@ -12,6 +12,7 @@ CloudFront: CloudFront adds a secret x-origin-verify header, and anything withou
 403. That is also why the viewer address CloudFront passes on (CloudFront-Viewer-Address) can
 be trusted for sign-in rate limits.
 """
+
 import hmac
 import logging
 import os
@@ -25,9 +26,12 @@ def load_parameters(prefix, client=None):
         return 0
     if client is None:
         import boto3  # part of the Lambda Python runtime; not needed anywhere else
+
         client = boto3.client("ssm")
     loaded = 0
-    for page in client.get_paginator("get_parameters_by_path").paginate(Path=prefix, Recursive=False, WithDecryption=True):
+    for page in client.get_paginator("get_parameters_by_path").paginate(
+        Path=prefix, Recursive=False, WithDecryption=True
+    ):
         for parameter in page["Parameters"]:
             name = parameter["Name"].rsplit("/", 1)[-1]
             os.environ.setdefault(name, parameter["Value"])
@@ -47,7 +51,9 @@ class CloudFrontOnly:
             return await self.app(scope, receive, send)
         headers = dict(scope.get("headers") or [])
         if not hmac.compare_digest(headers.get(b"x-origin-verify", b""), self.secret):
-            await send({"type": "http.response.start", "status": 403, "headers": [(b"content-type", b"application/json")]})
+            await send(
+                {"type": "http.response.start", "status": 403, "headers": [(b"content-type", b"application/json")]}
+            )
             return await send({"type": "http.response.body", "body": b'{"detail":"Forbidden"}'})
         viewer = headers.get(b"cloudfront-viewer-address", b"").decode(errors="ignore")
         if viewer:
@@ -69,6 +75,7 @@ def _app():
         from mangum import Mangum
         from .config import settings
         from .main import app
+
         if settings.tax_billing_enabled:  # the app's own start-up check; Mangum runs no lifespan here
             raise RuntimeError("Live tax billing is not released.")
         _api = Mangum(CloudFrontOnly(app, secret), lifespan="off")
@@ -85,6 +92,7 @@ def worker(event, context, limit=None):
     from . import models as m
     from .config import settings
     from .worker import run_one
+
     engine, factory = m.database(settings.database_url)
     done = 0
     try:

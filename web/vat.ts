@@ -12,7 +12,9 @@ function share(total: bigint, weights: bigint[]): bigint[] {
   if (whole === 0n) return weights.map(() => 0n);
   const parts = weights.map(w => divRound(total * w, whole));
   let biggest = 0;
-  weights.forEach((w, i) => { if (w > weights[biggest]) biggest = i; });
+  weights.forEach((w, i) => {
+    if (w > weights[biggest]) biggest = i;
+  });
   parts[biggest] += total - parts.reduce((s, p) => s + p, 0n);
   return parts;
 }
@@ -21,12 +23,20 @@ function share(total: bigint, weights: bigint[]): bigint[] {
 export function splitVat(amounts: number[], rates: number[], inclusive: boolean): [number, number][] {
   const paisa = amounts.map(a => toPaisa(Math.max(a, 0)));
   const result: [bigint, bigint][] = paisa.map(a => [a, 0n]);
-  const taxed = rates.flatMap((r, i) => r === VAT_RATE ? [i] : []);
+  const taxed = rates.flatMap((r, i) => (r === VAT_RATE ? [i] : []));
   if (taxed.length) {
     const weights = taxed.map(i => paisa[i]);
     const gross = weights.reduce((s, w) => s + w, 0n);
-    if (inclusive) share(divRound(gross * 100n, 113n), weights).forEach((net, k) => { const i = taxed[k]; result[i] = [net, paisa[i] - net]; });
-    else share(divRound(gross * 13n, 100n), weights).forEach((tax, k) => { const i = taxed[k]; result[i] = [paisa[i], tax]; });
+    if (inclusive)
+      share(divRound(gross * 100n, 113n), weights).forEach((net, k) => {
+        const i = taxed[k];
+        result[i] = [net, paisa[i] - net];
+      });
+    else
+      share(divRound(gross * 13n, 100n), weights).forEach((tax, k) => {
+        const i = taxed[k];
+        result[i] = [paisa[i], tax];
+      });
   }
   return result.map(([n, t]) => [toRupees(n), toRupees(t)]);
 }
@@ -40,7 +50,10 @@ export function lineDiscount(qty: number, price: number, mode: 'rs' | 'pct', val
 
 /** Share a whole-bill discount across lines in proportion to their value (remainder on the largest line). */
 export function spreadBillDiscount(lineAmounts: number[], total: number): number[] {
-  return share(toPaisa(Math.max(total, 0)), lineAmounts.map(a => toPaisa(Math.max(a, 0)))).map(toRupees);
+  return share(
+    toPaisa(Math.max(total, 0)),
+    lineAmounts.map(a => toPaisa(Math.max(a, 0))),
+  ).map(toRupees);
 }
 
 export type Breakdown = { subtotal: number; discount: number; taxable: number; vat: number; total: number };

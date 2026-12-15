@@ -20,6 +20,7 @@ class FakeSSM:
             def paginate(self, Path, Recursive, WithDecryption):
                 assert WithDecryption and not Recursive
                 return [{"Parameters": [{"Name": Path + k, "Value": v} for k, v in values.items()]}]
+
         return Pages()
 
 
@@ -48,7 +49,11 @@ def call(app, headers):
     async def receive():
         return {"type": "http.request", "body": b""}
 
-    scope = {"type": "http", "headers": [(k.encode(), v.encode()) for k, v in headers.items()], "client": ("10.0.0.1", 443)}
+    scope = {
+        "type": "http",
+        "headers": [(k.encode(), v.encode()) for k, v in headers.items()],
+        "client": ("10.0.0.1", 443),
+    }
     asyncio.run(lh.CloudFrontOnly(inner, SECRET)(scope, receive, send))
     return sent[0]["status"], seen.get("client")
 
@@ -76,10 +81,24 @@ def test_api_refuses_to_start_without_a_long_origin_secret(monkeypatch):
 
 def http_event(path, headers):
     return {
-        "version": "2.0", "routeKey": "ANY /api/{proxy+}", "rawPath": path, "rawQueryString": "",
-        "headers": headers, "isBase64Encoded": False,
-        "requestContext": {"http": {"method": "GET", "path": path, "protocol": "HTTP/1.1", "sourceIp": "10.0.0.1", "userAgent": "test"},
-                           "domainName": "abc.execute-api.us-east-1.amazonaws.com", "stage": "$default", "requestId": "r1"},
+        "version": "2.0",
+        "routeKey": "ANY /api/{proxy+}",
+        "rawPath": path,
+        "rawQueryString": "",
+        "headers": headers,
+        "isBase64Encoded": False,
+        "requestContext": {
+            "http": {
+                "method": "GET",
+                "path": path,
+                "protocol": "HTTP/1.1",
+                "sourceIp": "10.0.0.1",
+                "userAgent": "test",
+            },
+            "domainName": "abc.execute-api.us-east-1.amazonaws.com",
+            "stage": "$default",
+            "requestId": "r1",
+        },
     }
 
 
@@ -89,10 +108,12 @@ def test_health_through_the_lambda_handler(monkeypatch, tmp_path):
     monkeypatch.setenv("ORIGIN_SECRET", SECRET)
     from api import main
     from api.main import create_app
+
     monkeypatch.setattr(main, "app", create_app(f"sqlite:///{tmp_path / 'l.db'}", testing=True))
     # testing=True creates tables only in its lifespan, which Mangum skips; create them here.
     from api import models as m
     from sqlalchemy import create_engine
+
     m.Base.metadata.create_all(create_engine(f"sqlite:///{tmp_path / 'l.db'}"))
     ok = lh.handler(http_event("/api/v1/health", {"x-origin-verify": SECRET, "host": "x"}), None)
     assert ok["statusCode"] == 200, ok
@@ -101,6 +122,7 @@ def test_health_through_the_lambda_handler(monkeypatch, tmp_path):
 
 def test_worker_drains_the_queue(monkeypatch, tmp_path):
     from api import config
+
     url = f"sqlite:///{tmp_path / 'w.db'}"
     monkeypatch.setattr(config.settings, "database_url", url)
     monkeypatch.delenv("HISAAB_SSM_PREFIX", raising=False)

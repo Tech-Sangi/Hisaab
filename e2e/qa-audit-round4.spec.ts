@@ -13,12 +13,16 @@ async function signIn(page: Page) {
   await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
 }
 
-test('BUG-019: when loading the product list fails, the picker says so and offers no choice to create a product', async ({ page }) => {
+test('BUG-019: when loading the product list fails, the picker says so and offers no choice to create a product', async ({
+  page,
+}) => {
   await signIn(page);
   // Only reading the list fails (a dropped request on a weak connection); saving still works.
-  await page.route('**/api/v1/products', route => route.request().method() === 'GET'
-    ? route.fulfill({ status: 503, contentType: 'application/json', body: '{"detail":"Service unavailable"}' })
-    : route.continue());
+  await page.route('**/api/v1/products', route =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ status: 503, contentType: 'application/json', body: '{"detail":"Service unavailable"}' })
+      : route.continue(),
+  );
   await page.goto('/new/sale');
   const box = page.getByRole('combobox', { name: 'Product 1', exact: true });
   await box.click();
@@ -37,13 +41,21 @@ test('probe: the picker while the warehouse switch reloads the list', async ({ p
   await signIn(page);
   await page.goto('/new/sale');
   const box = page.getByRole('combobox', { name: 'Product 1', exact: true });
-  await expect(async () => { await box.click(); await box.fill('Basmati'); await expect(page.getByRole('listbox').getByRole('option').first()).toContainText('Basmati rice'); }).toPass();
+  await expect(async () => {
+    await box.click();
+    await box.fill('Basmati');
+    await expect(page.getByRole('listbox').getByRole('option').first()).toContainText('Basmati rice');
+  }).toPass();
   const switcher = page.getByLabel('Viewing warehouse');
   if (!(await switcher.count())) test.skip(true, 'no warehouse switcher on this page');
-  await page.route('**/api/v1/products*', async route => { await new Promise(r => setTimeout(r, 3000)); await route.continue(); });
+  await page.route('**/api/v1/products*', async route => {
+    await new Promise(r => setTimeout(r, 3000));
+    await route.continue();
+  });
   const values = await switcher.locator('option').evaluateAll(os => os.map(o => (o as HTMLOptionElement).value));
   await switcher.selectOption(values[values.length - 1]);
-  await box.click(); await box.fill('Basmati');
+  await box.click();
+  await box.fill('Basmati');
   const early = await page.getByRole('listbox').getByRole('option').allTextContents();
   console.log('PROBE after switch:', JSON.stringify(early));
 });
@@ -57,8 +69,15 @@ for (const width of [1440, 360]) {
     await page.setViewportSize({ width, height: 900 });
     const scan = async (name: string) => {
       await page.addScriptTag({ path: process.env.AXE_PATH! });
-      const result = await page.evaluate(async () => (window as any).axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa'] }));
-      const found = result.violations.map((v: any) => ({ id: v.id, impact: v.impact, nodes: v.nodes.length, targets: v.nodes.slice(0, 4).map((n: any) => n.target.join(' ')) }));
+      const result = await page.evaluate(async () =>
+        (window as any).axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa'] }),
+      );
+      const found = result.violations.map((v: any) => ({
+        id: v.id,
+        impact: v.impact,
+        nodes: v.nodes.length,
+        targets: v.nodes.slice(0, 4).map((n: any) => n.target.join(' ')),
+      }));
       console.log(`AXE ${width}px ${name}:`, JSON.stringify(found));
     };
     await page.goto('/settings?tab=company');

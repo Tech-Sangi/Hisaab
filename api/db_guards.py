@@ -1,11 +1,13 @@
 """PostgreSQL guards complement API validation; run as part of schema migration."""
+
 from sqlalchemy import text
 
 
 def install_guards(connection):
     if connection.dialect.name != "postgresql":
         return
-    connection.execute(text("""
+    connection.execute(
+        text("""
       CREATE OR REPLACE FUNCTION hisaab_immutable() RETURNS trigger AS $$
       BEGIN
         IF TG_TABLE_NAME = 'documents' AND OLD.status <> 'posted' THEN
@@ -20,11 +22,17 @@ def install_guards(connection):
         END IF;
         RAISE EXCEPTION 'Posted accounting records and audit history are immutable';
       END; $$ LANGUAGE plpgsql;
-    """))
+    """)
+    )
     for table in ["documents", "journals", "ledger_lines", "stock_movements", "audit", "allocations"]:
         connection.execute(text(f"DROP TRIGGER IF EXISTS immutable_guard ON {table}"))
-        connection.execute(text(f"CREATE TRIGGER immutable_guard BEFORE UPDATE OR DELETE ON {table} FOR EACH ROW EXECUTE FUNCTION hisaab_immutable()"))
-    connection.execute(text("""
+        connection.execute(
+            text(
+                f"CREATE TRIGGER immutable_guard BEFORE UPDATE OR DELETE ON {table} FOR EACH ROW EXECUTE FUNCTION hisaab_immutable()"
+            )
+        )
+    connection.execute(
+        text("""
       CREATE OR REPLACE FUNCTION hisaab_source_draft() RETURNS trigger AS $$
       DECLARE source_status text; source_tenant text;
       BEGIN
@@ -39,11 +47,17 @@ def install_guards(connection):
         END IF;
         RETURN NEW;
       END; $$ LANGUAGE plpgsql;
-    """))
+    """)
+    )
     for table in ["journals", "ledger_lines", "stock_movements"]:
         connection.execute(text(f"DROP TRIGGER IF EXISTS source_draft_guard ON {table}"))
-        connection.execute(text(f"CREATE TRIGGER source_draft_guard BEFORE INSERT ON {table} FOR EACH ROW EXECUTE FUNCTION hisaab_source_draft()"))
-    connection.execute(text("""
+        connection.execute(
+            text(
+                f"CREATE TRIGGER source_draft_guard BEFORE INSERT ON {table} FOR EACH ROW EXECUTE FUNCTION hisaab_source_draft()"
+            )
+        )
+    connection.execute(
+        text("""
       CREATE OR REPLACE FUNCTION hisaab_balanced() RETURNS trigger AS $$
       DECLARE tid text; inventory numeric; control numeric; difference numeric;
       BEGIN
@@ -64,7 +78,12 @@ def install_guards(connection):
         ) THEN RAISE EXCEPTION 'Stock movements do not reconcile'; END IF;
         RETURN NEW;
       END; $$ LANGUAGE plpgsql;
-    """))
+    """)
+    )
     for table in ["documents", "stock", "ledger_lines", "stock_movements"]:
         connection.execute(text(f"DROP TRIGGER IF EXISTS balanced_guard ON {table}"))
-        connection.execute(text(f"CREATE CONSTRAINT TRIGGER balanced_guard AFTER INSERT OR UPDATE ON {table} DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION hisaab_balanced()"))
+        connection.execute(
+            text(
+                f"CREATE CONSTRAINT TRIGGER balanced_guard AFTER INSERT OR UPDATE ON {table} DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION hisaab_balanced()"
+            )
+        )

@@ -12,7 +12,9 @@ const owner = { email: 'owner@hisaab.demo', password: 'Hisaab-demo-2026!' };
 
 function watchForBlocks(page: Page) {
   const blocked: string[] = [];
-  page.on('console', m => { if (/Content Security Policy|Refused to/i.test(m.text())) blocked.push(m.text()); });
+  page.on('console', m => {
+    if (/Content Security Policy|Refused to/i.test(m.text())) blocked.push(m.text());
+  });
   return blocked;
 }
 
@@ -32,7 +34,16 @@ test.beforeEach(async ({ request }) => {
 test('the main screens load under the security policy with nothing blocked', async ({ page }) => {
   const blocked = watchForBlocks(page);
   await signIn(page);
-  for (const path of ['/sales', '/new/sale', '/purchases', '/inventory', '/accounting', '/reports', '/settings', '/jobs']) {
+  for (const path of [
+    '/sales',
+    '/new/sale',
+    '/purchases',
+    '/inventory',
+    '/accounting',
+    '/reports',
+    '/settings',
+    '/jobs',
+  ]) {
     await page.goto(path);
     await expect(page.getByRole('main')).toBeVisible();
     await page.waitForLoadState('networkidle');
@@ -54,7 +65,16 @@ test.describe('printing', () => {
     await page.getByRole('button', { name: 'Print (A4)', exact: true }).click();
     // A refused frame turns into chrome-error://; an allowed one keeps the PDF's address. The check stops
     // there, because headless Chromium crashes once the PDF viewer opens the printer dialog.
-    await expect.poll(() => page.frames().map(f => f.url()).some(u => u.includes(`/documents/${sale.id}/pdf?inline=true`)), { timeout: 10000 }).toBe(true);
+    await expect
+      .poll(
+        () =>
+          page
+            .frames()
+            .map(f => f.url())
+            .some(u => u.includes(`/documents/${sale.id}/pdf?inline=true`)),
+        { timeout: 10000 },
+      )
+      .toBe(true);
     expect(page.frames().map(f => f.url())).not.toContain('chrome-error://chromewebdata/');
     expect(context.pages()).toHaveLength(1);
     expect(blocked).toEqual([]);
