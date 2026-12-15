@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Check } from 'lucide-react';
 import { COMPANY, FAQ, PLANS, npr } from './content';
@@ -12,16 +12,72 @@ export const faqId = (q: string) =>
     .replace(/^-|-$/g, '')
     .slice(0, 60);
 
+/* Counts a figure to its new value (250 ms) so a price change is seen, not just swapped. */
+function useTicker(value: number) {
+  const [shown, setShown] = useState(value);
+  const from = useRef(value);
+  const now = useRef(value); // the figure on screen, so an interrupted count carries on from where it is
+  useEffect(() => {
+    const start = from.current;
+    if (start === value || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      from.current = now.current = value;
+      setShown(value);
+      return;
+    }
+    const t0 = performance.now();
+    let frame = 0;
+    const step = (t: number) => {
+      const k = Math.min(1, (t - t0) / 250);
+      const eased = 1 - (1 - k) ** 3;
+      const v = Math.round((start + (value - start) * eased) / 50) * 50;
+      now.current = k === 1 ? value : v;
+      setShown(now.current);
+      if (k < 1) frame = requestAnimationFrame(step);
+      else from.current = value;
+    };
+    frame = requestAnimationFrame(step);
+    return () => {
+      cancelAnimationFrame(frame);
+      from.current = now.current;
+    };
+  }, [value]);
+  return shown;
+}
+
+function Price({ monthly, yearly }: { monthly: number; yearly: boolean }) {
+  const shown = useTicker(yearly ? monthly * 10 : monthly);
+  return (
+    <>
+      <strong aria-hidden="true">{npr(shown)}</strong>
+      <span aria-hidden="true">{yearly ? 'per year' : 'per month'}</span>
+      {/* Screen readers hear the final price once, not every tick. */}
+      <span className="sr-only" aria-live="polite">
+        {npr(yearly ? monthly * 10 : monthly)} {yearly ? 'per year' : 'per month'}
+      </span>
+    </>
+  );
+}
+
 export function Pricing({ signedIn }: { signedIn: boolean }) {
   usePageMeta('/pricing');
   const [yearly, setYearly] = useState(false);
+  const toggle = useRef<HTMLDivElement>(null);
+  // Places the sliding highlight under whichever period is chosen.
+  useLayoutEffect(() => {
+    const group = toggle.current;
+    const on = group?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!group || !on) return;
+    group.style.setProperty('--pill-x', `${on.offsetLeft - 4}px`);
+    group.style.setProperty('--pill-w', `${on.offsetWidth}px`);
+    group.classList.add('ready');
+  }, [yearly]);
   return (
     <Page signedIn={signedIn}>
       <PageHead
         title="Plans and pricing"
         lede="One set of books per company, with every report included. Pay monthly, or yearly and get two months free."
       >
-        <div className="site-billing" role="group" aria-label="Billing period">
+        <div ref={toggle} className="site-billing" role="group" aria-label="Billing period">
           <button type="button" aria-pressed={!yearly} onClick={() => setYearly(false)}>
             Monthly
           </button>
@@ -38,18 +94,18 @@ export function Pricing({ signedIn }: { signedIn: boolean }) {
               className={`site-plan${plan.id === 'pro' ? ' featured' : ''}`}
               aria-labelledby={`plan-${plan.id}`}
             >
-              {plan.id === 'pro' && <p className="site-plan-flag">Most shops with staff choose this</p>}
+              {plan.id === 'pro' && <p className="site-plan-flag">For shops with staff</p>}
               <h2 id={`plan-${plan.id}`}>{plan.name}</h2>
               <p className="site-plan-for">{plan.for}</p>
-              <p className="site-price" aria-live="polite">
-                {plan.monthly === null ? (
-                  <strong>Custom</strong>
-                ) : (
-                  <>
-                    <strong>{npr(yearly ? plan.monthly * 10 : plan.monthly)}</strong>
-                    <span>{yearly ? 'per year' : 'per month'}</span>
-                  </>
-                )}
+              <p className="site-price">
+                {plan.monthly === null ? <strong>Custom</strong> : <Price monthly={plan.monthly} yearly={yearly} />}
+              </p>
+              <p className="site-save" aria-live="polite">
+                {plan.monthly === null
+                  ? 'Quoted for your set-up'
+                  : yearly
+                    ? `You save ${npr(plan.monthly * 2)} a year`
+                    : ''}
               </p>
               <a className={`site-button${plan.id === 'pro' ? ' primary' : ''}`} href={COMPANY.url}>
                 {plan.cta}
@@ -108,7 +164,7 @@ export function About({ signedIn }: { signedIn: boolean }) {
   usePageMeta('/about');
   return (
     <Page signedIn={signedIn}>
-      <PageHead title="From the bahi-khata to books that balance themselves" />
+      <PageHead title="From the bahi-khata to books that always balance" />
       <section className="site-section site-tight">
         <div className="site-wrap site-prose-grid">
           <div className="site-prose">

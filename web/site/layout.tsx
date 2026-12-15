@@ -3,10 +3,30 @@
  * Design notes (CLAUDE.md): the app's own colours and fonts, so site and product read as one brand;
  * real screenshots of the demo company; no stats rows, logo rows, testimonials or glow effects.
  */
-import { useEffect, useState, type ReactNode } from 'react';
-import { Link, NavLink, useLocation } from 'react-router-dom';
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
-import { COMPANY, FEATURES, SITE_URL, pageMeta } from './content';
+import { COMPANY, FEATURES, SITE_URL, pageMeta, PUBLIC_PATHS } from './content';
+
+/* Intrinsic sizes of public/site screenshots, so the page reserves their space and nothing jumps as they load. */
+const SHOT_SIZES: Record<string, [number, number]> = {
+  collect: [1400, 806],
+  imports: [1300, 981],
+  insights: [1300, 944],
+  inventory: [1300, 1002],
+  jobs: [1300, 936],
+  overview: [1600, 1000],
+  periods: [1300, 930],
+  'phone-overview': [520, 1125],
+  'phone-sale': [520, 1125],
+  receipt: [1300, 944],
+  reports: [1300, 944],
+  'sale-posted': [1300, 903],
+  sale: [1300, 1176],
+  statement: [1300, 903],
+  team: [1300, 962],
+};
 
 /* Keeps the browser's title, description and canonical link in step with the page (the pre-renderer writes the same tags). */
 export function usePageMeta(path: string, fallbackTitle?: string) {
@@ -41,7 +61,12 @@ export function usePageMeta(path: string, fallbackTitle?: string) {
 function useTop() {
   const { pathname, hash } = useLocation();
   useEffect(() => {
-    if (!hash) window.scrollTo(0, 0);
+    if (!hash) {
+      window.scrollTo(0, 0);
+      return;
+    }
+    // Arriving on /faq#question from another page: bring that answer into view.
+    document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView({ block: 'start' });
   }, [pathname, hash]);
 }
 
@@ -58,19 +83,40 @@ function Brand({ size = 34 }: { size?: number }) {
 
 function SiteNav({ signedIn }: { signedIn: boolean }) {
   const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
   const { pathname } = useLocation();
-  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
+  // While the phone menu is open: page behind it stays put, and Esc closes it and returns focus to the button.
+  useEffect(() => {
+    if (!open) return;
+    document.documentElement.classList.add('site-menu-open');
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+        button.current?.focus();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.documentElement.classList.remove('site-menu-open');
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
   return (
     <header className="site-top">
       <div className="site-wrap site-top-row">
         <Brand />
         <button
+          ref={button}
           className="site-menu-button"
           aria-expanded={open}
           aria-controls="site-nav"
           onClick={() => setOpen(!open)}
         >
-          {open ? <X size={22} /> : <Menu size={22} />}
+          <Menu size={22} className="icon-menu" aria-hidden="true" />
+          <X size={22} className="icon-close" aria-hidden="true" />
           <span className="sr-only">Menu</span>
         </button>
         <nav id="site-nav" className={`site-nav${open ? ' open' : ''}`} aria-label="Site">
@@ -134,10 +180,31 @@ function SiteFooter() {
   );
 }
 
+const PUBLIC = new Set(PUBLIC_PATHS);
+
+/* Moving between public pages cross-fades the content while the header and footer stay put (View Transitions,
+   where the browser has them; elsewhere the change is instant as before). */
+function useSoftNavigation() {
+  const navigate = useNavigate();
+  // Runs in the capture phase, before React Router's own <Link> handler, which it then stands in for.
+  return (e: MouseEvent) => {
+    const a = (e.target as HTMLElement).closest('a');
+    if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (a.target || a.origin !== location.origin || !PUBLIC.has(a.pathname)) return;
+    if (!('startViewTransition' in document) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (a.pathname === location.pathname && a.hash) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const to = a.pathname + a.search + a.hash;
+    document.startViewTransition(() => flushSync(() => navigate(to)));
+  };
+}
+
 export function Page({ signedIn, children }: { signedIn: boolean; children: ReactNode }) {
   useTop();
+  const onClick = useSoftNavigation();
   return (
-    <div className="site">
+    <div className="site" onClickCapture={onClick}>
       <a className="skip-link" href="#site-main">
         Skip to content
       </a>
@@ -159,12 +226,16 @@ export function Shot({
   eager?: boolean;
   className?: string;
 }) {
+  const [w, h] = SHOT_SIZES[src] ?? [1300, 940];
   return (
     <img
       className={`site-shot ${className}`}
       src={`/site/${src}.webp`}
       alt={alt}
+      width={w}
+      height={h}
       loading={eager ? 'eager' : 'lazy'}
+      fetchPriority={eager ? 'high' : undefined}
       decoding="async"
     />
   );
@@ -183,23 +254,41 @@ export function PrimaryAction({ signedIn, label = 'Sign in' }: { signedIn: boole
 }
 
 export function Closing({ signedIn }: { signedIn: boolean }) {
+  const onPricing = useLocation().pathname === '/pricing';
   return (
     <section className="site-close">
       <div className="site-wrap">
         <h2>Open your books.</h2>
-        <p>
-          {signedIn
-            ? 'You are signed in. Your dashboard is one click away.'
-            : 'Already have a workspace? Sign in to pick up where you left off. New to Hisaab? Choose a plan and we will set you up.'}
-        </p>
-        <div className="site-actions">
-          <PrimaryAction signedIn={signedIn} label="Sign in to Hisaab" />
-          {!signedIn && (
-            <Link className="site-button on-dark" to="/pricing">
-              See plans
-            </Link>
-          )}
-        </div>
+        {signedIn ? (
+          <>
+            <p>You are signed in. Your dashboard is one click away.</p>
+            <div className="site-actions">
+              <PrimaryAction signedIn />
+            </div>
+          </>
+        ) : (
+          <>
+            <p>
+              {onPricing
+                ? 'Tell us which plan suits you and we will set up your workspace and your first Owner account.'
+                : 'Choose a plan and we will set up your workspace and your first Owner account.'}
+            </p>
+            <div className="site-actions">
+              {onPricing ? (
+                <a className="site-button primary" href={COMPANY.url}>
+                  Contact Tech Sangi
+                </a>
+              ) : (
+                <Link className="site-button primary" to="/pricing">
+                  See plans and pricing
+                </Link>
+              )}
+            </div>
+            <p className="site-close-signin">
+              Already have a workspace? <Link to="/login">Sign in</Link>
+            </p>
+          </>
+        )}
       </div>
     </section>
   );
@@ -210,6 +299,7 @@ export function PageHead({ title, lede, children }: { title: string; lede?: Reac
     <section className="site-section site-page-head">
       <div className="site-wrap">
         <h1>{title}</h1>
+        <span className="site-rule" aria-hidden="true" />
         {lede && <p className="site-lede">{lede}</p>}
         {children}
       </div>

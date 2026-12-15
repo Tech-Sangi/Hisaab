@@ -4,8 +4,10 @@
   background: var(--color-paper);
   color: var(--color-ink);
   font-family: var(--font-body);
-  font-size: 17px;
+  font-size: 18px;
   line-height: 1.6;
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-stamp: cubic-bezier(0.3, 1.5, 0.5, 1);
 }
 .site a {
   color: var(--color-forest);
@@ -17,9 +19,9 @@
   border-radius: 6px;
 }
 .site-wrap {
-  max-width: 1180px;
+  max-width: 1280px;
   margin: 0 auto;
-  padding: 0 24px;
+  padding: 0 32px;
 }
 .site h1,
 .site h2,
@@ -30,24 +32,24 @@
   margin: 0;
 }
 .site h1 {
-  font-size: clamp(36px, 4.4vw, 58px);
+  font-size: clamp(38px, 4.8vw, 68px);
   line-height: 1.04;
   font-weight: 800;
   letter-spacing: -0.035em;
 }
 .site h2 {
-  font-size: clamp(28px, 3.3vw, 40px);
+  font-size: clamp(30px, 3.5vw, 46px);
   line-height: 1.12;
   font-weight: 750;
   margin-bottom: 12px;
 }
 .site h3 {
-  font-size: 20px;
+  font-size: 22px;
   line-height: 1.3;
   font-weight: 700;
 }
 .site-lede {
-  font-size: 19px;
+  font-size: clamp(19px, 1.5vw, 21px);
   color: var(--color-muted);
   max-width: 36em;
   margin: 20px 0 28px;
@@ -58,7 +60,7 @@
   margin: 0 0 40px;
 }
 .site-section {
-  padding: 80px 0;
+  padding: 96px 0;
 }
 .site-tight {
   padding-top: 24px;
@@ -77,7 +79,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 72px;
+  min-height: 76px;
   gap: 16px;
 }
 .site-brand {
@@ -98,10 +100,13 @@
 .site-nav a {
   color: var(--color-ink);
   text-decoration: none;
-  padding: 10px 12px;
+  padding: 10px 14px;
   border-radius: 10px;
   font-weight: 500;
-  font-size: 15px;
+  font-size: 16px;
+  transition:
+    background-color 150ms,
+    color 150ms;
 }
 .site-nav a:hover {
   background: var(--color-hover);
@@ -144,11 +149,16 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 50px;
-  padding: 0 24px;
+  min-height: 54px;
+  padding: 0 26px;
   border-radius: 14px;
-  font-weight: 600;
-  font-size: 16px;
+  font-weight: 650;
+  font-size: 17px;
+  transition:
+    border-color 150ms,
+    background-color 150ms,
+    filter 150ms,
+    transform 120ms var(--ease-out);
   text-decoration: none;
   border: 1px solid var(--color-rule-2);
   background: var(--color-cotton);
@@ -189,12 +199,12 @@
 
 /* hero: desktop screen with the phone laid over its corner */
 .site-hero {
-  padding: 56px 0 72px;
+  padding: 64px 0 88px;
   overflow: hidden;
 }
 .site-hero-grid {
   display: grid;
-  grid-template-columns: 6fr 7fr;
+  grid-template-columns: 5fr 7fr;
   gap: 56px;
   align-items: center;
 }
@@ -215,7 +225,7 @@
 /* day rows */
 .site-day {
   display: grid;
-  gap: 64px;
+  gap: 48px;
 }
 .site-row {
   display: grid;
@@ -881,11 +891,19 @@
     display: inline-flex;
   }
   .site-nav {
-    display: none;
+    display: flex;
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(-8px);
+    transition:
+      opacity 180ms var(--ease-out),
+      transform 220ms var(--ease-out),
+      visibility 0s 220ms;
+    box-shadow: 0 18px 30px -18px #163a2b55;
     position: absolute;
     left: 0;
     right: 0;
-    top: 72px;
+    top: 76px;
     flex-direction: column;
     align-items: stretch;
     gap: 0;
@@ -894,7 +912,12 @@
     border-bottom: 1px solid var(--color-rule-2);
   }
   .site-nav.open {
-    display: flex;
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity 180ms var(--ease-out),
+      transform 220ms var(--ease-out);
   }
   .site-nav a {
     padding: 14px 12px;
@@ -975,4 +998,295 @@
 /* Signed in on "/": the pre-rendered home page stays hidden while the dashboard loads. */
 html[data-app] [data-prerendered] {
   display: none;
+}
+
+/* ---------- feel: interaction states ---------- */
+.site-button:active {
+  transform: scale(0.98);
+}
+.site-menu-button {
+  position: relative;
+}
+.site-menu-button svg {
+  position: absolute;
+  transition:
+    opacity 150ms,
+    transform 200ms var(--ease-out);
+}
+.site-menu-button .icon-close,
+.site-menu-button[aria-expanded='true'] .icon-menu {
+  opacity: 0;
+  transform: rotate(-45deg) scale(0.8);
+}
+.site-menu-button[aria-expanded='true'] .icon-close {
+  opacity: 1;
+  transform: none;
+}
+html.site-menu-open {
+  overflow: hidden;
+}
+/* The header firms up once the page has scrolled under it. */
+@supports (animation-timeline: scroll()) {
+  .site-top {
+    animation: header-firm linear both;
+    animation-timeline: scroll();
+    animation-range: 0 80px;
+  }
+  @keyframes header-firm {
+    to {
+      background: color-mix(in srgb, var(--color-paper) 97%, transparent);
+      box-shadow: 0 6px 20px -14px #163a2b40;
+    }
+  }
+}
+/* Screenshots reserve their space (width/height) and settle in on a cotton card while they load. */
+.site-shot {
+  height: auto;
+}
+/* FAQ answers open smoothly where the browser can animate to auto height. */
+.site-faq summary::marker {
+  content: '';
+}
+.site-faq summary {
+  list-style: none;
+  display: flex;
+  gap: 14px;
+  align-items: baseline;
+}
+.site-faq summary::-webkit-details-marker {
+  display: none;
+}
+.site-faq summary::before {
+  content: '+';
+  flex: none;
+  width: 1ch;
+  font-weight: 700;
+  font-size: 22px;
+  color: var(--color-forest);
+  transition: transform 200ms var(--ease-out);
+}
+.site-faq details[open] summary::before {
+  transform: rotate(45deg);
+}
+.site-faq details p {
+  padding-left: calc(1ch + 14px);
+}
+@supports (interpolate-size: allow-keywords) {
+  .site-faq {
+    interpolate-size: allow-keywords;
+  }
+  .site-faq details::details-content {
+    height: 0;
+    overflow: clip;
+    transition:
+      height 260ms var(--ease-out),
+      content-visibility 260ms allow-discrete;
+  }
+  .site-faq details[open]::details-content {
+    height: auto;
+  }
+}
+/* Pricing: the selected period slides; prices tick over in place. */
+.site-billing {
+  position: relative;
+  isolation: isolate;
+}
+.site-billing::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: var(--pill-w, 0);
+  transform: translateX(var(--pill-x, 0));
+  border-radius: 10px;
+  background: var(--color-forest);
+  transition:
+    transform 260ms var(--ease-out),
+    width 260ms var(--ease-out);
+}
+.site-billing.ready button[aria-pressed='true'] {
+  background: transparent;
+}
+.site-billing button {
+  transition: color 200ms;
+}
+.site-price strong {
+  font-variant-numeric: tabular-nums;
+}
+.site-save {
+  margin: -8px 0 0;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--color-forest);
+  min-height: 1.5em;
+}
+/* The double rule under totals and page titles, drawn as two hairlines so it can be "ruled" in. */
+.site-rule {
+  display: block;
+  width: 96px;
+  height: 5px;
+  margin-top: 22px;
+  border-block: 1.5px solid var(--color-ink);
+  transform-origin: left;
+}
+.ledger-book tfoot .n span {
+  border-bottom: 0;
+  padding-bottom: 5px;
+  background:
+    linear-gradient(var(--color-ink), var(--color-ink)) left bottom / 100% 1.5px no-repeat,
+    linear-gradient(var(--color-ink), var(--color-ink)) left calc(100% - 4px) / 100% 1.5px no-repeat;
+}
+
+/* ---------- entrances: one per page, never for people who asked for less motion ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes site-settle {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+  @keyframes site-fade {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes site-rule {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  @keyframes site-stamp {
+    0% {
+      opacity: 0;
+      transform: scale(1.35) rotate(-4deg);
+    }
+    100% {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes site-rule-bg {
+    from {
+      background-size:
+        0 1.5px,
+        0 1.5px;
+    }
+  }
+  @keyframes site-ink {
+    from {
+      background-color: color-mix(in srgb, var(--color-accent) 45%, transparent);
+    }
+  }
+  @keyframes site-phone {
+    from {
+      opacity: 0;
+      transform: translate(-14px, 18px) rotate(-2deg);
+    }
+  }
+
+  /* landing hero: headline, lede, actions, then the screen, then the phone set down on top of it */
+  .site-hero-text > * {
+    animation: site-settle 640ms var(--ease-out) both;
+  }
+  .site-hero-text > :nth-child(2) {
+    animation-delay: 90ms;
+  }
+  .site-hero-text > :nth-child(3) {
+    animation-delay: 180ms;
+  }
+  .site-hero-media > .site-shot:first-child {
+    animation: site-fade 800ms 160ms var(--ease-out) both;
+  }
+  .site-hero-media > .site-hero-phone {
+    animation: site-phone 700ms 520ms var(--ease-out) both;
+  }
+
+  /* inner pages: title settles, the double rule is drawn under it */
+  .site-page-head h1,
+  .site-feature-head h1 {
+    animation: site-settle 560ms var(--ease-out) both;
+  }
+  .site-page-head .site-lede,
+  .site-page-head .site-billing,
+  .site-feature-head .site-lede,
+  .site-feature-head .site-actions {
+    animation: site-settle 560ms 90ms var(--ease-out) both;
+  }
+  .site-rule {
+    animation: site-rule 600ms 220ms var(--ease-out) both;
+  }
+
+  /* the ledger writes itself as it comes into view: lines, then the double rule, then the stamp */
+  .ledger-demo.in-view tbody tr {
+    animation: site-settle 420ms var(--ease-out) both;
+  }
+  .ledger-demo.in-view tbody tr:nth-child(2) {
+    animation-delay: 110ms;
+  }
+  .ledger-demo.in-view tbody tr:nth-child(3) {
+    animation-delay: 220ms;
+  }
+  .ledger-demo.in-view tbody tr:nth-child(4) {
+    animation-delay: 330ms;
+  }
+  .ledger-demo.in-view tfoot .n span {
+    animation: site-rule-bg 500ms 520ms var(--ease-out) both;
+  }
+  .ledger-demo.in-view .ledger-ok b {
+    animation: site-stamp 380ms 980ms var(--ease-stamp) both;
+  }
+  /* after someone changes the bill, each changed amount is briefly inked */
+  .ledger-demo.touched td.n span {
+    border-radius: 4px;
+    animation: site-ink 700ms ease-out;
+  }
+  .ledger-demo.touched tfoot .n span {
+    animation: site-ink 700ms ease-out;
+  }
+
+  /* page-to-page: content cross-fades with a small lift; header and footer stay put */
+  .site-top {
+    view-transition-name: site-top;
+  }
+  .site-foot {
+    view-transition-name: site-foot;
+  }
+  ::view-transition-old(root) {
+    animation: site-fade 160ms ease-in reverse both;
+  }
+  ::view-transition-new(root) {
+    animation: site-settle 300ms 60ms var(--ease-out) both;
+  }
+}
+
+/* Comfortable tap targets for the small links (WCAG 2.5.8 and our 44px floor). */
+.site-foot nav a,
+.site-crumbs a,
+.site-more {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.site-foot nav {
+  gap: 0;
+}
+.site-brand,
+.site-billing button {
+  min-height: 44px;
+}
+.site-close-signin {
+  margin: 22px 0 0 !important;
+  color: var(--color-on-deep-muted);
+}
+.site-close-signin a {
+  color: var(--color-on-deep) !important;
+  font-weight: 650;
+}
+
+/* Links inside running text are underlined, so they are not told apart by colour alone. */
+.site :is(p, dd, .site-prose li) a:not(.site-button) {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
 }

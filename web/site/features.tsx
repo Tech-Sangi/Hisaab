@@ -64,7 +64,20 @@ export function FeaturePage({ signedIn }: { signedIn: boolean }) {
             </nav>
             <h1>{f.headline}</h1>
             <p className="site-lede">{f.lede}</p>
-            <PrimaryAction signedIn={signedIn} />
+            <div className="site-actions">
+              {signedIn ? (
+                <PrimaryAction signedIn />
+              ) : (
+                <Link className="site-button primary" to="/pricing">
+                  See plans and pricing
+                </Link>
+              )}
+              {!signedIn && (
+                <Link className="site-button" to="/login">
+                  Sign in
+                </Link>
+              )}
+            </div>
           </div>
           <Shot src={f.image} alt={f.alt} eager className={f.wide === false ? 'tall' : ''} />
         </div>

@@ -195,9 +195,9 @@ export const PLANS: Plan[] = [
       'Sales, purchases, stock and payments',
       'All reports, CSV export and PDF bills',
       'English and Nepali, BS dates',
-      'Nightly encrypted backups',
+      'Nightly encrypted backups, test-restored',
     ],
-    cta: 'Ask for Basic',
+    cta: 'Request Basic',
   },
   {
     id: 'pro',
@@ -212,7 +212,7 @@ export const PLANS: Plan[] = [
       'CSV imports for products, contacts and opening balances',
       'Insights on collections, reorders and margins',
     ],
-    cta: 'Ask for Pro',
+    cta: 'Request Pro',
   },
   {
     id: 'enterprise',

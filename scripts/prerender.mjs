@@ -80,6 +80,7 @@ function structured(page) {
 function head(page, { robots } = {}) {
   const image = SITE_URL + '/site/overview.webp';
   return [
+    page.path === '/' ? `<link rel="preload" as="image" href="/site/overview.webp" fetchpriority="high" />` : '',
     `<title>${esc(page.title)}</title>`,
     `<meta name="description" content="${esc(page.description)}" />`,
     page.canonical !== false ? `<link rel="canonical" href="${url(page.path)}" />` : '',
