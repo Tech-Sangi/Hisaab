@@ -1,6 +1,21 @@
 import { useEffect, useId, useState } from 'react';
 import { npr } from './api';
 
+/* Money going out is drawn hatched, like a struck ledger entry; money coming in is solid. One pattern per
+   chart, so each SVG carries its own definition. Returns the pattern id and its <defs>. */
+export function useHatch() {
+  const id = `hatch-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  const defs = (
+    <defs>
+      <pattern id={id} patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
+        <rect width="6" height="6" className="hatch-ground" />
+        <line x1="1.5" y1="0" x2="1.5" y2="6" className="hatch-line" />
+      </pattern>
+    </defs>
+  );
+  return { fill: `url(#${id})`, defs };
+}
+
 /* Display posted balances at their actual value on every render. */
 export function Money({ value, className = '' }: { value: string | number; className?: string }) {
   const text = npr(value);
@@ -235,7 +250,8 @@ export function Donut({
             />
           );
           offset += share;
-          return el;
+          // An empty part (a loss, or nothing spent) would still draw its rounded line ends as a dot.
+          return share > 0 ? el : null;
         })}
       </svg>
       <div className="donut-center">{children}</div>
@@ -361,6 +377,7 @@ export function Waterfall({
   scaleNote?: string;
 }) {
   const narrow = useNarrow();
+  const hatch = useHatch();
   if (!steps.length) return null;
   let level = 0;
   const bars = steps.map(s => {
@@ -402,6 +419,7 @@ export function Waterfall({
       role="img"
       aria-label={`${label}: ${steps.map(s => `${s.label} ${npr(s.value)}`).join(', ')}`}
     >
+      {hatch.defs}
       <line x1={left} x2={right} y1={y(Math.max(lo, 0))} y2={y(Math.max(lo, 0))} className="chart-grid" />
       {lo > 0 && (
         <text x={left} y={12} className="chart-label">
@@ -431,7 +449,7 @@ export function Waterfall({
               height={Math.max(y2 - y1, 2)}
               rx="6"
               className={`wf-bar ${tone} ${b.kind === 'down' ? 'grow-down' : 'grow'}`}
-              style={{ animationDelay: `${200 + i * 160}ms` }}
+              style={{ animationDelay: `${200 + i * 160}ms`, ...(b.kind === 'down' && { fill: hatch.fill }) }}
             />
             <text
               x={cx}

@@ -61,11 +61,16 @@ export function AppProvider({ me, children }: { me: Me; children: ReactNode }) {
     localStorage.setItem('hisaab.calendar', calendar);
   }, [calendar]);
   // Light, dark, or follow the device. "system" re-applies when the device setting changes.
-  const [themeChoice, setTheme] = useState<ThemeChoice>(() => {
+  // The app opens dark; only a choice the person makes is saved, so the default can change later.
+  const [savedChoice, setSavedChoice] = useState<ThemeChoice | null>(() => {
     const saved = localStorage.getItem('hisaab.theme');
-    // Light by default; dark or "match device" only when the person chose it.
-    return saved === 'dark' || saved === 'system' ? saved : 'light';
+    return saved === 'light' || saved === 'dark' || saved === 'system' ? saved : null;
   });
+  const themeChoice = savedChoice ?? 'dark';
+  const setTheme = (value: ThemeChoice) => {
+    localStorage.setItem('hisaab.theme', value);
+    setSavedChoice(value);
+  };
   const [deviceDark, setDeviceDark] = useState(systemDark);
   useEffect(() => {
     if (typeof matchMedia !== 'function') return;
@@ -77,8 +82,7 @@ export function AppProvider({ me, children }: { me: Me; children: ReactNode }) {
   const theme = themeChoice === 'system' ? (deviceDark ? 'dark' : 'light') : themeChoice;
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    localStorage.setItem('hisaab.theme', themeChoice);
-  }, [theme, themeChoice]);
+  }, [theme]);
   return (
     <Context.Provider
       value={{

@@ -289,6 +289,14 @@ test('quantity prices follow the quantity until a price is typed by hand', async
   await expect(price).toHaveValue('1.6');
 });
 
+test('a first visit opens in the dark theme, even on a light device', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.addInitScript(() => localStorage.removeItem('hisaab.theme'));
+  await page.goto('/settings?tab=account');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.getByRole('button', { name: 'Dark', exact: true })).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('appearance can follow the device', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/settings?tab=account');
