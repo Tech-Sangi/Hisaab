@@ -1,8 +1,21 @@
 name: Verify Hisaab
-on: [push, pull_request]
+# Actions minutes are limited (2,000 a month on the organization's free plan; a full run takes about 15), so:
+# - each change is checked once, on its pull request, not again for the branch push behind it;
+# - a newer push to the same pull request cancels the run it makes out of date;
+# - changes that cannot affect the app (docs, Markdown, issue templates) are not run at all;
+# - main is not re-checked after a merge: the pull request already was, and the staging deploy builds it again.
+#   Run it by hand (Actions > Verify Hisaab > Run workflow) when main needs a check of its own.
+on:
+  pull_request:
+    paths-ignore: ['**.md', 'docs/**', 'shots/**', '.github/ISSUE_TEMPLATE/**', '.github/PULL_REQUEST_TEMPLATE*']
+  workflow_dispatch:
+concurrency:
+  group: verify-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
   verify:
     runs-on: ubuntu-24.04  # ubuntu-latest (26.04) lacks the fonts Playwright installs
+    timeout-minutes: 30  # a hung run stops instead of burning minutes up to the 6-hour limit
     services:
       postgres:
         image: postgres:17-alpine
@@ -53,6 +66,7 @@ jobs:
   # Fails the run when a pinned dependency has a published vulnerability, so a fix ships before the next release.
   dependency-audit:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
