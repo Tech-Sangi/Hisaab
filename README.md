@@ -92,6 +92,7 @@ moved by dump and restore with no code changes.
 | `scripts/` | Local start-up, AWS deploy, backups, DB-usage report, type generation, book checks |
 | `infra/aws/` | CloudFormation/SAM template for the AWS stack |
 | `ops/` | Self-hosting helpers: backup cron, off-site copies |
+| `showcase/` | One-page project showcase (static HTML; open `showcase/index.html`) |
 | `docs/` | Guides, AWS notes, verification evidence, user manual and handover documents |
 | `shots/` | Reference screenshots used in design review |
 
