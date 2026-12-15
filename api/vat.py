@@ -1,4 +1,5 @@
 """Nepal VAT for internal records: 13% worked out on the bill's taxable total, as on a paper VAT bill."""
+
 from decimal import Decimal, ROUND_HALF_UP
 
 RATE = Decimal("13")

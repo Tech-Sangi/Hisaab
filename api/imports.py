@@ -43,7 +43,9 @@ def preview(db, user, data):
     tenant = tenant_lock(db, user.tenant_id) if data.kind == "products" else None
     if data.kind == "opening_balances":
         # Checked here so a wrong warehouse shows in the preview, not at commit.
-        if data.warehouse_id and not db.scalar(select(m.Warehouse.id).where(m.Warehouse.tenant_id == user.tenant_id, m.Warehouse.id == data.warehouse_id)):
+        if data.warehouse_id and not db.scalar(
+            select(m.Warehouse.id).where(m.Warehouse.tenant_id == user.tenant_id, m.Warehouse.id == data.warehouse_id)
+        ):
             errors.append({"row": 0, "message": "Choose a warehouse of this company"})
         else:
             warehouse_id = data.warehouse_id or first_warehouse(db, user.tenant_id)
@@ -51,21 +53,47 @@ def preview(db, user, data):
         try:
             row = {k: v for k, v in row.items() if v != ""}
             if data.kind == "products":
-                value = prepare(db, tenant, ProductIn.model_validate(row), taken=frozenset(seen)).model_dump(mode="json")
+                value = prepare(db, tenant, ProductIn.model_validate(row), taken=frozenset(seen)).model_dump(
+                    mode="json"
+                )
                 value["category"] = categories.setdefault(value["category"].lower(), value["category"])
-                if value["sku"] in seen or db.scalar(select(m.Product.id).where(m.Product.tenant_id == user.tenant_id, m.Product.sku == value["sku"])):
+                if value["sku"] in seen or db.scalar(
+                    select(m.Product.id).where(m.Product.tenant_id == user.tenant_id, m.Product.sku == value["sku"])
+                ):
                     raise ValueError("SKU already exists in this company or file")
                 seen.add(value["sku"])
             elif data.kind == "contacts":
                 value = ContactIn.model_validate(row).model_dump(mode="json")
             elif data.kind == "opening_stock":
-                product = db.scalar(select(m.Product).where(m.Product.tenant_id == user.tenant_id, m.Product.sku == row.get("sku")))
-                warehouse = db.scalar(select(m.Warehouse).where(m.Warehouse.tenant_id == user.tenant_id, m.Warehouse.name == row.get("warehouse")))
+                product = db.scalar(
+                    select(m.Product).where(m.Product.tenant_id == user.tenant_id, m.Product.sku == row.get("sku"))
+                )
+                warehouse = db.scalar(
+                    select(m.Warehouse).where(
+                        m.Warehouse.tenant_id == user.tenant_id, m.Warehouse.name == row.get("warehouse")
+                    )
+                )
                 if not product or not warehouse:
                     raise ValueError("SKU or warehouse does not exist in this company")
-                value = DocumentIn.model_validate({"kind": "opening_stock", "date": row["date"], "warehouse_id": warehouse.id, "lines": [{"product_id": product.id, "quantity": row["quantity"], "unit_price": row["unit_cost"]}]}).model_dump(mode="json")
+                value = DocumentIn.model_validate(
+                    {
+                        "kind": "opening_stock",
+                        "date": row["date"],
+                        "warehouse_id": warehouse.id,
+                        "lines": [
+                            {"product_id": product.id, "quantity": row["quantity"], "unit_price": row["unit_cost"]}
+                        ],
+                    }
+                ).model_dump(mode="json")
             else:
-                value = {"date": date.fromisoformat(row["date"]).isoformat(), "account": row["account"], "debit": str(money(row.get("debit", "0"))), "credit": str(money(row.get("credit", "0"))), "contact_id": row.get("contact_id"), "warehouse_id": warehouse_id}
+                value = {
+                    "date": date.fromisoformat(row["date"]).isoformat(),
+                    "account": row["account"],
+                    "debit": str(money(row.get("debit", "0"))),
+                    "credit": str(money(row.get("credit", "0"))),
+                    "contact_id": row.get("contact_id"),
+                    "warehouse_id": warehouse_id,
+                }
                 if value["account"] not in ACCOUNTS or value["account"] == "1200":
                     raise ValueError("Invalid account; use opening stock for inventory")
                 if value["contact_id"]:
@@ -74,7 +102,9 @@ def preview(db, user, data):
                     raise ValueError("Amounts must be finite and nonnegative")
             normalized.append(value)
         except (ValidationError, ValueError, KeyError, HTTPException, ArithmeticError) as exc:
-            errors.append({"row": index, "message": str(exc.detail) if isinstance(exc, HTTPException) else str(exc)[:500]})
+            errors.append(
+                {"row": index, "message": str(exc.detail) if isinstance(exc, HTTPException) else str(exc)[:500]}
+            )
     if data.kind == "opening_balances" and not errors:
         if len({row["date"] for row in normalized}) > 1:
             errors.append({"row": 0, "message": "Opening entries must use one date"})
@@ -93,9 +123,15 @@ def check_products_still_fit(db, tenant, rows):
     for index, row in enumerate(rows, start=2):
         for value in dict.fromkeys((row["unit"], row["pack_unit"])):
             if value not in allowed:
-                raise HTTPException(422, f"Row {index}: unit “{value}” was removed from your units after the preview. Add it back in Settings > Company, or change the file and upload it again.")
+                raise HTTPException(
+                    422,
+                    f"Row {index}: unit “{value}” was removed from your units after the preview. Add it back in Settings > Company, or change the file and upload it again.",
+                )
         if db.scalar(select(m.Product.id).where(m.Product.tenant_id == tenant.id, m.Product.sku == row["sku"])):
-            raise HTTPException(409, f"Row {index}: SKU {row['sku']} was taken after the preview. Upload the file again to get new codes.")
+            raise HTTPException(
+                409,
+                f"Row {index}: SKU {row['sku']} was taken after the preview. Upload the file again to get new codes.",
+            )
 
 
 def commit(db, user, batch_id, key):
@@ -116,7 +152,9 @@ def commit(db, user, batch_id, key):
         schema, model = (ProductIn, m.Product) if batch.kind == "products" else (ContactIn, m.Contact)
         for row in batch.rows:
             item = schema.model_validate(row)
-            db.add(model(tenant_id=user.tenant_id, **(item.columns() if batch.kind == "products" else item.model_dump())))
+            db.add(
+                model(tenant_id=user.tenant_id, **(item.columns() if batch.kind == "products" else item.model_dump()))
+            )
     elif batch.kind == "opening_stock":
         for index, row in enumerate(batch.rows):
             doc = create_document(db, user, DocumentIn.model_validate(row))
@@ -124,8 +162,14 @@ def commit(db, user, batch_id, key):
     else:
         # Batches previewed before warehouse books carry no warehouse: they open the first one.
         warehouse_id = batch.rows[0].get("warehouse_id") or first_warehouse(db, user.tenant_id)
-        data = DocumentIn.model_validate({"kind": "opening_balance", "date": batch.rows[0]["date"], "warehouse_id": warehouse_id,
-                                          "entries": [{k: v for k, v in row.items() if k not in {"date", "warehouse_id"}} for row in batch.rows]})
+        data = DocumentIn.model_validate(
+            {
+                "kind": "opening_balance",
+                "date": batch.rows[0]["date"],
+                "warehouse_id": warehouse_id,
+                "entries": [{k: v for k, v in row.items() if k not in {"date", "warehouse_id"}} for row in batch.rows],
+            }
+        )
         doc = create_document(db, user, data)
         post_document(db, user, doc.id, f"import-{batch.id}-opening")
     batch.committed = True

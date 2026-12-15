@@ -9,6 +9,7 @@ SETTINGS = SimpleNamespace(ai_base_url="https://ai.example/v1", ai_api_key="k", 
 def run(content, monkeypatch):
     def handler(request):
         return httpx.Response(200, json={"choices": [{"message": {"content": content}}]})
+
     real = httpx.Client
     monkeypatch.setattr(insights.httpx, "Client", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
     return insights.provider_explanation(SETTINGS, "How are collections?", "en", DATA)
@@ -19,7 +20,10 @@ def test_null_content_falls_back(monkeypatch):
 
 
 def test_think_block_is_removed(monkeypatch):
-    assert run("<think>internal notes</think>Follow up with the largest balances first.", monkeypatch) == "Follow up with the largest balances first."
+    assert (
+        run("<think>internal notes</think>Follow up with the largest balances first.", monkeypatch)
+        == "Follow up with the largest balances first."
+    )
 
 
 def test_unclosed_think_is_ignored(monkeypatch):

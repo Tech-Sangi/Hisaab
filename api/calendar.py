@@ -21,7 +21,12 @@ def calendar_info(value: str, calendar: str = "ad"):
         parts = [int(x) for x in value.split("-")]
         ad = nd.date(*parts).to_datetime_date() if calendar == "bs" else date(*parts)
         bs = nd.date.from_datetime_date(ad)
-        return {"ad": ad.isoformat(), "bs": bs.isoformat(), "fiscal_year": fiscal_year(ad), "timezone": "Asia/Kathmandu"}
+        return {
+            "ad": ad.isoformat(),
+            "bs": bs.isoformat(),
+            "fiscal_year": fiscal_year(ad),
+            "timezone": "Asia/Kathmandu",
+        }
     except (ValueError, OverflowError, TypeError):
         raise HTTPException(422, "Date is invalid or outside the supported BS calendar range (1975–2100 BS)")
 

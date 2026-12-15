@@ -43,7 +43,8 @@ def test_forged_unsolved_expired_and_weak_proofs_fail(factory):
 def test_shared_limiter_counts_across_instances(factory):
     a = SharedFailureLimiter(factory, "ip", 3)
     b = SharedFailureLimiter(factory, "ip", 3)  # a second serverless instance
-    a.fail("1.2.3.4"); b.fail("1.2.3.4")
+    a.fail("1.2.3.4")
+    b.fail("1.2.3.4")
     assert not a.blocked("1.2.3.4")
     b.fail("1.2.3.4")
     assert a.blocked("1.2.3.4") and b.blocked("1.2.3.4")
@@ -64,4 +65,6 @@ def test_login_requires_proof_when_enabled(tmp_path):
     assert c["bits"] == pow_check.BASE_BITS
     proof = solve(c["challenge"], c["bits"])
     assert client.post("/api/v1/auth/login", json=body, headers={"X-Hisaab-Proof": proof}).status_code == 401
-    assert client.post("/api/v1/auth/login", json=body, headers={"X-Hisaab-Proof": proof}).status_code == 428, "proof is single-use"
+    assert client.post("/api/v1/auth/login", json=body, headers={"X-Hisaab-Proof": proof}).status_code == 428, (
+        "proof is single-use"
+    )

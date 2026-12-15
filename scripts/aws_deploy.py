@@ -13,6 +13,7 @@ Needs the AWS CLI signed in, Node and Python. Secrets come from SSM Parameter St
 /hisaab/<env>/ (DATABASE_URL, ORIGIN_SECRET, AUTH_CHALLENGE_SECRET, ...); docs/aws.md says how
 to create them. Nothing here prints a secret.
 """
+
 import argparse
 import hashlib
 import json
@@ -71,14 +72,46 @@ def build_lambda():
     if BUILD.exists():
         raise SystemExit(f"Could not clear {BUILD}; close anything using it and retry.")
     BUILD.mkdir(parents=True)
-    run(sys.executable, "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
-        "--platform", "manylinux_2_28_aarch64", "--platform", "manylinux2014_aarch64",
-        "--implementation", "cp", "--python-version", "3.12",
-        "--only-binary=:all:", "--target", str(BUILD), "-r", "requirements.lock.txt")
+    run(
+        sys.executable,
+        "-m",
+        "pip",
+        "install",
+        "--quiet",
+        "--disable-pip-version-check",
+        "--platform",
+        "manylinux_2_28_aarch64",
+        "--platform",
+        "manylinux2014_aarch64",
+        "--implementation",
+        "cp",
+        "--python-version",
+        "3.12",
+        "--only-binary=:all:",
+        "--target",
+        str(BUILD),
+        "-r",
+        "requirements.lock.txt",
+    )
     shutil.copytree(ROOT / "api", BUILD / "api", ignore=shutil.ignore_patterns(*LAMBDA_EXCLUDE, "*.pyc"))
     # Packages the API never uses on Lambda: the local web server, the migration tool and test tools.
-    for name in ["uvicorn", "uvloop", "watchfiles", "websockets", "httptools", "alembic", "mako",
-                 "pytest", "_pytest", "pytest_cov", "coverage", "pygments", "pypdf", "iniconfig", "pluggy"]:
+    for name in [
+        "uvicorn",
+        "uvloop",
+        "watchfiles",
+        "websockets",
+        "httptools",
+        "alembic",
+        "mako",
+        "pytest",
+        "_pytest",
+        "pytest_cov",
+        "coverage",
+        "pygments",
+        "pypdf",
+        "iniconfig",
+        "pluggy",
+    ]:
         for path in BUILD.glob(f"{name}*"):
             shutil.rmtree(path, ignore_errors=True) if path.is_dir() else path.unlink()
     size = sum(f.stat().st_size for f in BUILD.rglob("*") if f.is_file()) / 1024 / 1024
@@ -90,7 +123,9 @@ def build_lambda():
 def uses_production_database(url):
     """The same check as Vercel previews (scripts/vercel-build.mjs keeps the fingerprints), so
     unreleased code never touches the client's database."""
-    fingerprints = set(re.findall(r"'([0-9a-f]{64})'", (ROOT / "scripts" / "vercel-build.mjs").read_text(encoding="utf-8")))
+    fingerprints = set(
+        re.findall(r"'([0-9a-f]{64})'", (ROOT / "scripts" / "vercel-build.mjs").read_text(encoding="utf-8"))
+    )
     u = urlsplit(url)
     identity = f"{unquote(u.username or '')}@{u.hostname}:{u.port or 5432}{u.path}"
     return hashlib.sha256(identity.encode()).hexdigest() in fingerprints
@@ -106,19 +141,56 @@ def migrate(database_url):
 
 
 def deploy(region, env_name, stack, artifacts, params, overrides, plan):
-    run("aws", "cloudformation", "package", "--template-file", str(TEMPLATE), "--s3-bucket", artifacts,
-        "--s3-prefix", stack, "--output-template-file", str(PACKAGED), "--region", region, capture=True)
-    args = ["cloudformation", "deploy", "--template-file", str(PACKAGED), "--stack-name", stack,
-            "--capabilities", "CAPABILITY_IAM", "CAPABILITY_AUTO_EXPAND", "--no-fail-on-empty-changeset",
-            "--tags", "app=hisaab", f"env={env_name}",
-            "--parameter-overrides", f"EnvName={env_name}", f"OriginSecret={params['ORIGIN_SECRET']}", *overrides]
+    run(
+        "aws",
+        "cloudformation",
+        "package",
+        "--template-file",
+        str(TEMPLATE),
+        "--s3-bucket",
+        artifacts,
+        "--s3-prefix",
+        stack,
+        "--output-template-file",
+        str(PACKAGED),
+        "--region",
+        region,
+        capture=True,
+    )
+    args = [
+        "cloudformation",
+        "deploy",
+        "--template-file",
+        str(PACKAGED),
+        "--stack-name",
+        stack,
+        "--capabilities",
+        "CAPABILITY_IAM",
+        "CAPABILITY_AUTO_EXPAND",
+        "--no-fail-on-empty-changeset",
+        "--tags",
+        "app=hisaab",
+        f"env={env_name}",
+        "--parameter-overrides",
+        f"EnvName={env_name}",
+        f"OriginSecret={params['ORIGIN_SECRET']}",
+        *overrides,
+    ]
     if plan:
         args.append("--no-execute-changeset")
     aws(region, *args, capture=True)
     if plan:
         changes = aws(region, "cloudformation", "list-change-sets", "--stack-name", stack)["Summaries"]
         latest = sorted(changes, key=lambda c: c["CreationTime"])[-1]
-        detail = aws(region, "cloudformation", "describe-change-set", "--stack-name", stack, "--change-set-name", latest["ChangeSetName"])
+        detail = aws(
+            region,
+            "cloudformation",
+            "describe-change-set",
+            "--stack-name",
+            stack,
+            "--change-set-name",
+            latest["ChangeSetName"],
+        )
         print("\nPlanned changes (nothing has been changed):")
         for change in detail.get("Changes", []):
             c = change["ResourceChange"]
@@ -140,11 +212,43 @@ def stack_outputs(region, stack):
 def upload_site(region, out):
     bucket = out["SiteBucketName"]
     # Hashed files never change, so browsers may keep them for a year; index.html is always re-checked.
-    run("aws", "s3", "sync", "dist", f"s3://{bucket}", "--delete", "--exclude", "index.html",
-        "--cache-control", "public,max-age=31536000,immutable", "--region", region, capture=True)
-    run("aws", "s3", "cp", "dist/index.html", f"s3://{bucket}/index.html",
-        "--cache-control", "no-cache", "--region", region, capture=True)
-    aws(region, "cloudfront", "create-invalidation", "--distribution-id", out["DistributionId"], "--paths", "/index.html", "/")
+    run(
+        "aws",
+        "s3",
+        "sync",
+        "dist",
+        f"s3://{bucket}",
+        "--delete",
+        "--exclude",
+        "index.html",
+        "--cache-control",
+        "public,max-age=31536000,immutable",
+        "--region",
+        region,
+        capture=True,
+    )
+    run(
+        "aws",
+        "s3",
+        "cp",
+        "dist/index.html",
+        f"s3://{bucket}/index.html",
+        "--cache-control",
+        "no-cache",
+        "--region",
+        region,
+        capture=True,
+    )
+    aws(
+        region,
+        "cloudfront",
+        "create-invalidation",
+        "--distribution-id",
+        out["DistributionId"],
+        "--paths",
+        "/index.html",
+        "/",
+    )
 
 
 def main(argv=None):
@@ -153,7 +257,13 @@ def main(argv=None):
     parser.add_argument("--region", default="us-east-1", help="same region as the database (Supabase: us-east-1)")
     parser.add_argument("--plan", action="store_true", help="build and list the changes; deploy nothing")
     parser.add_argument("--skip-build", action="store_true")
-    parser.add_argument("--set", action="append", default=[], metavar="Key=Value", help="extra template parameter, e.g. MailBackend=resend")
+    parser.add_argument(
+        "--set",
+        action="append",
+        default=[],
+        metavar="Key=Value",
+        help="extra template parameter, e.g. MailBackend=resend",
+    )
     args = parser.parse_args(argv)
     if args.env == "production" and not args.plan and os.environ.get("HISAAB_CONFIRM_PRODUCTION") != "yes":
         raise SystemExit("Deploying production needs HISAAB_CONFIRM_PRODUCTION=yes.")
@@ -163,24 +273,39 @@ def main(argv=None):
     params = parameters(args.region, args.env)
     missing = SECRET_PARAMS - params.keys()
     if missing:
-        raise SystemExit(f"Missing SSM parameters under /hisaab/{args.env}/: {', '.join(sorted(missing))}. See docs/aws.md.")
+        raise SystemExit(
+            f"Missing SSM parameters under /hisaab/{args.env}/: {', '.join(sorted(missing))}. See docs/aws.md."
+        )
 
     if not args.skip_build:
         build_site()
         build_lambda()
-    if args.env != "production" and any(uses_production_database(params[k]) for k in ("DATABASE_URL", "MIGRATION_DATABASE_URL") if k in params):
-        raise SystemExit(f"/hisaab/{args.env}/DATABASE_URL points at the PRODUCTION database. Use the staging/dev database.")
+    if args.env != "production" and any(
+        uses_production_database(params[k]) for k in ("DATABASE_URL", "MIGRATION_DATABASE_URL") if k in params
+    ):
+        raise SystemExit(
+            f"/hisaab/{args.env}/DATABASE_URL points at the PRODUCTION database. Use the staging/dev database."
+        )
     try:
         aws(args.region, "s3api", "head-bucket", "--bucket", artifacts)
     except SystemExit:
         if args.plan:
-            print(f"The private deploy bucket {artifacts} does not exist yet. A real deploy creates it, then these resources:")
+            print(
+                f"The private deploy bucket {artifacts} does not exist yet. A real deploy creates it, then these resources:"
+            )
             for name, kind in template_resources():
                 print(f"  Add      {kind:<45} {name}")
             return
         aws(args.region, "s3", "mb", f"s3://{artifacts}", capture=True)
-        aws(args.region, "s3api", "put-public-access-block", "--bucket", artifacts, "--public-access-block-configuration",
-            "BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true")
+        aws(
+            args.region,
+            "s3api",
+            "put-public-access-block",
+            "--bucket",
+            artifacts,
+            "--public-access-block-configuration",
+            "BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true",
+        )
     if not args.plan:
         # Migrations need a direct or session connection; the API uses the transaction pooler.
         migrate(params.get("MIGRATION_DATABASE_URL") or params["DATABASE_URL"])

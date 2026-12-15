@@ -11,6 +11,7 @@ so the report can sit in workflow logs. It only reads: no table is changed.
 The per-company size is an estimate: each table's size is shared out by that company's share of
 the table's rows. Postgres keeps no per-row size, and this is close enough to plan with.
 """
+
 import argparse
 from datetime import datetime, timedelta, timezone
 import json
@@ -49,20 +50,30 @@ def measure(connection, now=None):
     ).fetchall():
         tables[name] = {"bytes": size, "rows": rows}
 
-    companies = {tenant_id: {"bytes": 0.0, "rows": 0} for (tenant_id,) in connection.execute("SELECT id FROM tenants").fetchall()}
+    companies = {
+        tenant_id: {"bytes": 0.0, "rows": 0} for (tenant_id,) in connection.execute("SELECT id FROM tenants").fetchall()
+    }
     for name in tenant_tables(connection):
         table = tables.get(name)
         if not table or not table["rows"]:
             continue
         per_row = table["bytes"] / table["rows"]
-        for tenant_id, rows in connection.execute(f'SELECT tenant_id, count(*) FROM public."{name}" GROUP BY tenant_id').fetchall():
+        for tenant_id, rows in connection.execute(
+            f'SELECT tenant_id, count(*) FROM public."{name}" GROUP BY tenant_id'
+        ).fetchall():
             company = companies.setdefault(tenant_id, {"bytes": 0.0, "rows": 0})
             company["bytes"] += rows * per_row
             company["rows"] += rows
 
     since = now - timedelta(days=30)
-    recent = dict(connection.execute("SELECT tenant_id, count(*) FROM documents WHERE created_at >= %s GROUP BY tenant_id", (since,)).fetchall())
-    total_documents = dict(connection.execute("SELECT tenant_id, count(*) FROM documents GROUP BY tenant_id").fetchall())
+    recent = dict(
+        connection.execute(
+            "SELECT tenant_id, count(*) FROM documents WHERE created_at >= %s GROUP BY tenant_id", (since,)
+        ).fetchall()
+    )
+    total_documents = dict(
+        connection.execute("SELECT tenant_id, count(*) FROM documents GROUP BY tenant_id").fetchall()
+    )
     for tenant_id, company in companies.items():
         documents = total_documents.get(tenant_id, 0)
         company["documents"] = documents
@@ -127,7 +138,9 @@ def report(usage, verdict):
     ]
     for tenant_id, c in sorted(usage["companies"].items(), key=lambda item: -item[1]["bytes"]):
         per_doc = f"{c['bytes_per_document'] / 1024:,.1f} KB" if c["bytes_per_document"] else "-"
-        lines.append(f"| `{tenant_id[:8]}` | {mb(c['bytes'])} | {c['documents']:,} | {c['documents_last_30_days']:,} | {per_doc} | {mb(c['growth_bytes_per_month'])} |")
+        lines.append(
+            f"| `{tenant_id[:8]}` | {mb(c['bytes'])} | {c['documents']:,} | {c['documents_last_30_days']:,} | {per_doc} | {mb(c['growth_bytes_per_month'])} |"
+        )
     lines += ["", "<details><summary>Largest tables</summary>", "", "| Table | Size | Rows |", "|---|---:|---:|"]
     for name, table in list(usage["tables"].items())[:12]:
         lines.append(f"| {name} | {mb(table['bytes'])} | {table['rows']:,} |")
@@ -137,7 +150,12 @@ def report(usage, verdict):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--limit-mb", type=float, default=float(os.environ.get("DB_SIZE_LIMIT_MB") or 500), help="the plan's database size limit (Supabase Free: 500)")
+    parser.add_argument(
+        "--limit-mb",
+        type=float,
+        default=float(os.environ.get("DB_SIZE_LIMIT_MB") or 500),
+        help="the plan's database size limit (Supabase Free: 500)",
+    )
     parser.add_argument("--warn-percent", type=float, default=70)
     parser.add_argument("--json", type=Path, help="also write the numbers to this file")
     args = parser.parse_args(argv)

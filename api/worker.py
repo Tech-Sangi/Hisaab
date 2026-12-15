@@ -1,4 +1,5 @@
 """Durable job worker. Claims use SKIP LOCKED and work commits atomically with results."""
+
 import base64
 import logging
 import time
@@ -16,7 +17,13 @@ logger = logging.getLogger("hisaab.worker")
 
 def run_one(factory):
     with factory.begin() as db:
-        job = db.scalar(select(m.Job).where(m.Job.status == "pending", m.Job.attempts < 3).order_by(m.Job.created_at).with_for_update(skip_locked=True).limit(1))
+        job = db.scalar(
+            select(m.Job)
+            .where(m.Job.status == "pending", m.Job.attempts < 3)
+            .order_by(m.Job.created_at)
+            .with_for_update(skip_locked=True)
+            .limit(1)
+        )
         if job is None:
             return False
         user = owned(db, m.User, job.created_by, job.tenant_id)

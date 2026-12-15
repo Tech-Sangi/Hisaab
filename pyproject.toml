@@ -12,9 +12,13 @@ dependencies = [
   "mangum>=0.19,<1",  # AWS Lambda adapter (api/lambda_handler.py)
 ]
 [project.optional-dependencies]
-dev = ["pytest>=8.3,<10", "pytest-cov>=6,<8", "pypdf>=5,<8"]
+dev = ["pytest>=8.3,<10", "pytest-cov>=6,<8", "pypdf>=5,<8", "ruff==0.17.7"]
 [tool.setuptools.packages.find]
 include = ["api*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["migrations/versions"]

@@ -7,6 +7,7 @@ Create the first company and its Owner on the server:
 The password is read from the HISAAB_OWNER_PASSWORD environment variable, or
 prompted for without echo, so it never appears in shell history.
 """
+
 import argparse
 import getpass
 import os
@@ -31,7 +32,9 @@ def create_company(db, data: Register):
     tenant = m.Tenant(name=data.company)
     db.add(tenant)
     db.flush()
-    user = m.User(tenant_id=tenant.id, name=data.name, email=email, password_hash=password_hash(data.password), role="Owner")
+    user = m.User(
+        tenant_id=tenant.id, name=data.name, email=email, password_hash=password_hash(data.password), role="Owner"
+    )
     db.add(user)
     db.flush()
     db.add(m.Warehouse(tenant_id=tenant.id, name="Main warehouse", branch="Main branch"))
@@ -46,9 +49,13 @@ def main(argv=None):
     create.add_argument("--company", required=True)
     create.add_argument("--name", required=True, help="Owner's full name")
     create.add_argument("--email", required=True, help="Owner's sign-in email")
-    create.add_argument("--first-only", action="store_true", help="Require an empty company list for initial pilot setup")
+    create.add_argument(
+        "--first-only", action="store_true", help="Require an empty company list for initial pilot setup"
+    )
     fill = commands.add_parser("fill-print-demo", help="Add two months of print-shop sample trading to a demo company")
-    fill.add_argument("--email", required=True, help="Sign-in email of a user in the demo company (entries are made as them)")
+    fill.add_argument(
+        "--email", required=True, help="Sign-in email of a user in the demo company (entries are made as them)"
+    )
     fill.add_argument("--rename", help="New name for the demo company")
     args = parser.parse_args(argv)
     if args.command == "fill-print-demo":
@@ -84,6 +91,7 @@ def main(argv=None):
 
 def fill_demo(args):
     from .print_demo import NotADemo, fill_print_demo
+
     _, factory = m.database(settings.database_url)
     try:
         with factory.begin() as db:

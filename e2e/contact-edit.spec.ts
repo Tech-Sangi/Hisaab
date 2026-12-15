@@ -9,7 +9,9 @@ test('owner edits a contact from its page and sees the new details', async ({ pa
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
   const name = 'Annapurna Prints ' + crypto.randomUUID().slice(0, 6);
-  const created = await page.request.post('/api/v1/contacts', { data: { name, kind: 'customer', phone: '061-111111', address: 'Pokhara', credit_days: 30 } });
+  const created = await page.request.post('/api/v1/contacts', {
+    data: { name, kind: 'customer', phone: '061-111111', address: 'Pokhara', credit_days: 30 },
+  });
   expect(created.status()).toBe(201);
   const { id } = await created.json();
 

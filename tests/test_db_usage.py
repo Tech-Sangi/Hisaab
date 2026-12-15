@@ -38,14 +38,25 @@ def test_assess_without_growth_gives_no_projection():
 
 
 def test_report_shows_companies_by_short_id_never_by_name():
-    companies = {"0123456789abcdef": {"bytes": 2 * MB, "rows": 40, "documents": 10, "documents_last_30_days": 4, "bytes_per_document": 0.2 * MB, "growth_bytes_per_month": 0.8 * MB}}
+    companies = {
+        "0123456789abcdef": {
+            "bytes": 2 * MB,
+            "rows": 40,
+            "documents": 10,
+            "documents_last_30_days": 4,
+            "bytes_per_document": 0.2 * MB,
+            "growth_bytes_per_month": 0.8 * MB,
+        }
+    }
     text = db_usage.report(usage(30, 0.8, companies), db_usage.assess(usage(30, 0.8, companies), 500, 70))
     assert "`01234567`" in text and "0123456789abcdef" not in text
     assert "30.00 MB of 500.00 MB (6.0%)" in text
     assert "1 entered documents in the last 30 days" in text
 
 
-@pytest.mark.skipif(not (os.getenv("HISAAB_TEST_DATABASE_URL") or "").startswith("postgresql"), reason="needs PostgreSQL")
+@pytest.mark.skipif(
+    not (os.getenv("HISAAB_TEST_DATABASE_URL") or "").startswith("postgresql"), reason="needs PostgreSQL"
+)
 def test_measure_on_a_real_database():
     from fastapi.testclient import TestClient
     from sqlalchemy import create_engine, text
@@ -60,11 +71,26 @@ def test_measure_on_a_real_database():
     url = base.set(database=name).render_as_string(hide_password=False)
     try:
         with TestClient(create_app(url, testing=True, registration_enabled=True)) as client:
-            assert client.post("/api/v1/auth/register", json={"company": "Usage Traders", "name": "Owner", "email": "usage@test.np", "password": "Test-password-2026!"}).status_code == 201
+            assert (
+                client.post(
+                    "/api/v1/auth/register",
+                    json={
+                        "company": "Usage Traders",
+                        "name": "Owner",
+                        "email": "usage@test.np",
+                        "password": "Test-password-2026!",
+                    },
+                ).status_code
+                == 201
+            )
             customer = client.post("/api/v1/contacts", json={"name": "Pokhara Stores", "kind": "customer"}).json()["id"]
-            receipt = client.post("/api/v1/documents", json={"kind": "receipt", "date": "2026-12-01", "contact_id": customer, "amount": "500"})
+            receipt = client.post(
+                "/api/v1/documents",
+                json={"kind": "receipt", "date": "2026-12-01", "contact_id": customer, "amount": "500"},
+            )
             assert receipt.status_code == 201, receipt.text  # a draft is enough: it is a stored document
         import psycopg
+
         with psycopg.connect(db_usage.connection_url(url)) as connection:
             measured = db_usage.measure(connection)
         assert measured["database_bytes"] > 0

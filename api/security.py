@@ -24,7 +24,13 @@ def verify_password(password: str, encoded: str):
 
 def new_session(db, user, hours):
     token = secrets.token_urlsafe(48)
-    db.add(AuthSession(token_hash=hashlib.sha256(token.encode()).hexdigest(), user_id=user.id, expires_at=datetime.now(timezone.utc) + timedelta(hours=hours)))
+    db.add(
+        AuthSession(
+            token_hash=hashlib.sha256(token.encode()).hexdigest(),
+            user_id=user.id,
+            expires_at=datetime.now(timezone.utc) + timedelta(hours=hours),
+        )
+    )
     return token
 
 
@@ -43,7 +49,8 @@ def authenticated(db, token):
 FINANCE = {"Owner", "Accountant"}
 READ_COSTS = {"Owner", "Accountant", "Viewer"}
 OPERATIONS = {
-    "Owner": None, "Accountant": None,
+    "Owner": None,
+    "Accountant": None,
     "Sales": {"sale", "quotation", "receipt", "sale_return"},
     "Warehouse": {"goods_receipt", "transfer", "stock_adjustment", "purchase_return"},
     "Viewer": set(),

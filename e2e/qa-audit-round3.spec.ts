@@ -13,7 +13,9 @@ async function signIn(page: Page) {
   await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
 }
 
-test('BUG-013: while the product list is still loading, the picker offers no choice to create a product that may exist', async ({ page }) => {
+test('BUG-013: while the product list is still loading, the picker offers no choice to create a product that may exist', async ({
+  page,
+}) => {
   await signIn(page);
   // A slow connection: the product list takes 4 seconds to arrive.
   await page.route('**/api/v1/products', async route => {

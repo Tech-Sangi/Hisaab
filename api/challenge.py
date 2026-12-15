@@ -7,6 +7,7 @@ Challenges are HMAC-signed (they can't be forged), expire after five minutes, an
 recorded once spent (they can't be replayed). Difficulty rises for an address after
 failures, so brute force gets slower the longer it runs.
 """
+
 import hashlib
 import hmac
 import secrets
@@ -41,6 +42,7 @@ def leading_zero_bits(digest: bytes) -> int:
 def verify(secret: str, proof: str, min_bits: int, factory, clock=time.time) -> bool:
     """``proof`` is ``<challenge>:<nonce>``. Returns True once per valid, unexpired, solved challenge."""
     from . import models as m
+
     try:
         challenge, nonce = proof.rsplit(":", 1)
         issued, bits, _rand, signature = challenge.split(".")

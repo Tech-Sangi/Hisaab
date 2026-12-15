@@ -1,4 +1,5 @@
 """Vercel serverless entry point: serves the FastAPI app under /api/*."""
+
 import os
 import sys
 

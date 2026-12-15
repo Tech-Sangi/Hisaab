@@ -1,4 +1,5 @@
 """Posting rules: every ledger line lands in the books of the warehouse where it happened."""
+
 import uuid
 from collections import defaultdict
 from decimal import Decimal as D
@@ -28,7 +29,10 @@ def lines_of(client, document_id):
         journal = db.scalar(select(m.Journal).where(m.Journal.document_id == document_id))
         if journal is None:
             return []
-        return [(x.account, x.debit, x.credit, x.warehouse_id) for x in db.scalars(select(m.LedgerLine).where(m.LedgerLine.journal_id == journal.id))]
+        return [
+            (x.account, x.debit, x.credit, x.warehouse_id)
+            for x in db.scalars(select(m.LedgerLine).where(m.LedgerLine.journal_id == journal.id))
+        ]
 
 
 def warehouse_totals(client):
@@ -47,14 +51,39 @@ def two_warehouses(client, trading):
     ktm = client.post("/api/v1/warehouses", json={"name": "Kathmandu warehouse", "branch": "Kathmandu"}).json()["id"]
     pkr = client.post("/api/v1/warehouses", json={"name": "Pokhara warehouse", "branch": "Pokhara"}).json()["id"]
     for warehouse in (ktm, pkr):
-        post(client, {"kind": "opening_stock", "date": t["date"], "warehouse_id": warehouse, "lines": [{"product_id": t["product"], "quantity": "20", "unit_price": "215"}]})
+        post(
+            client,
+            {
+                "kind": "opening_stock",
+                "date": t["date"],
+                "warehouse_id": warehouse,
+                "lines": [{"product_id": t["product"], "quantity": "20", "unit_price": "215"}],
+            },
+        )
         # Cash on hand to move: a warehouse can't hand over cash its books don't show.
-        post(client, {"kind": "opening_balance", "date": t["date"], "warehouse_id": warehouse, "entries": [{"account": "1000", "debit": "20000"}, {"account": "3000", "credit": "20000"}]})
+        post(
+            client,
+            {
+                "kind": "opening_balance",
+                "date": t["date"],
+                "warehouse_id": warehouse,
+                "entries": [{"account": "1000", "debit": "20000"}, {"account": "3000", "credit": "20000"}],
+            },
+        )
     return {**t, "ktm": ktm, "pkr": pkr}
 
 
 def sale(client, w, warehouse, quantity="2"):
-    return post(client, {"kind": "sale", "date": w["date"], "warehouse_id": warehouse, "contact_id": w["customer"], "lines": [{"product_id": w["product"], "quantity": quantity, "unit_price": "1500"}]})
+    return post(
+        client,
+        {
+            "kind": "sale",
+            "date": w["date"],
+            "warehouse_id": warehouse,
+            "contact_id": w["customer"],
+            "lines": [{"product_id": w["product"], "quantity": quantity, "unit_price": "1500"}],
+        },
+    )
 
 
 def test_sale_lines_belong_to_its_warehouse(client, two_warehouses):
@@ -67,8 +96,18 @@ def test_sale_lines_belong_to_its_warehouse(client, two_warehouses):
 def test_receipt_takes_the_invoice_warehouse(client, two_warehouses):
     w = two_warehouses
     invoice = sale(client, w, w["pkr"])
-    receipt = post(client, {"kind": "receipt", "date": w["date"], "warehouse_id": w["ktm"], "contact_id": w["customer"], "amount": "1000", "account": "1000",
-                            "allocations": [{"document_id": invoice["id"], "amount": "1000"}]})
+    receipt = post(
+        client,
+        {
+            "kind": "receipt",
+            "date": w["date"],
+            "warehouse_id": w["ktm"],
+            "contact_id": w["customer"],
+            "amount": "1000",
+            "account": "1000",
+            "allocations": [{"document_id": invoice["id"], "amount": "1000"}],
+        },
+    )
     assert receipt["warehouse_id"] == w["pkr"]
     assert {x[3] for x in lines_of(client, receipt["id"])} == {w["pkr"]}
 
@@ -76,19 +115,42 @@ def test_receipt_takes_the_invoice_warehouse(client, two_warehouses):
 def test_receipt_without_warehouse_takes_the_invoice_warehouse(client, two_warehouses):
     w = two_warehouses
     invoice = sale(client, w, w["pkr"])
-    receipt = post(client, {"kind": "receipt", "date": w["date"], "contact_id": w["customer"], "amount": "1000", "account": "1000", "reference_id": invoice["id"]})
+    receipt = post(
+        client,
+        {
+            "kind": "receipt",
+            "date": w["date"],
+            "contact_id": w["customer"],
+            "amount": "1000",
+            "account": "1000",
+            "reference_id": invoice["id"],
+        },
+    )
     assert {x[3] for x in lines_of(client, receipt["id"])} == {w["pkr"]}
 
 
 def test_transfer_moves_inventory_value_between_books(client, two_warehouses):
     w = two_warehouses
-    transfer = post(client, {"kind": "transfer", "date": w["date"], "warehouse_id": w["ktm"], "destination_id": w["pkr"], "lines": [{"product_id": w["product"], "quantity": "10"}]})
+    transfer = post(
+        client,
+        {
+            "kind": "transfer",
+            "date": w["date"],
+            "warehouse_id": w["ktm"],
+            "destination_id": w["pkr"],
+            "lines": [{"product_id": w["product"], "quantity": "10"}],
+        },
+    )
     lines = lines_of(client, transfer["id"])
     by_side = defaultdict(D)
     for account, debit, credit, warehouse in lines:
         by_side[(warehouse, account)] += debit - credit
-    assert by_side == {(w["ktm"], "1200"): D("-2150.00"), (w["ktm"], "1900"): D("2150.00"),
-                       (w["pkr"], "1200"): D("2150.00"), (w["pkr"], "1900"): D("-2150.00")}
+    assert by_side == {
+        (w["ktm"], "1200"): D("-2150.00"),
+        (w["ktm"], "1900"): D("2150.00"),
+        (w["pkr"], "1200"): D("2150.00"),
+        (w["pkr"], "1900"): D("-2150.00"),
+    }
     with client.app.state.session_factory() as db:
         journal = db.scalar(select(m.Journal).where(m.Journal.document_id == transfer["id"]))
         assert journal.description.startswith("Stock moved ")
@@ -100,17 +162,42 @@ def test_transfer_moves_inventory_value_between_books(client, two_warehouses):
 def test_advance_cannot_be_allocated_across_warehouses(client, two_warehouses):
     w = two_warehouses
     invoice = sale(client, w, w["ktm"])
-    advance = post(client, {"kind": "receipt", "date": w["date"], "warehouse_id": w["pkr"], "contact_id": w["customer"], "amount": "1000", "account": "1000"})
-    r = client.post(f"/api/v1/payments/{advance['id']}/allocate", json={"allocations": [{"document_id": invoice["id"], "amount": "1000"}]})
+    advance = post(
+        client,
+        {
+            "kind": "receipt",
+            "date": w["date"],
+            "warehouse_id": w["pkr"],
+            "contact_id": w["customer"],
+            "amount": "1000",
+            "account": "1000",
+        },
+    )
+    r = client.post(
+        f"/api/v1/payments/{advance['id']}/allocate",
+        json={"allocations": [{"document_id": invoice["id"], "amount": "1000"}]},
+    )
     assert r.status_code == 409, r.text
-    assert r.json()["detail"] == "This advance was received in Pokhara warehouse. Move it with Move money between warehouses, or allocate it to a Pokhara invoice."
+    assert (
+        r.json()["detail"]
+        == "This advance was received in Pokhara warehouse. Move it with Move money between warehouses, or allocate it to a Pokhara invoice."
+    )
 
 
 def test_journal_lines_must_balance_per_warehouse(client, two_warehouses):
     w = two_warehouses
-    doc = draft(client, {"kind": "journal", "date": w["date"], "warehouse_id": w["ktm"], "entries": [
-        {"account": "1000", "debit": "500", "warehouse_id": w["ktm"]},
-        {"account": "4000", "credit": "500", "warehouse_id": w["pkr"]}]})
+    doc = draft(
+        client,
+        {
+            "kind": "journal",
+            "date": w["date"],
+            "warehouse_id": w["ktm"],
+            "entries": [
+                {"account": "1000", "debit": "500", "warehouse_id": w["ktm"]},
+                {"account": "4000", "credit": "500", "warehouse_id": w["pkr"]},
+            ],
+        },
+    )
     r = try_post(client, doc["id"])
     assert r.status_code == 422, r.text
     assert r.json()["detail"] == "This entry doesn't balance in Kathmandu warehouse."
@@ -118,14 +205,23 @@ def test_journal_lines_must_balance_per_warehouse(client, two_warehouses):
 
 def test_journal_lines_default_to_the_form_warehouse(client, two_warehouses):
     w = two_warehouses
-    journal = post(client, {"kind": "journal", "date": w["date"], "warehouse_id": w["pkr"], "entries": [
-        {"account": "6000", "debit": "300"}, {"account": "1000", "credit": "300"}]})
+    journal = post(
+        client,
+        {
+            "kind": "journal",
+            "date": w["date"],
+            "warehouse_id": w["pkr"],
+            "entries": [{"account": "6000", "debit": "300"}, {"account": "1000", "credit": "300"}],
+        },
+    )
     assert {x[3] for x in lines_of(client, journal["id"])} == {w["pkr"]}
 
 
 def test_documents_without_warehouse_are_refused(client, two_warehouses):
     w = two_warehouses
-    doc = draft(client, {"kind": "expense", "date": w["date"], "amount": "450", "account": "1000", "expense_account": "6200"})
+    doc = draft(
+        client, {"kind": "expense", "date": w["date"], "amount": "450", "account": "1000", "expense_account": "6200"}
+    )
     r = try_post(client, doc["id"])
     assert r.status_code == 422, r.text
     assert "Choose a warehouse" in r.json()["detail"]
@@ -133,7 +229,9 @@ def test_documents_without_warehouse_are_refused(client, two_warehouses):
 
 def test_one_warehouse_company_is_never_asked(client, trading):
     t = trading
-    expense = post(client, {"kind": "expense", "date": t["date"], "amount": "450", "account": "1000", "expense_account": "6200"})
+    expense = post(
+        client, {"kind": "expense", "date": t["date"], "amount": "450", "account": "1000", "expense_account": "6200"}
+    )
     assert expense["warehouse_id"] == t["warehouse"]
     assert {x[3] for x in lines_of(client, expense["id"])} == {t["warehouse"]}
 
@@ -141,8 +239,17 @@ def test_one_warehouse_company_is_never_asked(client, trading):
 def test_reversal_lands_in_the_original_warehouse(client, two_warehouses):
     w = two_warehouses
     invoice = sale(client, w, w["pkr"])
-    receipt = post(client, {"kind": "receipt", "date": w["date"], "contact_id": w["customer"], "amount": "1000", "account": "1000",
-                            "allocations": [{"document_id": invoice["id"], "amount": "1000"}]})
+    receipt = post(
+        client,
+        {
+            "kind": "receipt",
+            "date": w["date"],
+            "contact_id": w["customer"],
+            "amount": "1000",
+            "account": "1000",
+            "allocations": [{"document_id": invoice["id"], "amount": "1000"}],
+        },
+    )
     r = client.post(f"/api/v1/documents/{receipt['id']}/reverse", headers={"Idempotency-Key": str(uuid.uuid4())})
     assert r.status_code == 200, r.text
     assert {x[3] for x in lines_of(client, r.json()["id"])} == {w["pkr"]}
@@ -151,25 +258,72 @@ def test_reversal_lands_in_the_original_warehouse(client, two_warehouses):
 def test_refund_uses_only_credit_held_in_its_warehouse(client, two_warehouses):
     w = two_warehouses
     invoice = sale(client, w, w["pkr"])
-    post(client, {"kind": "receipt", "date": w["date"], "contact_id": w["customer"], "amount": "3000", "account": "1000",
-                  "allocations": [{"document_id": invoice["id"], "amount": "3000"}]})
+    post(
+        client,
+        {
+            "kind": "receipt",
+            "date": w["date"],
+            "contact_id": w["customer"],
+            "amount": "3000",
+            "account": "1000",
+            "allocations": [{"document_id": invoice["id"], "amount": "3000"}],
+        },
+    )
     # Returned in Pokhara: the customer's Rs. 1,500 credit sits in Pokhara's books.
-    returned = post(client, {"kind": "sale_return", "date": w["date"], "contact_id": w["customer"], "reference_id": invoice["id"],
-                             "lines": [{"product_id": w["product"], "quantity": "1"}]})
+    returned = post(
+        client,
+        {
+            "kind": "sale_return",
+            "date": w["date"],
+            "contact_id": w["customer"],
+            "reference_id": invoice["id"],
+            "lines": [{"product_id": w["product"], "quantity": "1"}],
+        },
+    )
     assert returned["warehouse_id"] == w["pkr"]
-    at_ktm = draft(client, {"kind": "payment", "refund": True, "date": w["date"], "warehouse_id": w["ktm"], "contact_id": w["customer"], "amount": "1500", "account": "1000"})
+    at_ktm = draft(
+        client,
+        {
+            "kind": "payment",
+            "refund": True,
+            "date": w["date"],
+            "warehouse_id": w["ktm"],
+            "contact_id": w["customer"],
+            "amount": "1500",
+            "account": "1000",
+        },
+    )
     r = try_post(client, at_ktm["id"])
     assert r.status_code == 422, r.text
     assert r.json()["detail"] == "There is nothing to refund: you owe this customer nothing in Kathmandu warehouse."
-    refund = post(client, {"kind": "payment", "refund": True, "date": w["date"], "warehouse_id": w["pkr"], "contact_id": w["customer"], "amount": "1500", "account": "1000"})
+    refund = post(
+        client,
+        {
+            "kind": "payment",
+            "refund": True,
+            "date": w["date"],
+            "warehouse_id": w["pkr"],
+            "contact_id": w["customer"],
+            "amount": "1500",
+            "account": "1000",
+        },
+    )
     assert {x[3] for x in lines_of(client, refund["id"])} == {w["pkr"]}
 
 
 def test_return_without_warehouse_takes_the_original(client, two_warehouses):
     w = two_warehouses
     invoice = sale(client, w, w["pkr"])
-    returned = post(client, {"kind": "sale_return", "date": w["date"], "contact_id": w["customer"], "reference_id": invoice["id"],
-                             "lines": [{"product_id": w["product"], "quantity": "1"}]})
+    returned = post(
+        client,
+        {
+            "kind": "sale_return",
+            "date": w["date"],
+            "contact_id": w["customer"],
+            "reference_id": invoice["id"],
+            "lines": [{"product_id": w["product"], "quantity": "1"}],
+        },
+    )
     assert returned["warehouse_id"] == returned["payload"]["warehouse_id"] == w["pkr"]
     assert {x[3] for x in lines_of(client, returned["id"])} == {w["pkr"]}
 
@@ -177,8 +331,18 @@ def test_return_without_warehouse_takes_the_original(client, two_warehouses):
 def test_filled_in_warehouse_is_kept_in_the_payload(client, two_warehouses):
     w = two_warehouses
     invoice = sale(client, w, w["pkr"])
-    receipt = post(client, {"kind": "receipt", "date": w["date"], "warehouse_id": w["ktm"], "contact_id": w["customer"], "amount": "1000", "account": "1000",
-                            "allocations": [{"document_id": invoice["id"], "amount": "1000"}]})
+    receipt = post(
+        client,
+        {
+            "kind": "receipt",
+            "date": w["date"],
+            "warehouse_id": w["ktm"],
+            "contact_id": w["customer"],
+            "amount": "1000",
+            "account": "1000",
+            "allocations": [{"document_id": invoice["id"], "amount": "1000"}],
+        },
+    )
     assert receipt["payload"]["warehouse_id"] == receipt["warehouse_id"] == w["pkr"]
 
 
@@ -186,7 +350,9 @@ OPENING = "date,account,debit,credit\n{day},1000,10000,0\n{day},3000,0,10000\n"
 
 
 def import_opening(client, day, **extra):
-    preview = client.post("/api/v1/imports/preview", json={"kind": "opening_balances", "csv": OPENING.format(day=day), **extra})
+    preview = client.post(
+        "/api/v1/imports/preview", json={"kind": "opening_balances", "csv": OPENING.format(day=day), **extra}
+    )
     assert preview.status_code == 200, preview.text
     return preview.json()
 
@@ -194,9 +360,16 @@ def import_opening(client, day, **extra):
 def opening_warehouses(client):
     with client.app.state.session_factory() as db:
         # The import just committed: the fixture's opening cash came first.
-        doc = db.scalar(select(m.Document).where(m.Document.kind == "opening_balance").order_by(m.Document.created_at.desc()).limit(1))
+        doc = db.scalar(
+            select(m.Document)
+            .where(m.Document.kind == "opening_balance")
+            .order_by(m.Document.created_at.desc())
+            .limit(1)
+        )
         journal = db.scalar(select(m.Journal).where(m.Journal.document_id == doc.id))
-        return doc.warehouse_id, {x.warehouse_id for x in db.scalars(select(m.LedgerLine).where(m.LedgerLine.journal_id == journal.id))}
+        return doc.warehouse_id, {
+            x.warehouse_id for x in db.scalars(select(m.LedgerLine).where(m.LedgerLine.journal_id == journal.id))
+        }
 
 
 def test_opening_balance_import_defaults_to_the_first_warehouse(client, two_warehouses):
@@ -226,7 +399,16 @@ def test_opening_balance_import_refuses_an_unknown_warehouse_in_preview(client, 
 
 
 def cash_move(w, **extra):
-    return {"kind": "cash_transfer", "date": w["date"], "warehouse_id": w["ktm"], "destination_id": w["pkr"], "from_account": "1000", "to_account": "1000", "amount": "10000", **extra}
+    return {
+        "kind": "cash_transfer",
+        "date": w["date"],
+        "warehouse_id": w["ktm"],
+        "destination_id": w["pkr"],
+        "from_account": "1000",
+        "to_account": "1000",
+        "amount": "10000",
+        **extra,
+    }
 
 
 def test_cash_move_between_warehouses(client, two_warehouses):
@@ -236,8 +418,12 @@ def test_cash_move_between_warehouses(client, two_warehouses):
     by_side = defaultdict(D)
     for account, debit, credit, warehouse in lines_of(client, move["id"]):
         by_side[(warehouse, account)] += debit - credit
-    assert by_side == {(w["ktm"], "1000"): D("-10000.00"), (w["ktm"], "1900"): D("10000.00"),
-                       (w["pkr"], "1000"): D("10000.00"), (w["pkr"], "1900"): D("-10000.00")}
+    assert by_side == {
+        (w["ktm"], "1000"): D("-10000.00"),
+        (w["ktm"], "1900"): D("10000.00"),
+        (w["pkr"], "1000"): D("10000.00"),
+        (w["pkr"], "1900"): D("-10000.00"),
+    }
     totals, accounts = warehouse_totals(client)
     assert all(v == 0 for v in totals.values())
     assert sum((v for (_, account), v in accounts.items() if account == "1900"), D(0)) == 0
@@ -245,9 +431,21 @@ def test_cash_move_between_warehouses(client, two_warehouses):
 
 def test_cash_deposit_inside_a_warehouse(client, two_warehouses):
     w = two_warehouses
-    move = post(client, {"kind": "cash_transfer", "date": w["date"], "warehouse_id": w["pkr"], "from_account": "1000", "to_account": "1010", "amount": "2500"})
+    move = post(
+        client,
+        {
+            "kind": "cash_transfer",
+            "date": w["date"],
+            "warehouse_id": w["pkr"],
+            "from_account": "1000",
+            "to_account": "1010",
+            "amount": "2500",
+        },
+    )
     lines = lines_of(client, move["id"])
-    assert sorted(lines) == sorted([("1010", D("2500.00"), D("0.00"), w["pkr"]), ("1000", D("0.00"), D("2500.00"), w["pkr"])])
+    assert sorted(lines) == sorted(
+        [("1010", D("2500.00"), D("0.00"), w["pkr"]), ("1000", D("0.00"), D("2500.00"), w["pkr"])]
+    )
     assert all(x[0] != "1900" for x in lines)
 
 
@@ -261,7 +459,13 @@ def test_cash_move_same_account_same_warehouse_refused(client, two_warehouses):
 
 def test_sales_staff_cannot_move_money(client, two_warehouses):
     w = two_warehouses
-    assert client.post("/api/v1/users", json={"name": "Desk", "email": "desk@test.np", "password": "Role-password-2026!", "role": "Sales"}).status_code == 201
+    assert (
+        client.post(
+            "/api/v1/users",
+            json={"name": "Desk", "email": "desk@test.np", "password": "Role-password-2026!", "role": "Sales"},
+        ).status_code
+        == 201
+    )
     client.post("/api/v1/auth/logout")
     client.post("/api/v1/auth/login", json={"email": "desk@test.np", "password": "Role-password-2026!"})
     r = client.post("/api/v1/documents", json=cash_move(w))
@@ -270,26 +474,96 @@ def test_sales_staff_cannot_move_money(client, two_warehouses):
 
 # Reports per warehouse: each warehouse's books, and "All" is their sum to the paisa.
 
+
 @pytest.fixture
 def traded(client, two_warehouses):
     w = two_warehouses
     w["pkr_sale"] = sale(client, w, w["pkr"])
     w["ktm_sale"] = sale(client, w, w["ktm"], "3")
     # Due today in Kathmandu: a second open invoice there, on cash terms.
-    w["ktm_old"] = post(client, {"kind": "sale", "date": w["date"], "due_date": w["date"], "warehouse_id": w["ktm"], "contact_id": w["customer"], "lines": [{"product_id": w["product"], "quantity": "1", "unit_price": "1500"}]})
-    post(client, {"kind": "receipt", "date": w["date"], "contact_id": w["customer"], "amount": "1000", "account": "1000", "allocations": [{"document_id": w["pkr_sale"]["id"], "amount": "1000"}]})
-    post(client, {"kind": "expense", "date": w["date"], "warehouse_id": w["ktm"], "amount": "450", "account": "1000", "expense_account": "6200"})
-    goods = post(client, {"kind": "goods_receipt", "date": w["date"], "warehouse_id": w["pkr"], "contact_id": w["supplier"], "lines": [{"product_id": w["product"], "quantity": "4", "unit_price": "1000"}]})
-    w["pkr_bill"] = post(client, {"kind": "purchase_bill", "date": w["date"], "warehouse_id": w["pkr"], "contact_id": w["supplier"], "reference_id": goods["id"]})
-    post(client, {"kind": "transfer", "date": w["date"], "warehouse_id": w["ktm"], "destination_id": w["pkr"], "lines": [{"product_id": w["product"], "quantity": "5"}]})
+    w["ktm_old"] = post(
+        client,
+        {
+            "kind": "sale",
+            "date": w["date"],
+            "due_date": w["date"],
+            "warehouse_id": w["ktm"],
+            "contact_id": w["customer"],
+            "lines": [{"product_id": w["product"], "quantity": "1", "unit_price": "1500"}],
+        },
+    )
+    post(
+        client,
+        {
+            "kind": "receipt",
+            "date": w["date"],
+            "contact_id": w["customer"],
+            "amount": "1000",
+            "account": "1000",
+            "allocations": [{"document_id": w["pkr_sale"]["id"], "amount": "1000"}],
+        },
+    )
+    post(
+        client,
+        {
+            "kind": "expense",
+            "date": w["date"],
+            "warehouse_id": w["ktm"],
+            "amount": "450",
+            "account": "1000",
+            "expense_account": "6200",
+        },
+    )
+    goods = post(
+        client,
+        {
+            "kind": "goods_receipt",
+            "date": w["date"],
+            "warehouse_id": w["pkr"],
+            "contact_id": w["supplier"],
+            "lines": [{"product_id": w["product"], "quantity": "4", "unit_price": "1000"}],
+        },
+    )
+    w["pkr_bill"] = post(
+        client,
+        {
+            "kind": "purchase_bill",
+            "date": w["date"],
+            "warehouse_id": w["pkr"],
+            "contact_id": w["supplier"],
+            "reference_id": goods["id"],
+        },
+    )
+    post(
+        client,
+        {
+            "kind": "transfer",
+            "date": w["date"],
+            "warehouse_id": w["ktm"],
+            "destination_id": w["pkr"],
+            "lines": [{"product_id": w["product"], "quantity": "5"}],
+        },
+    )
     post(client, cash_move(w, amount="300"))
-    post(client, {"kind": "cash_transfer", "date": w["date"], "warehouse_id": w["pkr"], "from_account": "1000", "to_account": "1010", "amount": "500"})
+    post(
+        client,
+        {
+            "kind": "cash_transfer",
+            "date": w["date"],
+            "warehouse_id": w["pkr"],
+            "from_account": "1000",
+            "to_account": "1010",
+            "amount": "500",
+        },
+    )
     w["all"] = [x["id"] for x in client.get("/api/v1/warehouses").json()]
     return w
 
 
 def report(client, path, warehouse=None):
-    r = client.get(f"/api/v1/reports/{path}" + (("&" if "?" in path else "?") + f"warehouse={warehouse}" if warehouse else ""))
+    r = client.get(
+        f"/api/v1/reports/{path}" + (("&" if "?" in path else "?") + f"warehouse={warehouse}" if warehouse else "")
+    )
     assert r.status_code == 200, r.text
     return r.json()
 
@@ -312,7 +586,9 @@ def test_warehouse_reports_add_up_to_the_company(client, traded):
     company, parts = report(client, "financial-statements"), each("financial-statements")
     for group in ["income", "expenses"]:
         rows = company["profit_loss"][group]
-        assert add(rows, "account", lambda r: r["amount"]) == add([r for p in parts for r in p["profit_loss"][group]], "account", lambda r: r["amount"])
+        assert add(rows, "account", lambda r: r["amount"]) == add(
+            [r for p in parts for r in p["profit_loss"][group]], "account", lambda r: r["amount"]
+        )
     assert D(company["profit_loss"]["net_profit"]) == sum(D(p["profit_loss"]["net_profit"]) for p in parts) != 0
     for key, value in company["cash_flow"].items():
         assert D(value) == sum(D(p["cash_flow"][key]) for p in parts), key
@@ -324,7 +600,9 @@ def test_warehouse_reports_add_up_to_the_company(client, traded):
         assert sum(D(r["amount"]) for r in rows) == sum(D(r["amount"]) for p in split for r in p)
 
     stock = report(client, "inventory")
-    assert sorted(stock, key=lambda r: r["id"]) == sorted([r for p in each("inventory") for r in p], key=lambda r: r["id"])
+    assert sorted(stock, key=lambda r: r["id"]) == sorted(
+        [r for p in each("inventory") for r in p], key=lambda r: r["id"]
+    )
     margins = add(report(client, "margins"), "id", lambda r: r["revenue"])
     assert margins and margins == add([r for p in each("margins") for r in p], "id", lambda r: r["revenue"])
 
@@ -348,7 +626,17 @@ def test_new_empty_warehouse_reports_are_zero(client, traded):
     for path in ["aging?kind=sale", "aging?kind=purchase_bill", "inventory", "margins"]:
         assert report(client, path, butwal) == [], path
     overview = report(client, "summary", butwal)
-    for key in ["cash", "cash_in_hand", "bank", "sales", "net_profit", "receivables", "payables", "inventory_value", "overdue"]:
+    for key in [
+        "cash",
+        "cash_in_hand",
+        "bank",
+        "sales",
+        "net_profit",
+        "receivables",
+        "payables",
+        "inventory_value",
+        "overdue",
+    ]:
         assert overview[key] == "0.00", key
     assert overview["collections"] == overview["supplier_dues"] == overview["history"] == overview["stock_alerts"] == []
     assert overview["checks"] == {"journal_balanced": True, "inventory_reconciled": True}
@@ -378,24 +666,39 @@ def test_scoped_backup_has_only_that_warehouse(client, traded):
     import io
     from openpyxl import load_workbook
     from api.calendar import today
+
     w = traded
     r = client.get(f"/api/v1/exports/workbook?warehouse={w['pkr']}")
     assert r.status_code == 200, r.text
-    assert r.headers["content-disposition"] == f'attachment; filename="Hisaab backup - Test Traders - Pokhara warehouse - {today().isoformat()}.xlsx"'
+    assert (
+        r.headers["content-disposition"]
+        == f'attachment; filename="Hisaab backup - Test Traders - Pokhara warehouse - {today().isoformat()}.xlsx"'
+    )
     book = load_workbook(io.BytesIO(r.content))
     numbers = {row[2] for row in book["Transactions"].iter_rows(min_row=2, values_only=True)}
-    assert w["pkr_sale"]["number"] in numbers and w["ktm_sale"]["number"] not in numbers and w["ktm_old"]["number"] not in numbers
+    assert (
+        w["pkr_sale"]["number"] in numbers
+        and w["ktm_sale"]["number"] not in numbers
+        and w["ktm_old"]["number"] not in numbers
+    )
     with client.app.state.session_factory() as db:
-        debit = sum((x.debit for x in db.scalars(select(m.LedgerLine).where(m.LedgerLine.warehouse_id == w["pkr"]))), D(0))
+        debit = sum(
+            (x.debit for x in db.scalars(select(m.LedgerLine).where(m.LedgerLine.warehouse_id == w["pkr"]))), D(0)
+        )
     journal = list(book["Journal"].iter_rows(min_row=2, values_only=True))
     assert D(str(journal[-1][6])).quantize(D("0.01")) == debit
     receivables = [row[0] for row in book["Receivables"].iter_rows(min_row=2, values_only=True)]
     assert receivables == [w["pkr_sale"]["number"], "Total"]
-    assert ("Warehouse", "Pokhara warehouse") in {tuple(row[:2]) for row in book["About this backup"].iter_rows(values_only=True)}
+    assert ("Warehouse", "Pokhara warehouse") in {
+        tuple(row[:2]) for row in book["About this backup"].iter_rows(values_only=True)
+    }
     stock = {row[2] for row in book["Stock"].iter_rows(min_row=2, values_only=True)} - {None}
     assert stock == {"Pokhara warehouse"}
     # Unscoped keeps the company-only name.
-    assert client.get("/api/v1/exports/workbook").headers["content-disposition"] == f'attachment; filename="Hisaab backup - Test Traders - {today().isoformat()}.xlsx"'
+    assert (
+        client.get("/api/v1/exports/workbook").headers["content-disposition"]
+        == f'attachment; filename="Hisaab backup - Test Traders - {today().isoformat()}.xlsx"'
+    )
 
 
 def test_between_warehouses_account_follows_the_accounting_style(client, traded):
@@ -403,7 +706,15 @@ def test_between_warehouses_account_follows_the_accounting_style(client, traded)
     assert "1900" not in {x["code"] for x in client.get("/api/v1/accounts").json()}
     assert "1900" not in {x["account"] for x in report(client, "trial-balance")}
     assert "1900" not in {x["account"] for x in report(client, "financial-statements")["balance_sheet"]["assets"]}
-    doc = draft(client, {"kind": "journal", "date": w["date"], "warehouse_id": w["pkr"], "entries": [{"account": "1900", "debit": "100"}, {"account": "1000", "credit": "100"}]})
+    doc = draft(
+        client,
+        {
+            "kind": "journal",
+            "date": w["date"],
+            "warehouse_id": w["pkr"],
+            "entries": [{"account": "1900", "debit": "100"}, {"account": "1000", "credit": "100"}],
+        },
+    )
     r = try_post(client, doc["id"])
     assert r.status_code == 422, r.text
     assert r.json()["detail"] == "Choose a valid account and a debit or credit per line"

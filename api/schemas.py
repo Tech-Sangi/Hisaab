@@ -7,7 +7,24 @@ Money = Annotated[Decimal, Field(ge=0, le=Decimal("99999999999"), max_digits=18,
 QUANTITY_MAX = Decimal("999999999")
 Quantity = Annotated[Decimal, Field(gt=0, le=QUANTITY_MAX, max_digits=16, decimal_places=4, allow_inf_nan=False)]
 Role = Literal["Owner", "Accountant", "Sales", "Warehouse", "Viewer"]
-Kind = Literal["sale", "quotation", "purchase_order", "goods_receipt", "purchase_bill", "sale_return", "purchase_return", "receipt", "payment", "expense", "journal", "opening_balance", "opening_stock", "stock_adjustment", "transfer", "cash_transfer"]
+Kind = Literal[
+    "sale",
+    "quotation",
+    "purchase_order",
+    "goods_receipt",
+    "purchase_bill",
+    "sale_return",
+    "purchase_return",
+    "receipt",
+    "payment",
+    "expense",
+    "journal",
+    "opening_balance",
+    "opening_stock",
+    "stock_adjustment",
+    "transfer",
+    "cash_transfer",
+]
 
 
 class Input(BaseModel):
@@ -80,6 +97,7 @@ class PriceTier(Input):
 
 class Pricing(Input):
     """A price rule the invoice form applies; staff can still change the price on the line."""
+
     method: Literal["area", "tiers"]
     area_unit: Literal["sqft", "sqm"] = "sqft"
     tiers: list[PriceTier] = Field(default_factory=list, max_length=20)
@@ -127,6 +145,7 @@ Length = Annotated[Decimal, Field(gt=0, le=Decimal("100000"), max_digits=12, dec
 
 class SizeIn(Input):
     """One size on a line priced by area, e.g. 4 × 4 ft, 2 copies, Rs 20 off."""
+
     width: Length
     height: Length
     dim: Literal["ft", "in", "m", "cm"] = "ft"
@@ -151,8 +170,11 @@ class Item(Input):
         if not self.sizes:
             return self
         from .sizes import FAMILY, size_area
+
         if len({FAMILY[x.dim] for x in self.sizes}) > 1:
-            raise ValueError("Measure every size on a line in the same units: feet and inches, or metres and centimetres")
+            raise ValueError(
+                "Measure every size on a line in the same units: feet and inches, or metres and centimetres"
+            )
         if self.unit != "base":
             raise ValueError("Sizes are priced per square unit, not per pack")
         total, discount = Decimal("0"), Decimal("0")
@@ -166,7 +188,9 @@ class Item(Input):
             discount += size.discount
         # The sizes set the quantity after the field checks ran, so hold it to the same limit here.
         if total > QUANTITY_MAX:
-            raise ValueError(f"These sizes come to {total:,.2f} square units, more than one line can hold ({QUANTITY_MAX:,}). Check the width, height and copies.")
+            raise ValueError(
+                f"These sizes come to {total:,.2f} square units, more than one line can hold ({QUANTITY_MAX:,}). Check the width, height and copies."
+            )
         self.quantity, self.discount = total, discount
         return self
 
@@ -227,6 +251,7 @@ JobStatus = Literal["received", "designing", "printing", "ready", "delivered", "
 
 class JobIn(BaseModel):
     """Set or clear job tracking on a sales order or invoice. Does not touch the books."""
+
     status: JobStatus | None
     delivery_date: date | None = None
 

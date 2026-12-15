@@ -18,6 +18,7 @@ def preview(client, csv):
 
 # Units
 
+
 def test_new_company_starts_with_default_units(client):
     company = client.get("/api/v1/me").json()["company"]
     assert company["units"] == DEFAULT_UNITS
@@ -66,7 +67,13 @@ def test_product_unit_must_be_listed(client):
     assert product(client, unit="kg", pack_unit="crate").status_code == 422
     made = product(client, unit="kg", pack_unit="bag")
     assert made.status_code == 201, made.text
-    assert client.put(f"/api/v1/products/{made.json()['id']}", json={"name": "Floor tile", "sku": made.json()["sku"], "unit": "kgs"}).status_code == 422
+    assert (
+        client.put(
+            f"/api/v1/products/{made.json()['id']}",
+            json={"name": "Floor tile", "sku": made.json()["sku"], "unit": "kgs"},
+        ).status_code
+        == 422
+    )
 
 
 def test_product_without_unit_gets_company_default(client):
@@ -83,6 +90,7 @@ def test_import_checks_units(client):
 
 
 # Automatic SKU
+
 
 def test_blank_sku_gets_next_code_for_category(client):
     first = product(client, category="Tiles")
@@ -106,7 +114,9 @@ def test_sku_prefix_falls_back_for_non_latin_category(client):
 def test_typed_sku_is_kept_and_stays_unique(client):
     assert product(client, sku="MY-CODE").json()["sku"] == "MY-CODE"
     other = product(client, category="Tiles").json()
-    assert client.put(f"/api/v1/products/{other['id']}", json={"name": "Floor tile", "sku": "MY-CODE"}).status_code == 409
+    assert (
+        client.put(f"/api/v1/products/{other['id']}", json={"name": "Floor tile", "sku": "MY-CODE"}).status_code == 409
+    )
 
 
 def test_import_fills_blank_skus(client):
@@ -119,11 +129,14 @@ def test_import_fills_blank_skus(client):
 
 # Category matching
 
+
 def test_category_matches_existing_spelling(client):
     assert product(client, category="Tiles").status_code == 201
     r = product(client, category="  tiles ")
     assert r.json()["category"] == "Tiles"
-    r2 = client.put(f"/api/v1/products/{r.json()['id']}", json={"name": "Floor tile", "sku": r.json()["sku"], "category": "TILES"})
+    r2 = client.put(
+        f"/api/v1/products/{r.json()['id']}", json={"name": "Floor tile", "sku": r.json()["sku"], "category": "TILES"}
+    )
     assert r2.status_code == 200 and r2.json()["category"] == "Tiles"
     assert product(client, category=" Bath fittings ").json()["category"] == "Bath fittings"
 
@@ -136,15 +149,18 @@ def test_import_matches_category(client):
 
 # Migration 012
 
+
 def test_migration_lists_units_products_already_use(client):
     import importlib
     import sqlalchemy as sa
+
     migration = importlib.import_module("migrations.versions.012_company_units")
     made = [product(client, unit=u, pack_unit="carton").json()["id"] for u in ("kg", "bag")]
     with client.app.state.engine.begin() as conn:
         # Back to the shape before the list: free-text units, some spelled differently.
         from alembic.runtime.migration import MigrationContext
         from alembic.operations import Operations
+
         with Operations.context(MigrationContext.configure(conn)) as op:
             op.drop_column("tenants", "units")
             op.add_column("tenants", sa.Column("units", sa.JSON(), nullable=True))
@@ -153,7 +169,7 @@ def test_migration_lists_units_products_already_use(client):
         migration.backfill(conn)
     company = client.get("/api/v1/me").json()["company"]
     assert company["units"] == migration.STANDARD_UNITS + ["Crate", "tin"]
-    assert company["units"][:len(DEFAULT_UNITS)] == DEFAULT_UNITS
+    assert company["units"][: len(DEFAULT_UNITS)] == DEFAULT_UNITS
     listed = {p["id"]: p for p in client.get("/api/v1/products").json()}
     assert (listed[made[0]]["unit"], listed[made[1]]["unit"], listed[made[1]]["pack_unit"]) == ("kg", "tin", "Crate")
     # The list as migrated saves again unchanged.

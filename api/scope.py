@@ -5,6 +5,7 @@ Staff (Sales, Warehouse, Viewer) with an assigned warehouse see only that one: a
 they ask for is ignored, and another warehouse's document answers 404, like another company's.
 A user without an assigned warehouse sees all of them, whatever the role.
 """
+
 from fastapi import HTTPException
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import object_session
@@ -42,8 +43,10 @@ def visible(user, doc) -> bool:
 
 def document_filter(warehouse_id):
     """Documents of one warehouse, including transfers arriving there."""
-    return or_(m.Document.warehouse_id == warehouse_id,
-               and_(m.Document.kind.in_(TRANSFERS), m.Document.payload["destination_id"].as_string() == warehouse_id))
+    return or_(
+        m.Document.warehouse_id == warehouse_id,
+        and_(m.Document.kind.in_(TRANSFERS), m.Document.payload["destination_id"].as_string() == warehouse_id),
+    )
 
 
 def readable(db, user, doc_id):
@@ -94,14 +97,21 @@ def assignable(db, tenant_id, warehouse_id):
 
 
 def warehouse_list(db, tenant_id):
-    return [{"id": x.id, "name": x.name} for x in db.scalars(select(m.Warehouse).where(m.Warehouse.tenant_id == tenant_id).order_by(m.Warehouse.name))]
+    return [
+        {"id": x.id, "name": x.name}
+        for x in db.scalars(select(m.Warehouse).where(m.Warehouse.tenant_id == tenant_id).order_by(m.Warehouse.name))
+    ]
 
 
 def backfill_notice(db, user):
     """For the Owner, once: how many older entries the upgrade put in the first warehouse. None when dismissed or nothing was guessed."""
     if user.role != "Owner":
         return None
-    rows = db.scalars(select(m.Audit).where(m.Audit.tenant_id == user.tenant_id, m.Audit.action.in_(NOTICE_ACTIONS)).order_by(m.Audit.created_at.desc())).all()
+    rows = db.scalars(
+        select(m.Audit)
+        .where(m.Audit.tenant_id == user.tenant_id, m.Audit.action.in_(NOTICE_ACTIONS))
+        .order_by(m.Audit.created_at.desc())
+    ).all()
     if not rows or rows[0].action != "warehouse.backfill":
         return None
     first = rows[0].details or {}

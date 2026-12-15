@@ -9,6 +9,7 @@ Tests pass an outbox list instead, and every message is appended to it.
 Sending runs after the HTTP response (a background task), so a slow or failing provider
 never delays the page or reveals whether an account exists. Failures are logged.
 """
+
 import html
 import logging
 import re
@@ -33,11 +34,15 @@ def as_html(body: str) -> str:
         text = html.escape(block).replace("\n", "<br>")
         text = re.sub(r"(https?://[^\s<]+)", r'<a href="\1" style="color:#1f5f41;font-weight:600">\1</a>', text)
         paragraphs.append(f'<p style="margin:0 0 16px">{text}</p>')
-    return ('<div style="font-family:Segoe UI,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;'
-            f'color:#163a2b;max-width:520px">{"".join(paragraphs)}</div>')
+    return (
+        '<div style="font-family:Segoe UI,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;'
+        f'color:#163a2b;max-width:520px">{"".join(paragraphs)}</div>'
+    )
 
 
-def send_resend(to: str, subject: str, body: str, transport: httpx.BaseTransport | None = None, sleep=time.sleep) -> None:
+def send_resend(
+    to: str, subject: str, body: str, transport: httpx.BaseTransport | None = None, sleep=time.sleep
+) -> None:
     payload = {"from": settings.mail_from, "to": [to], "subject": subject, "text": body, "html": as_html(body)}
     # One key for every attempt, so a retry after a lost response can't send the email twice.
     headers = {"Authorization": f"Bearer {settings.resend_api_key}", "Idempotency-Key": str(uuid.uuid4())}

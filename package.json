@@ -9,7 +9,9 @@
     "vercel-build": "node scripts/vercel-build.mjs",
     "preview": "vite preview --host 127.0.0.1 --port 4188",
     "test": "playwright test",
-    "api:types": "node scripts/generate-types.mjs"
+    "api:types": "node scripts/generate-types.mjs",
+    "format": "prettier --write \"web/**/*.{ts,tsx,css}\" \"e2e/**/*.ts\" \"*.ts\" && ruff format api tests scripts migrations",
+    "format:check": "prettier --check \"web/**/*.{ts,tsx,css}\" \"e2e/**/*.ts\" \"*.ts\" && ruff format --check api tests scripts migrations"
   },
   "dependencies": {
     "@fontsource-variable/anek-devanagari": "^5.3.1",
@@ -27,6 +29,7 @@
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^4.4.0",
     "openapi-typescript": "^7.8.0",
+    "prettier": "3.10.3",
     "typescript": "~5.9.3",
     "vite": "^6.3.0"
   }
