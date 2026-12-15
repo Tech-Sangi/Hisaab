@@ -129,6 +129,14 @@ def deploy(region, env_name, stack, artifacts, params, overrides, plan):
     return {o["OutputKey"]: o["OutputValue"] for o in outputs}
 
 
+def stack_outputs(region, stack):
+    try:
+        stacks = aws(region, "cloudformation", "describe-stacks", "--stack-name", stack)["Stacks"]
+    except SystemExit:
+        return None  # not created yet
+    return {o["OutputKey"]: o["OutputValue"] for o in stacks[0].get("Outputs", [])} or None
+
+
 def upload_site(region, out):
     bucket = out["SiteBucketName"]
     # Hashed files never change, so browsers may keep them for a year; index.html is always re-checked.
@@ -176,7 +184,14 @@ def main(argv=None):
     if not args.plan:
         # Migrations need a direct or session connection; the API uses the transaction pooler.
         migrate(params.get("MIGRATION_DATABASE_URL") or params["DATABASE_URL"])
-    out = deploy(args.region, args.env, stack, artifacts, params, args.set, args.plan)
+    overrides = list(args.set)
+    current = stack_outputs(args.region, stack)
+    if current and not any(o.startswith("AppUrl=") for o in overrides):
+        overrides.append(f"AppUrl={current['SiteUrl']}")  # links in emails point at the site
+    out = deploy(args.region, args.env, stack, artifacts, params, overrides, args.plan)
+    if out and not current and not any(o.startswith("AppUrl=") for o in overrides):
+        # First deploy: the site's address only exists now, so set it with a quick second pass.
+        out = deploy(args.region, args.env, stack, artifacts, params, overrides + [f"AppUrl={out['SiteUrl']}"], False)
     if out:
         upload_site(args.region, out)
         print(f"\nDeployed {stack}: {out['SiteUrl']}")
