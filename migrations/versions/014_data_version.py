@@ -13,6 +13,9 @@ depends_on = None
 
 
 def upgrade():
+    # Safe to run again: a database built from the models (tests, CI) already has the column.
+    if "data_version" in {c["name"] for c in sa.inspect(op.get_bind()).get_columns("tenants")}:
+        return
     op.add_column("tenants", sa.Column("data_version", sa.Integer(), nullable=False, server_default="0"))
 
 
