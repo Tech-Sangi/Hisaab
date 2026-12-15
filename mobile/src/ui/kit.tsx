@@ -59,7 +59,7 @@ export function Card({ children, style, onPress, accessibilityLabel, tone }: { c
   const { colors, scheme } = useSession();
   const bg = tone === 'forest' ? colors.forest : tone === 'mint' ? colors.mint : colors.card;
   const outline = scheme === 'dark' && tone !== 'forest';
-  const base: ViewStyle = { backgroundColor: bg, borderRadius: radius.lg, padding: space.lg, borderWidth: outline ? StyleSheet.hairlineWidth : 0, borderColor: colors.rule2, gap: space.sm };
+  const base: ViewStyle = { backgroundColor: bg, borderRadius: radius.lg, borderCurve: 'continuous', padding: space.lg, borderWidth: outline ? StyleSheet.hairlineWidth : 0, borderColor: colors.rule2, gap: space.sm };
   if (!onPress) return <View style={[base, style]}>{children}</View>;
   return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={onPress} style={({ pressed }) => [base, pressed && { backgroundColor: tone === 'forest' ? colors.forestPressed : colors.paper3 }, style]}>{children}</Pressable>;
 }
@@ -96,7 +96,7 @@ export function Field({ label, hint, error, right, prefix, style, ref, ...input 
   const [focused, setFocused] = useState(false);
   return <View style={{ gap: space.xs }}>
     <Txt size="small" weight="medium" color={colors.ink2}>{label}</Txt>
-    <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 52, borderRadius: radius.md, borderWidth: focused ? 2 : 1, borderColor: error ? colors.error : focused ? colors.forest : colors.rule2, backgroundColor: input.editable === false ? colors.paper3 : colors.card, paddingHorizontal: focused ? space.md - 1 : space.md }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 52, borderRadius: radius.md, borderCurve: 'continuous', borderWidth: focused ? 2 : 1, borderColor: error ? colors.error : focused ? colors.forest : colors.rule2, backgroundColor: input.editable === false ? colors.paper3 : colors.card, paddingHorizontal: focused ? space.md - 1 : space.md }}>
       {prefix ? <Txt color={colors.muted} style={{ marginRight: space.xs }}>{prefix}</Txt> : null}
       <TextInput ref={ref} accessibilityLabel={label} placeholderTextColor={colors.muted} {...input}
         onFocus={e => { setFocused(true); input.onFocus?.(e); }} onBlur={e => { setFocused(false); input.onBlur?.(e); }}
@@ -148,7 +148,7 @@ export function Select({ label, value, options, onChange, placeholder, hint, err
   return <View style={{ gap: space.xs }}>
     <Txt size="small" weight="medium" color={colors.ink2}>{label}</Txt>
     <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${chosen?.label ?? placeholder ?? ''}`} accessibilityState={{ disabled }} disabled={disabled} onPress={() => { setQ(''); setOpen(true); }}
-      style={{ minHeight: 52, borderRadius: radius.md, borderWidth: 1, borderColor: error ? colors.error : colors.rule2, backgroundColor: disabled ? colors.paper3 : colors.card, paddingHorizontal: space.md, flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+      style={{ minHeight: 52, borderRadius: radius.md, borderCurve: 'continuous', borderWidth: 1, borderColor: error ? colors.error : colors.rule2, backgroundColor: disabled ? colors.paper3 : colors.card, paddingHorizontal: space.md, flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
       <View style={{ flex: 1 }}>
         <Txt color={chosen ? colors.ink : colors.muted} numberOfLines={1}>{chosen?.label ?? placeholder ?? t('Choose', 'छान्नुहोस्')}</Txt>
         {chosen?.detail ? <Txt size="tiny" color={colors.muted} numberOfLines={1}>{chosen.detail}</Txt> : null}
@@ -172,10 +172,10 @@ export function Select({ label, value, options, onChange, placeholder, hint, err
 
 export function SearchBox({ value, onChange, placeholder, autoFocus }: { value: string; onChange: (v: string) => void; placeholder: string; autoFocus?: boolean }) {
   const { colors, language, t } = useSession();
-  return <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 48, borderRadius: radius.md, backgroundColor: colors.paper3, paddingHorizontal: space.md }}>
+  return <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 48, borderRadius: radius.md, borderCurve: 'continuous', backgroundColor: colors.paper3, paddingHorizontal: space.md }}>
     <Search size={18} color={colors.muted}/>
     <TextInput value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={colors.muted} autoFocus={autoFocus} autoCorrect={false} returnKeyType="search" accessibilityLabel={placeholder}
-      style={{ flex: 1, fontFamily: fonts[language].regular, fontSize: 16, color: colors.ink, minHeight: 44 }}/>
+      style={{ flex: 1, fontFamily: fonts[language].regular, fontSize: 16, color: colors.ink, minHeight: 44, outlineWidth: 0 }}/>
     {!!value && <Pressable accessibilityRole="button" accessibilityLabel={t('Clear search', 'खोज हटाउनुहोस्')} hitSlop={8} onPress={() => onChange('')}><X size={18} color={colors.muted}/></Pressable>}
   </View>;
 }
@@ -185,7 +185,7 @@ export function Segmented<T extends string>({ value, options, onChange, label }:
   const { colors } = useSession();
   return <View style={{ gap: space.xs }}>
     {label ? <Txt size="small" weight="medium" color={colors.ink2}>{label}</Txt> : null}
-    <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', backgroundColor: colors.paper3, borderRadius: radius.md, padding: 3, gap: 3 }}>
+    <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', backgroundColor: colors.paper3, borderRadius: radius.md, borderCurve: 'continuous', padding: 3, gap: 3 }}>
       {options.map(o => <Pressable key={o.value} accessibilityRole="radio" accessibilityState={{ checked: o.value === value }} onPress={() => { Haptics.selectionAsync().catch(() => undefined); onChange(o.value); }}
         style={{ flex: 1, minHeight: 44, borderRadius: radius.sm + 2, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xs, backgroundColor: o.value === value ? colors.card : 'transparent', borderWidth: o.value === value ? StyleSheet.hairlineWidth : 0, borderColor: colors.rule2 }}>
         <Txt size="small" weight={o.value === value ? 'bold' : 'medium'} color={o.value === value ? colors.ink : colors.muted} center numberOfLines={2}>{o.label}</Txt>
@@ -203,16 +203,16 @@ export function SwitchRow({ label, value, onChange, hint, disabled }: { label: s
 }
 
 /* One line in a list: title, detail, a figure on the right, and a chevron when it opens something. */
-export function Row({ title, detail, right, rightDetail, onPress, icon, last, accessibilityLabel, tone }: {
-  title: string; detail?: string; right?: string; rightDetail?: string; onPress?: () => void; icon?: ReactNode; last?: boolean; accessibilityLabel?: string; tone?: 'error' | 'success' | 'warning';
+export function Row({ title, detail, right, rightDetail, onPress, icon, last, accessibilityLabel, tone, detailLines = 1 }: {
+  title: string; detail?: string; detailLines?: number; right?: string; rightDetail?: string; onPress?: () => void; icon?: ReactNode; last?: boolean; accessibilityLabel?: string; tone?: 'error' | 'success' | 'warning';
 }) {
   const { colors } = useSession();
   const toneColor = tone === 'error' ? colors.error : tone === 'success' ? colors.success : tone === 'warning' ? colors.warning : colors.ink;
   const inner = <>
     {icon}
     <View style={{ flex: 1, gap: 1 }}>
-      <Txt weight="semibold" numberOfLines={1}>{title}</Txt>
-      {detail ? <Txt size="small" color={colors.muted} numberOfLines={1}>{detail}</Txt> : null}
+      <Txt weight="semibold" numberOfLines={2}>{title}</Txt>
+      {detail ? <Txt size="small" color={colors.muted} numberOfLines={detailLines}>{detail}</Txt> : null}
     </View>
     {(right || rightDetail) && <View style={{ alignItems: 'flex-end', gap: 1, maxWidth: '45%' }}>
       {right ? <Txt weight="bold" numeric color={toneColor} numberOfLines={1}>{right}</Txt> : null}
@@ -251,7 +251,7 @@ export function Notice({ children, tone = 'info' }: { children: ReactNode; tone?
   const { colors } = useSession();
   const [fg, bg] = tone === 'success' ? [colors.success, colors.successBg] : tone === 'warning' ? [colors.warning, colors.warningBg] : tone === 'error' ? [colors.error, colors.errorBg] : [colors.ink2, colors.mint];
   const Icon = tone === 'success' ? Check : tone === 'info' ? Info : AlertTriangle;
-  return <View accessibilityRole={tone === 'error' ? 'alert' : undefined} style={{ flexDirection: 'row', gap: space.sm, backgroundColor: bg, borderRadius: radius.md, padding: space.md, alignItems: 'flex-start' }}>
+  return <View accessibilityRole={tone === 'error' ? 'alert' : undefined} style={{ flexDirection: 'row', gap: space.sm, backgroundColor: bg, borderRadius: radius.md, borderCurve: 'continuous', padding: space.md, alignItems: 'flex-start' }}>
     <Icon size={18} color={fg} style={{ marginTop: 2 }}/>
     <View style={{ flex: 1 }}>{typeof children === 'string' ? <Txt size="small" color={tone === 'info' ? colors.ink2 : fg}>{children}</Txt> : children}</View>
   </View>;
@@ -288,7 +288,7 @@ export function QueryView<T>({ query, children, loading }: { query: UseQueryResu
 export function Skeleton({ rows = 4 }: { rows?: number }) {
   const { colors, t } = useSession();
   return <View accessibilityLabel={t('Loading', 'लोड हुँदैछ')} accessibilityRole="progressbar" style={{ gap: space.md }}>
-    {Array.from({ length: rows }).map((_, i) => <View key={i} style={{ height: i === 0 ? 92 : 56, borderRadius: radius.lg, backgroundColor: colors.paper3, opacity: 1 - i * 0.15 }}/>)}
+    {Array.from({ length: rows }).map((_, i) => <View key={i} style={{ height: i === 0 ? 92 : 56, borderRadius: radius.lg, borderCurve: 'continuous', backgroundColor: colors.paper3, opacity: 1 - i * 0.15 }}/>)}
   </View>;
 }
 

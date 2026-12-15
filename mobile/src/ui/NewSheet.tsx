@@ -38,7 +38,7 @@ export function NewSheet({ visible, onClose }: { visible: boolean; onClose: () =
               const I = icons[k] ?? FileText;
               const lead = i === 0 && k === 'sale';
               return <Pressable key={k} accessibilityRole="button" onPress={() => go(`/new/${k}`)}
-                style={({ pressed }) => ({ width: lead ? '100%' : '48.5%', minHeight: lead ? 64 : 58, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.md, borderRadius: radius.md, backgroundColor: lead ? colors.forest : colors.card, borderWidth: lead ? 0 : 1, borderColor: colors.rule2, opacity: pressed ? 0.85 : 1 })}>
+                style={({ pressed }) => ({ width: lead ? '100%' : '48.5%', minHeight: lead ? 64 : 58, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.md, borderRadius: radius.md, borderCurve: 'continuous', backgroundColor: lead ? (pressed ? colors.forestPressed : colors.forest) : (pressed ? colors.rule2 : colors.paper3) })}>
                 <I size={lead ? 24 : 20} color={lead ? colors.stamp : colors.forest}/>
                 <Txt weight={lead ? 'bold' : 'semibold'} size={lead ? 'heading' : 'small'} color={lead ? colors.onForest : colors.ink} style={{ flex: 1 }} numberOfLines={2}>{label(k)}</Txt>
               </Pressable>;
@@ -46,7 +46,7 @@ export function NewSheet({ visible, onClose }: { visible: boolean; onClose: () =
           </View>
         </View>;
       })}
-      {canAddContact && <Pressable accessibilityRole="button" onPress={() => go('/contacts/edit')} style={({ pressed }) => ({ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.md, borderRadius: radius.md, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.rule2, opacity: pressed ? 0.7 : 1 })}>
+      {canAddContact && <Pressable accessibilityRole="button" onPress={() => go('/contacts/edit')} style={({ pressed }) => ({ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.md, borderRadius: radius.md, borderCurve: 'continuous', backgroundColor: pressed ? colors.rule2 : colors.paper3 })}>
         <UserPlus size={20} color={colors.forest}/><Txt weight="semibold" size="small">{t('Add a customer or supplier', 'ग्राहक वा आपूर्तिकर्ता थप्नुहोस्')}</Txt>
       </Pressable>}
     </ScrollView>

@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { Plus } from 'lucide-react-native';
 import type { Contact } from '../../../lib/api';
 import { useApp, useData } from '../../../lib/session';
-import { Button, Chip, ChipRow, Empty, Header, QueryView, Screen, SearchBox, Segmented, useDebounced } from '../../../ui/kit';
+import { Button, Chip, ChipRow, Empty, Header, IconButton, QueryView, Screen, SearchBox, Segmented, useDebounced } from '../../../ui/kit';
 import { space } from '../../../ui/theme';
 import { ContactRow } from '../../../features/contacts/ContactRow';
 import { canAddContact } from '../../../features/contacts/model';
@@ -31,8 +31,8 @@ export default function Contacts() {
   }, [query.data, kind, search, sort]);
 
   const add = canAddContact(me)
-    ? <Button small title={t('Add contact', 'सम्पर्क थप्नुहोस्')} icon={<Plus size={18} color={colors.onForest}/>}
-        onPress={() => router.push(salesOnly || kind !== 'supplier' ? '/contacts/edit' : '/contacts/edit?kind=supplier')}/>
+    ? <IconButton label={t('Add a customer or supplier', 'ग्राहक वा आपूर्तिकर्ता थप्नुहोस्')}
+        onPress={() => router.push(salesOnly || kind !== 'supplier' ? '/contacts/edit' : '/contacts/edit?kind=supplier')}><Plus size={24} color={colors.forest}/></IconButton>
     : undefined;
 
   return <>

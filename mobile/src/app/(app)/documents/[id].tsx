@@ -85,10 +85,10 @@ export default function DocumentDetail() {
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', paddingTop: space.xs }}>
               <Txt weight="bold">{doc.status === 'draft' ? t('Estimated total', 'अनुमानित जम्मा') : t('Total', 'जम्मा')}</Txt>
               <View style={{ borderBottomWidth: 3, borderBottomColor: colors.ink, borderStyle: 'solid', paddingBottom: 1 }}>
-                <Txt numeric size="title" weight="heavy">{npr(total)}</Txt>
+                <Txt numeric selectable size="title" weight="heavy">{npr(total)}</Txt>
               </View>
             </View>
-            {owed > 0 && <Pair label={t('Still due', 'बाँकी')}><Txt numeric weight="bold" color={state === 'overdue' ? colors.error : colors.ink}>{npr(owed)}</Txt></Pair>}
+            {owed > 0 && <Pair label={t('Still due', 'बाँकी')}><Txt numeric selectable weight="bold" color={state === 'overdue' ? colors.error : colors.ink}>{npr(owed)}</Txt></Pair>}
             {doc.due_date && owed > 0 && <Pair label={t('Due date', 'भुक्तानी मिति')}><DateText value={doc.due_date} size="small" weight="semibold"/></Pair>}
             {kind === 'cash_transfer' && <>
               <Pair label={t('From', 'बाट')} value={`${me.warehouses.find(w => w.id === doc.warehouse_id)?.name ?? '—'}, ${doc.payload.from_account === '1010' ? t('bank', 'बैंक') : t('cash', 'नगद')}`}/>

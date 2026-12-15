@@ -166,7 +166,7 @@ export function AgingReport({ kind, end }: { kind: 'sale' | 'purchase_bill'; end
         {groups.map(g => {
           const expanded = open === g.bucket || groups.length === 1;
           return <View key={g.bucket}>
-            <Line name={bucketLabel(g.bucket)} detail={t(`${g.rows.length} invoices`, `${g.rows.length} बीजक`)} amount={sum(g.rows)} onPress={groups.length > 1 ? () => setOpen(expanded ? null : g.bucket) : undefined}/>
+            <Line name={bucketLabel(g.bucket)} detail={t(`${g.rows.length} ${g.rows.length === 1 ? 'invoice' : 'invoices'}`, `${g.rows.length} बीजक`)} amount={sum(g.rows)} onPress={groups.length > 1 ? () => setOpen(expanded ? null : g.bucket) : undefined}/>
             {expanded && <View style={{ paddingLeft: space.md }}>{g.rows.map(x => <AgingLine key={x.id} row={x}/>)}</View>}
           </View>;
         })}
