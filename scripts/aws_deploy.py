@@ -7,7 +7,7 @@ Order, so new code never meets an old schema and a failure keeps the old version
 1. build the React site (npm run build) and the Lambda package (Linux arm64 wheels, Python 3.12)
 2. run `alembic upgrade head` against the environment's database (from SSM, never printed)
 3. `aws cloudformation package` + `deploy` the stack
-4. upload the site to its S3 bucket and clear CloudFront's copy of index.html
+4. upload the site to its S3 bucket and clear CloudFront's cached pages
 
 Needs the AWS CLI signed in, Node and Python. Secrets come from SSM Parameter Store under
 /hisaab/<env>/ (DATABASE_URL, ORIGIN_SECRET, AUTH_CHALLENGE_SECRET, ...); docs/aws.md says how
@@ -62,7 +62,9 @@ def parameters(region, env_name):
             return found
 
 
-def build_site():
+def build_site(env_name):
+    # Only production may be indexed; staging and previews tell search engines to stay away.
+    os.environ["HISAAB_NOINDEX"] = "0" if env_name == "production" else "1"
     run("npm", "ci", "--no-audit", "--no-fund")
     run("npm", "run", "build")
 
@@ -211,16 +213,14 @@ def stack_outputs(region, stack):
 
 def upload_site(region, out):
     bucket = out["SiteBucketName"]
-    # Hashed files never change, so browsers may keep them for a year; index.html is always re-checked.
+    # Hashed files under assets/ never change, so browsers may keep them for a year.
+    # Pages, sitemap, robots.txt, llms.txt and screenshots are always re-checked.
     run(
         "aws",
         "s3",
         "sync",
-        "dist",
-        f"s3://{bucket}",
-        "--delete",
-        "--exclude",
-        "index.html",
+        "dist/assets",
+        f"s3://{bucket}/assets",
         "--cache-control",
         "public,max-age=31536000,immutable",
         "--region",
@@ -230,9 +230,12 @@ def upload_site(region, out):
     run(
         "aws",
         "s3",
-        "cp",
-        "dist/index.html",
-        f"s3://{bucket}/index.html",
+        "sync",
+        "dist",
+        f"s3://{bucket}",
+        "--delete",
+        "--exclude",
+        "assets/*",
         "--cache-control",
         "no-cache",
         "--region",
@@ -246,8 +249,7 @@ def upload_site(region, out):
         "--distribution-id",
         out["DistributionId"],
         "--paths",
-        "/index.html",
-        "/",
+        "/*",
     )
 
 
@@ -278,7 +280,7 @@ def main(argv=None):
         )
 
     if not args.skip_build:
-        build_site()
+        build_site(args.env)
         build_lambda()
     if args.env != "production" and any(
         uses_production_database(params[k]) for k in ("DATABASE_URL", "MIGRATION_DATABASE_URL") if k in params

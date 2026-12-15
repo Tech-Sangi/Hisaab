@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5188",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && vite build --ssr web/site-server.tsx --outDir build/ssr && node scripts/prerender.mjs",
     "vercel-build": "node scripts/vercel-build.mjs",
     "preview": "vite preview --host 127.0.0.1 --port 4188",
     "test": "playwright test",

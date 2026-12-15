@@ -10,6 +10,8 @@
       <script>
       // Set the theme before first paint. Light unless the person chose dark, or chose to match the device.
       try { var saved = localStorage.getItem('hisaab.theme'); document.documentElement.dataset.theme = saved === 'dark' || (saved === 'system' && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light'; } catch (e) {}
+      // Signed in: "/" will open the dashboard, so hide any pre-rendered home page and show the splash.
+      if (/(^|; )hisaab_signed_in=1/.test(document.cookie)) document.documentElement.dataset.app = '1';
     </script>
   </head>
   <body>

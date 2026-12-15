@@ -184,19 +184,25 @@ Resources:
         SigningBehavior: always
         SigningProtocol: sigv4
 
-  # Client-side routes (/sales, /documents/123) get index.html; files and /api/* are untouched.
+  # Pre-rendered public pages (/pricing, /features/jobs) get their own index.html; app routes (/sales,
+  # /documents/123) get the app shell, app.html; files and /api/* are untouched.
   # A distribution-wide 404 -> index.html error page would also swallow the API's own 404s.
   SpaRewrite:
     Type: AWS::CloudFront::Function
     Properties:
       Name: !Sub hisaab-${EnvName}-spa
       AutoPublish: true
-      FunctionConfig: {Comment: Serve index.html for app routes, Runtime: cloudfront-js-2.0}
+      FunctionConfig: {Comment: Serve public pages and the app shell, Runtime: cloudfront-js-2.0}
       FunctionCode: |
         function handler(event) {
           var request = event.request;
           var last = request.uri.split('/').pop();
-          if (last.indexOf('.') === -1) { request.uri = '/index.html'; }
+          var pages = ['/', '/features', '/features/billing', '/features/stock', '/features/purchases', '/features/collections', '/features/jobs', '/features/reports', '/features/nepali', '/features/team', '/pricing', '/about', '/contact', '/faq', '/security', '/privacy', '/terms'];
+          var uri = request.uri.length > 1 ? request.uri.replace(/\/$/, '') : '/';
+          if (last.indexOf('.') !== -1) { return request; }
+          if (uri === '/') { request.uri = '/index.html'; }
+          else if (pages.indexOf(uri) !== -1) { request.uri = uri + '/index.html'; }
+          else { request.uri = '/app.html'; }
           return request;
         }
 
@@ -209,7 +215,7 @@ Resources:
         SecurityHeadersConfig:
           ContentSecurityPolicy:
             Override: true
-            ContentSecurityPolicy: "default-src 'self'; script-src 'self' 'sha256-P9FFWB+3F10mmO45bfdYZ4VOIxeJQxdyz2EL1Gg9btM='; style-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+            ContentSecurityPolicy: "default-src 'self'; script-src 'self' 'sha256-R/16sdGxBjysUujRcTptNO00U/aGj5xEwcMOAzKm4RM='; style-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
           FrameOptions: {FrameOption: DENY, Override: true}
           ContentTypeOptions: {Override: true}
           ReferrerPolicy: {ReferrerPolicy: same-origin, Override: true}

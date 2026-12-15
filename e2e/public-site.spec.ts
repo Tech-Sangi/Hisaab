@@ -51,3 +51,37 @@ test('light mode is the default, even on a device set to dark', async ({ page })
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 });
+
+test('public pages open straight away, without the workspace splash', async ({ page }) => {
+  for (const [path, heading] of [
+    ['/pricing', 'Plans and pricing'],
+    ['/about', 'From the bahi-khata to books that balance themselves'],
+    ['/contact', 'Talk to us'],
+    ['/faq', 'Questions and answers'],
+    ['/security', 'How Hisaab protects your books'],
+    ['/privacy', 'Privacy policy'],
+    ['/terms', 'Terms of use'],
+  ]) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(heading);
+    await expect(page.getByText('Opening your workspace…')).toHaveCount(0);
+    await expect(page).toHaveTitle(/Hisaab/);
+  }
+});
+
+test('pricing switches between monthly and yearly', async ({ page }) => {
+  await page.goto('/pricing');
+  const basic = page.locator('.site-plan', { has: page.getByRole('heading', { name: 'Basic' }) });
+  await expect(basic.locator('.site-price')).toContainText('NPR 1,500');
+  await expect(basic.locator('.site-price')).toContainText('per month');
+  await page.getByRole('button', { name: /Yearly/ }).click();
+  await expect(basic.locator('.site-price')).toContainText('NPR 15,000');
+  await expect(basic.locator('.site-price')).toContainText('per year');
+});
+
+test('a landing-page question opens its answer on the FAQ page', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('.site-qlist a').first().click();
+  await expect(page).toHaveURL(/\/faq#/);
+  await expect(page.locator('.site-faq details[open]')).toHaveCount(1);
+});

@@ -9,6 +9,7 @@ import { BackupProvider } from './backup';
 import '@fontsource-variable/plus-jakarta-sans/index.css';
 import '@fontsource-variable/anek-devanagari/standard.css';
 import './style.css';
+import './site.css';
 import { pages } from './shell/routes';
 import { ResetPassword, SignIn } from './shell/auth';
 import { Shell } from './shell/Shell';
@@ -34,27 +35,33 @@ class Boundary extends Component<{ children: ReactNode }, { error: boolean }> {
   }
 }
 
-// Public pages (landing, features). Their own chunk, so the signed-in app never downloads them.
-const site = () => import('./site');
-const Landing = lazy(() => site().then(m => ({ default: m.Landing })));
-const FeaturesIndex = lazy(() => site().then(m => ({ default: m.FeaturesIndex })));
-const FeaturePage = lazy(() => site().then(m => ({ default: m.FeaturePage })));
+// Public pages (landing, features, pricing, company, legal). Their own chunk, so the signed-in app never downloads them.
+const PublicRoutes = lazy(() => import('./site').then(m => ({ default: m.PublicRoutes })));
+const PUBLIC = new Set(['/', '/features', '/pricing', '/about', '/contact', '/faq', '/security', '/privacy', '/terms']);
+const isPublic = (path: string) => PUBLIC.has(path) || path.startsWith('/features/');
+
+// Set by the server at sign-in (not secret, not HttpOnly) so "/" can open the dashboard without first showing the landing page.
+const HINT = 'hisaab_signed_in';
+const hinted = () => document.cookie.split('; ').some(c => c === HINT + '=1');
+const clearHint = () => {
+  document.cookie = HINT + '=; Max-Age=0; path=/';
+  document.documentElement.removeAttribute('data-app');
+};
 
 function PublicSite({ signedIn }: { signedIn: boolean }) {
   return (
-    <Suspense
-      fallback={
-        <div className="startup">
-          <img src="/hisaab.svg" width="52" height="52" alt="Hisaab" />
-        </div>
-      }
-    >
-      <Routes>
-        <Route path="/" element={<Landing signedIn={signedIn} />} />
-        <Route path="/features" element={<FeaturesIndex signedIn={signedIn} />} />
-        <Route path="/features/:slug" element={<FeaturePage signedIn={signedIn} />} />
-      </Routes>
+    <Suspense fallback={null}>
+      <PublicRoutes signedIn={signedIn} />
     </Suspense>
+  );
+}
+
+function Splash() {
+  return (
+    <div className="startup">
+      <img src="/hisaab.svg" width="52" height="52" alt="Hisaab" />
+      <p>Opening your workspace…</p>
+    </div>
   );
 }
 
@@ -62,7 +69,6 @@ function App() {
   const [expired, setExpired] = useState(false);
   const path = useLocation().pathname;
   const resetting = path === '/reset-password';
-  const featurePage = path === '/features' || path.startsWith('/features/');
   const session = useQuery({ queryKey: ['me'], queryFn: () => api<Me>('/me'), retry: false, staleTime: Infinity });
   useEffect(() => {
     const onExpire = () => {
@@ -79,20 +85,19 @@ function App() {
       window.removeEventListener('hisaab:signed-in', signedIn);
     };
   }, []);
+  const unauthorised = session.error instanceof ApiError && session.error.status === 401;
+  useEffect(() => {
+    if (unauthorised) clearHint();
+  }, [unauthorised]);
   if (resetting) return <ResetPassword />;
   if (expired) return <SignIn expired />;
-  if (featurePage) return <PublicSite signedIn={!!session.data} />;
-  if (session.isPending)
-    return (
-      <div className="startup">
-        <img src="/hisaab.svg" width="52" height="52" alt="Hisaab" />
-        <p>Opening your workspace…</p>
-      </div>
-    );
+  // Public pages never wait for the session. "/" becomes the dashboard once a signed-in session is confirmed.
+  if (isPublic(path) && path !== '/') return <PublicSite signedIn={!!session.data} />;
+  if (path === '/' && (unauthorised || (session.isPending && !hinted()))) return <PublicSite signedIn={false} />;
+  if (session.isPending) return <Splash />;
   if (session.isError) {
     // Signed out: the home address shows the landing page; /login and any app address show sign-in.
-    if (session.error instanceof ApiError && session.error.status === 401)
-      return path === '/' ? <PublicSite signedIn={false} /> : <SignIn expired={expired} />;
+    if (unauthorised) return <SignIn expired={expired} />;
     return (
       <div className="startup">
         <h1>Couldn’t connect to Hisaab</h1>

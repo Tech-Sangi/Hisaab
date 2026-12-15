@@ -23,7 +23,7 @@ logger = logging.getLogger("hisaab")
 # the pages itself; tests/test_hardening.py keeps the two copies identical. The sha256 is the theme
 # script inside index.html: change that script and its hash must change with it.
 PAGE_HEADERS = {
-    "Content-Security-Policy": "default-src 'self'; script-src 'self' 'sha256-P9FFWB+3F10mmO45bfdYZ4VOIxeJQxdyz2EL1Gg9btM='; style-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+    "Content-Security-Policy": "default-src 'self'; script-src 'self' 'sha256-R/16sdGxBjysUujRcTptNO00U/aGj5xEwcMOAzKm4RM='; style-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
     "X-Frame-Options": "DENY",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "same-origin",
@@ -170,7 +170,9 @@ def create_app(database_url=None, testing=False, registration_enabled=None, stat
                     return await super().get_response(path, scope)
                 except StarletteHTTPException as error:
                     if error.status_code == 404 and "." not in path.rsplit("/", 1)[-1]:
-                        return await super().get_response("index.html", scope)
+                        return await super().get_response(
+                            "app.html" if (dist / "app.html").exists() else "index.html", scope
+                        )
                     raise
 
         app.mount("/", SPAFiles(directory=str(dist), html=True), name="web")
