@@ -28,7 +28,7 @@ Parameters:
   AppUrl:
     Type: String
     Default: ''
-    Description: Public address for links in emails. Empty uses the CloudFront address.
+    Description: Public address for links in emails. The deploy script sets it to the CloudFront address unless given.
   MailBackend:
     Type: String
     Default: console
@@ -63,7 +63,9 @@ Globals:
         AUTH_CHALLENGE: 'true'
         MAIL_BACKEND: !Ref MailBackend
         MAIL_FROM: !Ref MailFrom
-        APP_URL: !If [NoAppUrl, !Sub 'https://${Site.DomainName}', !Ref AppUrl]
+        # Not the distribution's own address: that would loop (function -> CloudFront -> API ->
+        # function). scripts/aws_deploy.py fills it in from the stack's SiteUrl after the first deploy.
+        APP_URL: !If [NoAppUrl, !Ref AWS::NoValue, !Ref AppUrl]
 
 Resources:
   # ---------- API ----------
