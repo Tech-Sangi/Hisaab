@@ -86,7 +86,7 @@ Resources:
         - Statement:
             - Effect: Allow
               Action: ssm:GetParametersByPath
-              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/hisaab/${EnvName}
+              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/hisaab/${EnvName}/  # matches the prefix exactly, trailing slash included
             - Effect: Allow             # SecureString parameters use the account's aws/ssm key
               Action: kms:Decrypt
               Resource: '*'
@@ -116,7 +116,7 @@ Resources:
         - Statement:
             - Effect: Allow
               Action: ssm:GetParametersByPath
-              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/hisaab/${EnvName}
+              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/hisaab/${EnvName}/  # matches the prefix exactly, trailing slash included
             - Effect: Allow             # SecureString parameters use the account's aws/ssm key
               Action: kms:Decrypt
               Resource: '*'
