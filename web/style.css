@@ -4771,14 +4771,18 @@ a.workspace span {
   --color-bar-muted: #4a4e40;
   --color-hover: #1b1d17;
   --color-hatch: #2c2f26;
+  /* Chart palette: lime and coral are the good and bad ends; olive, straw and brick fill the scale
+     between them; sage teal is the one cool colour, for categories that are neither good nor bad. */
+  --chart-lime: #b0f03c;
+  --chart-olive: #7d9a3a;
+  --chart-straw: #e8d75a;
+  --chart-coral: #ff8a7a;
+  --chart-brick: #d9534a;
+  --chart-teal: #6fc2a8;
+  --chart-stone: #8a8f7c;
+  --chart-pale: #dbe8b4;
   --shadow-modal: 0 30px 80px #000000a6;
   --shadow-sheet: 0 1px 0 #ffffff08 inset, 0 14px 34px -24px #000000cc;
-}
-:root[data-theme='dark'] .b4 {
-  background: #ff6b5b;
-}
-:root[data-theme='dark'] .p5 {
-  background: #b49a57;
 }
 :root[data-theme='dark'] .area-stop-top {
   stop-color: #8ccf2f;
@@ -7358,11 +7362,11 @@ td.row-actions .icon-button:hover {
 /* ---- Dark theme: components (tokens are in :root[data-theme='dark'] above) ----------------------- */
 :root[data-theme='dark'] .bar-sold,
 :root[data-theme='dark'] .legend-sold {
-  fill: var(--color-bar-muted);
-  background: var(--color-bar-muted);
+  fill: var(--chart-stone);
+  background: var(--chart-stone);
 }
 :root[data-theme='dark'] .bar-sold.today {
-  fill: #6c715f;
+  fill: #a7ac98;
 }
 :root[data-theme='dark'] .bar-in,
 :root[data-theme='dark'] .chart-legend .legend-in {
@@ -7387,48 +7391,61 @@ td.row-actions .icon-button:hover {
 :root[data-theme='dark'] .wf-bar.neg {
   fill: var(--color-error);
 }
-/* Donut and category marks: grey for goods cost, amber for expenses, lime for what is left. */
+/* Donut slices: teal for goods cost (neither good nor bad), straw for expenses, lime for what is left. */
 :root[data-theme='dark'] .seg-0 {
-  stroke: #8a8f7c;
-  background: #8a8f7c;
+  stroke: var(--chart-teal);
+  background: var(--chart-teal);
 }
 :root[data-theme='dark'] .seg-1 {
-  stroke: var(--color-warning);
-  background: var(--color-warning);
+  stroke: var(--chart-straw);
+  background: var(--chart-straw);
 }
 :root[data-theme='dark'] .seg-2 {
-  stroke: var(--color-accent);
-  background: var(--color-accent);
+  stroke: var(--chart-lime);
+  background: var(--chart-lime);
 }
 :root[data-theme='dark'] .seg-3 {
-  stroke: #6f8f34;
-  background: #6f8f34;
+  stroke: var(--chart-olive);
+  background: var(--chart-olive);
 }
 :root[data-theme='dark'] .seg-4 {
-  stroke: #dbe8b4;
-  background: #dbe8b4;
+  stroke: var(--chart-stone);
+  background: var(--chart-stone);
 }
-/* Ageing: lime while nothing is late, then olive, amber, coral as invoices age. */
-:root[data-theme='dark'] .b0,
-:root[data-theme='dark'] .p0 {
-  background: var(--color-accent);
+/* Ageing reads like a traffic light: lime while nothing is late, then olive, straw, coral, brick. */
+:root[data-theme='dark'] .b0 {
+  background: var(--chart-lime);
 }
-:root[data-theme='dark'] .b1,
-:root[data-theme='dark'] .p1 {
-  background: #7d9a3a;
+:root[data-theme='dark'] .b1 {
+  background: var(--chart-olive);
 }
-:root[data-theme='dark'] .b2,
-:root[data-theme='dark'] .p2 {
-  background: var(--color-warning);
+:root[data-theme='dark'] .b2 {
+  background: var(--chart-straw);
 }
 :root[data-theme='dark'] .b3 {
-  background: #f0705f;
+  background: var(--chart-coral);
+}
+:root[data-theme='dark'] .b4 {
+  background: var(--chart-brick);
+}
+/* Category splits (warehouses, expense accounts, document types): none of them is good or bad. */
+:root[data-theme='dark'] .p0 {
+  background: var(--chart-lime);
+}
+:root[data-theme='dark'] .p1 {
+  background: var(--chart-teal);
+}
+:root[data-theme='dark'] .p2 {
+  background: var(--chart-straw);
 }
 :root[data-theme='dark'] .p3 {
-  background: #8a8f7c;
+  background: var(--chart-olive);
 }
 :root[data-theme='dark'] .p4 {
-  background: #dbe8b4;
+  background: var(--chart-stone);
+}
+:root[data-theme='dark'] .p5 {
+  background: var(--chart-pale);
 }
 .dot.loss,
 :root[data-theme='dark'] .dot.loss {
