@@ -16,7 +16,7 @@ import { DateText, useApp, useData, useDayLabels } from './context';
 import { npr, num, type Summary } from './api';
 import { Empty, PageHeading, QueryState } from './components';
 import { BackupButton } from './backup';
-import { AreaTrend, Money, Donut, Gauge } from './charts';
+import { AreaTrend, Money, Donut, Gauge, useHatch } from './charts';
 
 const isoDay = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -42,6 +42,7 @@ function CashFlowChart({
   end: string;
 }) {
   const { t } = useApp();
+  const hatch = useHatch();
   const label = useDayLabels(start, end < today ? end : today);
   const byDate = new Map(history.map(d => [d.date, d]));
   const last = end < today ? end : today;
@@ -78,7 +79,7 @@ function CashFlowChart({
   const bar = Math.max(Math.min(slot * 0.22, 14), 3);
   const y = (v: number) => base - (v / max) * height;
   const every = Math.max(1, Math.ceil(days.length / 10));
-  const pill = (x: number, v: number, cls: string, i: number) => {
+  const pill = (x: number, v: number, cls: string, i: number, fill?: string) => {
     const h = Math.max(base - y(v), v ? bar : 0);
     if (!h) return null;
     const r = Math.min(bar / 2, h);
@@ -86,7 +87,7 @@ function CashFlowChart({
       <path
         d={`M${x},${base} V${base - h + r} A${r},${r} 0 0 1 ${x + bar},${base - h + r} V${base} Z`}
         className={`grow ${cls}`}
-        style={{ animationDelay: `${400 + i * 45}ms` }}
+        style={{ animationDelay: `${400 + i * 45}ms`, ...(fill && { fill }) }}
       />
     );
   };
@@ -100,6 +101,7 @@ function CashFlowChart({
         'यस अवधिमा दैनिक बिक्री, उठेको र तिरेको रकम, रुपैयाँमा।',
       )}
     >
+      {hatch.defs}
       {[0, 0.25, 0.5, 0.75, 1].map(f => (
         <g key={f}>
           <line x1={left} x2={right} y1={y(max * f)} y2={y(max * f)} className={f ? 'chart-grid' : 'chart-base'} />
@@ -115,7 +117,7 @@ function CashFlowChart({
             <title>{`${d.date}: ${npr(d.sold)} sold, ${npr(d.cashIn)} collected, ${npr(d.cashOut)} paid out`}</title>
             {pill(cx - bar * 1.5 - 3, d.sold, d.date === today ? 'bar-sold today' : 'bar-sold', i)}
             {pill(cx - bar / 2, d.cashIn, 'bar-in', i)}
-            {pill(cx + bar / 2 + 3, d.cashOut, 'bar-out', i)}
+            {pill(cx + bar / 2 + 3, d.cashOut, 'bar-out', i, hatch.fill)}
             {i % every === 0 && (
               <text
                 x={cx}
@@ -452,7 +454,7 @@ export function Overview() {
                     <ul className="donut-legend">
                       {spend.map((row, i) => (
                         <li key={row.label}>
-                          <i className={`dot seg-${i}`} />
+                          <i className={`dot seg-${i}${row.value < 0 ? ' loss' : ''}`} />
                           <span>{row.label}</span>
                           <strong className={row.value < 0 ? 'at-risk' : ''}>{npr(row.value)}</strong>
                           <small>{Math.round((row.value / sales) * 100)}%</small>
