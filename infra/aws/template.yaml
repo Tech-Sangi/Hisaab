@@ -53,7 +53,6 @@ Globals:
   Function:
     Runtime: python3.12            # Amazon Linux 2023: takes the newer manylinux_2_28 wheels
     Architectures: [arm64]          # cheaper per GB-second than x86 and in the same free tier
-    CodeUri: ../../build/lambda      # made by scripts/aws_deploy.py
     MemorySize: 512
     Environment:
       Variables:
@@ -80,13 +79,14 @@ Resources:
     Type: AWS::Serverless::Function
     Properties:
       Handler: api.lambda_handler.handler
+      CodeUri: ../../build/lambda   # per function: `aws cloudformation package` ignores Globals.CodeUri
       Timeout: 29                    # API Gateway gives up at 30 s
       ReservedConcurrentExecutions: !If [CapConcurrency, !Ref ApiConcurrency, !Ref AWS::NoValue]
       Policies:
         - Statement:
             - Effect: Allow
               Action: ssm:GetParametersByPath
-              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/hisaab/${EnvName}
+              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/hisaab/${EnvName}/  # matches the prefix exactly, trailing slash included
             - Effect: Allow             # SecureString parameters use the account's aws/ssm key
               Action: kms:Decrypt
               Resource: '*'
@@ -109,13 +109,14 @@ Resources:
     Type: AWS::Serverless::Function
     Properties:
       Handler: api.lambda_handler.worker
+      CodeUri: ../../build/lambda   # per function: `aws cloudformation package` ignores Globals.CodeUri
       Timeout: 300
       ReservedConcurrentExecutions: !If [CapConcurrency, 1, !Ref AWS::NoValue]
       Policies:
         - Statement:
             - Effect: Allow
               Action: ssm:GetParametersByPath
-              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/hisaab/${EnvName}
+              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/hisaab/${EnvName}/  # matches the prefix exactly, trailing slash included
             - Effect: Allow             # SecureString parameters use the account's aws/ssm key
               Action: kms:Decrypt
               Resource: '*'
