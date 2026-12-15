@@ -46,6 +46,36 @@ Resources:
                 # The deploy job runs in the "staging" environment, so the token's subject names it.
                 token.actions.githubusercontent.com:sub: !Sub repo:${Repository}:environment:staging
       ManagedPolicyArns: [!Ref DeployPolicyArn]
+      # What the deploy policy leaves to the IAM user's broader AWS-managed policies, narrowed to hisaab-* here.
+      Policies:
+        - PolicyName: hisaab-deploy-extras
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: Functions
+                Effect: Allow
+                Action: ['lambda:*']
+                Resource: !Sub arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:function:hisaab-*
+              - Sid: FunctionRoles
+                Effect: Allow
+                Action: [iam:CreateRole, iam:DeleteRole, iam:GetRole, iam:UpdateRole, iam:PassRole, iam:TagRole, iam:UntagRole,
+                         iam:AttachRolePolicy, iam:DetachRolePolicy, iam:PutRolePolicy, iam:DeleteRolePolicy, iam:GetRolePolicy,
+                         iam:ListRolePolicies, iam:ListAttachedRolePolicies, iam:UpdateAssumeRolePolicy]
+                # Only the stacks' own roles: never this deploy role itself.
+                Resource:
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/hisaab-staging-*
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/hisaab-production-*
+              - Sid: Buckets
+                Effect: Allow
+                Action: ['s3:*']
+                Resource: ['arn:aws:s3:::hisaab-*', 'arn:aws:s3:::hisaab-*/*']
+              - Sid: ReadSecureParameters
+                Effect: Allow
+                Action: [kms:Decrypt]
+                Resource: '*'
+                Condition:
+                  StringEquals:
+                    kms:ViaService: !Sub ssm.${AWS::Region}.amazonaws.com
 
 Outputs:
   RoleArn:

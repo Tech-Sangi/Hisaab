@@ -102,7 +102,7 @@ One-time setup, by an account admin:
 ```sh
 aws cloudformation deploy --region us-east-1 --stack-name hisaab-github-deploy \
   --template-file infra/aws/github-deploy-role.yaml --capabilities CAPABILITY_NAMED_IAM \
-  --parameter-overrides DeployPolicyArn=arn:aws:iam::<account-id>:policy/HisaabDeploy
+  --parameter-overrides DeployPolicyArn=arn:aws:iam::<account-id>:policy/HisaabDeploy  # add CreateProvider=false if the GitHub OIDC provider already exists
 aws cloudformation describe-stacks --region us-east-1 --stack-name hisaab-github-deploy \
   --query "Stacks[0].Outputs[?OutputKey=='RoleArn'].OutputValue" --output text
 gh variable set AWS_DEPLOY_ROLE_ARN --repo Tech-Sangi/Hisaab --body <RoleArn>
