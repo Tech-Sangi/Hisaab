@@ -136,10 +136,10 @@ export function ProductSheet({ visible, onClose, products, stock, onSelect, canC
                 style={({ pressed }) => ({ paddingHorizontal: space.lg, paddingVertical: space.md, flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: pressed ? colors.paper3 : 'transparent', borderBottomWidth: 0.5, borderBottomColor: colors.rule })}>
                 <View style={{ flex: 1 }}>
                   <Txt weight="semibold">{item.name}</Txt>
-                  <Txt size="small" color={colors.muted}>{[item.sku, service ? t('Service', 'सेवा') : t(`${num(have)} ${item.unit} in stock`, `${num(have)} ${item.unit} मौज्दात`)].filter(Boolean).join('   ')}</Txt>
+                  <Txt size="small" color={colors.muted}>{[item.sku, service ? t('Service', 'सेवा') : (warehouseId ? t(`${num(have)} ${item.unit} in stock`, `${num(have)} ${item.unit} मौज्दात`) : t(`${num(have)} ${item.unit} in all warehouses`, `सबै गोदाममा ${num(have)} ${item.unit}`))].filter(Boolean).join('   ')}</Txt>
                 </View>
                 {priced && <Txt numeric weight="bold">{npr(item.sale_price)}</Txt>}
-                {!service && have <= 0 && <Txt size="tiny" weight="bold" color={colors.error}>{t('None', 'छैन')}</Txt>}
+                {!service && have <= 0 && <Txt size="tiny" weight="bold" color={colors.error}>{t('Out of stock', 'सकियो')}</Txt>}
               </Pressable>;
             }}/>
         </>}

@@ -44,24 +44,24 @@ export default function Settings() {
     <Screen>
       <Card>
         <SectionTitle title={t('You', 'तपाईं')}/>
-        <Row title={t('My account', 'मेरो खाता')} detail={`${me.name}, ${t(...(roleLabel[me.role] ?? [me.role, me.role]))}`} onPress={() => router.push('/settings/account')}/>
-        <Row title={t('Language, dates and look', 'भाषा, मिति र देखावट')} detail={prefs} onPress={() => router.push('/settings/preferences')} last/>
+        <Row detailLines={2} title={t('My account', 'मेरो खाता')} detail={`${me.name}, ${t(...(roleLabel[me.role] ?? [me.role, me.role]))}`} onPress={() => router.push('/settings/account')}/>
+        <Row detailLines={2} title={t('Language, dates and look', 'भाषा, मिति र देखावट')} detail={prefs} onPress={() => router.push('/settings/preferences')} last/>
       </Card>
 
       {books && <Card>
         <SectionTitle title={t('Company', 'कम्पनी')}/>
-        {owner && <Row title={t('Company details', 'कम्पनी विवरण')} detail={t('Name, PAN, invoice note, accounting style', 'नाम, PAN, बीजक टिप्पणी, लेखा शैली')} onPress={() => router.push('/settings/company')}/>}
-        {owner && <Row title={t('Units', 'एकाइहरू')} detail={me.company.units.slice(0, 5).join(', ') + (me.company.units.length > 5 ? '…' : '')} onPress={() => router.push('/settings/units')}/>}
-        {owner && <Row title={t('Team and roles', 'टोली र भूमिका')} detail={t('Add staff, change roles, reset passwords', 'कर्मचारी थप्नुहोस्, भूमिका बदल्नुहोस्, पासवर्ड राख्नुहोस्')} onPress={() => router.push('/settings/team')}/>}
-        <Row title={t('Branches and warehouses', 'शाखा र गोदाम')} detail={me.warehouses.map(w => w.name).join(', ')} onPress={() => router.push('/warehouses')}/>
-        <Row title={t('Excel backup', 'एक्सेल ब्याकअप')} detail={t('Every record and the main reports in one file', 'सबै अभिलेख र मुख्य प्रतिवेदन एउटै फाइलमा')} onPress={() => router.push('/settings/backup')} last={!owner}/>
-        {owner && <Row title={t('Activity log', 'गतिविधि अभिलेख')} detail={t('Who changed what, and when', 'कसले के कहिले बदल्यो')} onPress={() => setLog(true)} last/>}
+        {owner && <Row detailLines={2} title={t('Company details', 'कम्पनी विवरण')} detail={t('Name, PAN, invoice note, accounting style', 'नाम, PAN, बीजक टिप्पणी, लेखा शैली')} onPress={() => router.push('/settings/company')}/>}
+        {owner && <Row detailLines={2} title={t('Units', 'एकाइहरू')} detail={me.company.units.slice(0, 5).join(', ') + (me.company.units.length > 5 ? '…' : '')} onPress={() => router.push('/settings/units')}/>}
+        {owner && <Row detailLines={2} title={t('Team and roles', 'टोली र भूमिका')} detail={t('Add staff, change roles, reset passwords', 'कर्मचारी थप्नुहोस्, भूमिका बदल्नुहोस्, पासवर्ड राख्नुहोस्')} onPress={() => router.push('/settings/team')}/>}
+        <Row detailLines={2} title={t('Branches and warehouses', 'शाखा र गोदाम')} detail={me.warehouses.map(w => w.name).join(', ')} onPress={() => router.push('/warehouses')}/>
+        <Row detailLines={2} title={t('Excel backup', 'एक्सेल ब्याकअप')} detail={t('Every record and the main reports in one file', 'सबै अभिलेख र मुख्य प्रतिवेदन एउटै फाइलमा')} onPress={() => router.push('/settings/backup')} last={!owner}/>
+        {owner && <Row detailLines={2} title={t('Activity log', 'गतिविधि अभिलेख')} detail={t('Who changed what, and when', 'कसले के कहिले बदल्यो')} onPress={() => setLog(true)} last/>}
       </Card>}
 
       <Card>
         <SectionTitle title={t('Help', 'सहायता')}/>
-        <Row title={t('Getting started', 'सुरुवात')} detail={t('The order to set up your books in', 'लेखा कुन क्रममा मिलाउने')} onPress={() => setHelp(true)}/>
-        <Row title={t('Privacy policy', 'गोपनीयता नीति')} detail={t('Opens in your browser', 'ब्राउजरमा खुल्छ')} onPress={privacy} last/>
+        <Row detailLines={2} title={t('Getting started', 'सुरुवात')} detail={t('The order to set up your books in', 'लेखा कुन क्रममा मिलाउने')} onPress={() => setHelp(true)}/>
+        <Row detailLines={2} title={t('Privacy policy', 'गोपनीयता नीति')} detail={t('Opens in your browser', 'ब्राउजरमा खुल्छ')} onPress={privacy} last/>
         {linkError ? <Notice tone="error">{linkError}</Notice> : null}
       </Card>
 

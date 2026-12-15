@@ -52,7 +52,7 @@ export default function More() {
         return <View key={title} style={{ gap: space.xs }}>
           <SectionTitle title={title}/>
           <Card style={{ paddingVertical: space.xs }}>
-            {visible.map((i, n) => <Row key={String(i.href)} title={i.title} detail={i.detail} icon={i.icon} last={n === visible.length - 1} onPress={() => router.push(i.href)}/>)}
+            {visible.map((i, n) => <Row detailLines={2} key={String(i.href)} title={i.title} detail={i.detail} icon={i.icon} last={n === visible.length - 1} onPress={() => router.push(i.href)}/>)}
           </Card>
         </View>;
       })}

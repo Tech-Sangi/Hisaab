@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import * as Haptics from 'expo-haptics';
 import { useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react-native';
 import { api, idempotencyKey, send, type Contact, type Doc, type Kind, type Product, type Warehouse } from '../../../lib/api';
@@ -125,7 +126,8 @@ export default function Editor() {
   const warehouseMissing = showWarehouse && !settlesDocument && !selectedWarehouse;
   const showPrice = !returnKind && kind !== 'transfer' && !(kind === 'stock_adjustment' && draft.adjustment === 'decrease');
   const stockFor: Record<string, number> = {};
-  for (const r of stockRows.data || []) if (r.warehouse_id === selectedWarehouse) stockFor[r.product_id] = (stockFor[r.product_id] || 0) + Number(r.quantity);
+  // No warehouse chosen yet: the picker shows the total across all warehouses instead of a misleading zero.
+  for (const r of stockRows.data || []) if (!selectedWarehouse || r.warehouse_id === selectedWarehouse) stockFor[r.product_id] = (stockFor[r.product_id] || 0) + Number(r.quantity);
 
   const billable = ['sale', 'quotation'].includes(kind);
   const vatAllowed = billable && me.company.vat_registered;
@@ -216,11 +218,13 @@ export default function Editor() {
       await setJSON(key, null);
       if (postAfter) {
         try { await send<Doc>(`/documents/${saved.id}/post`, undefined, { 'Idempotency-Key': idempotencyKey() }); }
-        catch (e) { refreshCompany(cache, me.tenant_id); router.replace({ pathname: '/documents/[id]', params: { id: saved.id, failed: (e as Error).message } }); return; }
+        catch (e) { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => undefined); refreshCompany(cache, me.tenant_id); router.replace({ pathname: '/documents/[id]', params: { id: saved.id, failed: (e as Error).message } }); return; }
       }
+      // Haptics back up the screen change, never replace it (expo-animation skill).
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
       refreshCompany(cache, me.tenant_id);
       router.replace({ pathname: '/documents/[id]', params: { id: saved.id, ...(postAfter ? { done: '1' } : {}) } });
-    } catch (e) { setError(e); setBusy(''); }
+    } catch (e) { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => undefined); setError(e); setBusy(''); }
   }
 
   function discard() {

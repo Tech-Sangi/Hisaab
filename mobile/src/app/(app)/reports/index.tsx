@@ -31,7 +31,7 @@ export default function ReportsIndex() {
       <View>
         <SectionTitle title={t('Choose a report', 'प्रतिवेदन छान्नुहोस्')}/>
         <Card style={{ paddingVertical: 0 }}>
-          {reports.map((r, i) => <Row key={r.kind} title={t(...r.title)} detail={t(...r.description)} last={i === reports.length - 1}
+          {reports.map((r, i) => <Row detailLines={2} key={r.kind} title={t(...r.title)} detail={t(...r.description)} last={i === reports.length - 1}
             onPress={() => router.push(`/reports/${r.kind}?${rangeQuery(range)}`)}/>)}
         </Card>
       </View>
