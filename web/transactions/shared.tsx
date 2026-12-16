@@ -22,6 +22,9 @@ export type Line = {
 export type Entry = { account: string; debit: string; credit: string; contact_id: string | null };
 export type Draft = {
   refund?: boolean;
+  // New sales only: how it was paid. '' means not chosen yet, which blocks saving.
+  pay_choice?: '' | 'cash' | 'qr' | 'part' | 'later';
+  paid_now?: string;
   date: string;
   due_date: string;
   contact_id: string;

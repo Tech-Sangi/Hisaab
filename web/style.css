@@ -7727,3 +7727,101 @@ td.row-actions .icon-button:hover {
     display: none;
   }
 }
+
+/* ---- New sale, product first: payment panel, folded details, recent products, save bar ------------ */
+.more-details > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+}
+.more-details > summary::-webkit-details-marker {
+  display: none;
+}
+.more-details > summary > span:first-child {
+  display: grid;
+  gap: 2px;
+}
+.more-details > summary small {
+  color: var(--color-muted);
+}
+.more-change {
+  color: var(--color-accent-2);
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+.more-details[open] > summary {
+  margin-bottom: var(--space-md);
+}
+.more-details[open] .more-change {
+  visibility: hidden;
+}
+.quick-payment .pay-choice {
+  margin-bottom: var(--space-md);
+}
+.recent-products {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: var(--space-md);
+}
+.recent-products > span {
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+}
+.recent-products .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--color-rule-2);
+  border-radius: 999px;
+  background: var(--color-paper-2);
+  color: var(--color-ink);
+  font-size: 0.875rem;
+}
+.recent-products .chip:hover {
+  border-color: var(--color-accent-2);
+}
+.sticky-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  margin-top: var(--space-md);
+  padding: 12px 16px;
+  border: 1px solid var(--color-rule);
+  border-radius: 14px;
+  background: var(--color-cotton);
+  box-shadow: 0 -6px 20px rgb(0 0 0 / 0.08);
+}
+.sticky-actions .form-actions {
+  margin: 0;
+}
+.sticky-total {
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+.sticky-total strong {
+  display: block;
+  color: var(--color-ink);
+  font-size: 1.125rem;
+}
+@media (max-width: 960px) {
+  .sticky-actions {
+    bottom: calc(64px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 420px) {
+  .sticky-actions .form-actions .button.quiet {
+    display: none;
+  }
+}

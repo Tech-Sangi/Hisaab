@@ -65,6 +65,7 @@ test('invoice draft survives a reload and posts once', async ({ page }) => {
   await page.getByLabel('Notes').fill('Browser verified draft');
   await page.reload();
   await expect(page.getByLabel('Notes')).toHaveValue('Browser verified draft');
+  await page.getByRole('group', { name: 'Paid by' }).getByText('Cash', { exact: true }).click();
   await page.getByRole('button', { name: 'Save draft', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Post transaction', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Post transaction', exact: true }).click();
@@ -159,7 +160,9 @@ test('print shop flow: add stock, invoice tracked as a job, A4 print', async ({ 
   await box.fill(sku);
   await page.getByRole('option', { name: new RegExp(sku) }).click();
   await page.getByLabel(/Job details/).fill('Engraved plate ' + sku);
+  await page.locator('details.more-details').evaluate(d => ((d as HTMLDetailsElement).open = true));
   await page.getByLabel(/Track as a job/).check();
+  await page.getByRole('group', { name: 'Paid by' }).getByText('Cash', { exact: true }).click();
   await page.getByRole('button', { name: /Save draft/ }).click();
   await expect(page.getByRole('heading', { name: 'Job status' })).toBeVisible();
   await expect(page.getByText('Engraved plate ' + sku)).toBeVisible();
@@ -233,6 +236,7 @@ test('size-priced banner works out square feet, prints a job ticket without pric
   await expect(page.locator('.modal')).toHaveCount(0);
 
   await page.goto('/new/sale');
+  await page.locator('details.more-details').evaluate(d => ((d as HTMLDetailsElement).open = true));
   await page.getByLabel('Warehouse', { exact: true }).selectOption({ label: 'Kathmandu warehouse' });
   await pickProduct(page, 1, sku);
   await page.getByLabel('Width line 1 size 1').fill('10');
@@ -247,6 +251,7 @@ test('size-priced banner works out square feet, prints a job ticket without pric
   await page.getByLabel('Copies line 1 size 1').fill('1');
   await expect(page.getByText('Total 6 sq ft')).toBeVisible();
   await page.getByLabel('Job details 1').fill('eyelets');
+  await page.getByRole('group', { name: 'Paid by' }).getByText('Cash', { exact: true }).click();
   await page.getByRole('button', { name: /Save draft/ }).click();
   await expect(page.getByRole('button', { name: 'Job ticket' })).toBeVisible();
   const id = page.url().split('/').pop();

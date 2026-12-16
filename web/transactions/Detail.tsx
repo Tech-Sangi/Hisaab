@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, CheckCheck, Download } from 'lucide-react';
 import { send, npr, num, type Doc } from '../api';
@@ -11,6 +11,8 @@ import { Entry, draftTotal, sets } from './shared';
 export function Detail() {
   const { id } = useParams();
   const { t, me } = useApp();
+  // Set by a part-paid new sale: the amount the customer handed over, recorded as a receipt once the sale is posted.
+  const paidNow = Number(useSearchParams()[0].get('paid_now') || 0) || 0;
   const cache = useQueryClient();
   const query = useData<Doc>(`/documents/${id}`);
   const post = useMutation({
@@ -115,6 +117,16 @@ export function Detail() {
             }
           />
           <ErrorNotice error={post.error || reverse.error || error} />
+          {doc.kind === 'sale' && paidNow > 0 && (doc.status === 'draft' || Number(doc.outstanding) > 0) && (
+            <div className="notice info" role="status">
+              {doc.status === 'draft'
+                ? t(
+                    `The customer paid ${npr(paidNow)} now. Post this sale, then record that payment.`,
+                    `ग्राहकले अहिले ${npr(paidNow)} तिर्नुभयो। बिक्री प्रविष्ट गरेपछि त्यो भुक्तानी लेख्नुहोस्।`,
+                  )
+                : t(`Record the ${npr(paidNow)} the customer paid now.`, `ग्राहकले अहिले तिरेको ${npr(paidNow)} लेख्नुहोस्।`)}
+            </div>
+          )}
           {doc.status === 'posted' && (
             <div className="notice success">
               <CheckCheck size={18} />
@@ -349,7 +361,10 @@ export function Detail() {
                 );
               })()}
               {['sale', 'purchase_bill'].includes(doc.kind) && Number(doc.outstanding) > 0 && (
-                <Link className="button" to={`/new/${doc.kind === 'sale' ? 'receipt' : 'payment'}?reference=${doc.id}`}>
+                <Link
+                  className="button"
+                  to={`/new/${doc.kind === 'sale' ? 'receipt' : 'payment'}?reference=${doc.id}${doc.kind === 'sale' && paidNow > 0 ? `&amount=${paidNow}` : ''}`}
+                >
                   {t('Record payment', 'भुक्तानी लेख्नुहोस्')}
                 </Link>
               )}

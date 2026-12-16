@@ -66,6 +66,7 @@ for (const width of [1440, 360]) {
     await fillSize(page, 3, '8', '3', '1');
     await expect(page.getByText('Total 236 sq ft')).toBeVisible();
 
+    await page.getByRole('group', { name: 'Paid by' }).getByText('Cash', { exact: true }).click();
     await page.getByRole('button', { name: /Save draft/ }).click();
     await expect(page.getByRole('button', { name: 'Print draft (A4)' })).toBeVisible();
     const id = page.url().split('/').pop();
