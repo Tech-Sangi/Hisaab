@@ -7651,3 +7651,79 @@ td.row-actions .icon-button:hover {
 :root[data-theme='dark'] .at-risk.very-late {
   color: var(--color-paper);
 }
+
+/* ---- Overview quick actions: the four everyday jobs, before any chart ----------------------------- */
+.quick-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: var(--space-sm);
+  margin-bottom: var(--space-lg);
+}
+.quick-action {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 12px 16px;
+  border: 1px solid var(--color-rule);
+  border-radius: 14px;
+  background: var(--color-cotton);
+  color: var(--color-ink);
+  text-decoration: none;
+}
+.quick-action svg {
+  flex: none;
+  padding: 8px;
+  box-sizing: content-box;
+  border-radius: 10px;
+  background: var(--color-paper-3);
+}
+.quick-action span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.quick-action strong {
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+.quick-action small {
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+}
+.quick-action:hover {
+  border-color: var(--color-rule-2);
+  background: var(--color-paper-2);
+}
+.quick-action:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.quick-action.primary {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+.quick-action.primary small {
+  color: var(--color-accent-ink);
+  opacity: 0.8;
+}
+.quick-action.primary svg {
+  background: rgb(0 0 0 / 0.08);
+}
+.quick-action.primary:hover {
+  background: color-mix(in srgb, var(--color-accent) 85%, var(--color-ink));
+}
+@media (max-width: 640px) {
+  .quick-actions {
+    grid-template-columns: 1fr 1fr;
+  }
+  .quick-action {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .quick-action small {
+    display: none;
+  }
+}
