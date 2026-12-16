@@ -40,6 +40,10 @@ jobs:
       # Each test makes its own database (tests/conftest.py), so they run safely in parallel, one per CPU core.
       - run: python -m pytest -q -n auto
       - run: alembic upgrade head  # the migrations apply cleanly to an empty database
+      # Jobs in a container run as root; give the checkout back to the runner's own user so the next job on a
+      # self-hosted runner can clean it.
+      - if: always()
+        run: chown -R "$(stat -c %u:%g ..)" .
 
   browser-tests:
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
@@ -90,6 +94,10 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: failure()
         with: { name: test-artifacts, path: 'test-results/' }
+      # Jobs in a container run as root; give the checkout back to the runner's own user so the next job on a
+      # self-hosted runner can clean it.
+      - if: always()
+        run: chown -R "$(stat -c %u:%g ..)" .
   # Fails the run when a pinned dependency has a published vulnerability, so a fix ships before the next release.
   dependency-audit:
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}  # see the verify job
