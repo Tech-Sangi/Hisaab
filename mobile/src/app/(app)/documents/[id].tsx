@@ -3,14 +3,15 @@ import { Alert, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CheckCheck, PencilLine, Share2 } from 'lucide-react-native';
-import { idempotencyKey, send, type Doc } from '../../../lib/api';
+import { idempotencyKey, send, type Contact, type Doc } from '../../../lib/api';
 import { refreshCompany, useApp, useData } from '../../../lib/session';
 import { docState, kindLabel } from '../../../lib/kinds';
 import { npr, num } from '../../../lib/format';
 import { downloadAndShare, MIME } from '../../../lib/files';
-import { Button, Card, DateText, Divider, ErrorNotice, Field, Header, IconButton, Notice, Pair, QueryView, Screen, SectionTitle, Select, Status, Txt } from '../../../ui/kit';
+import { Button, Card, DateText, Divider, ErrorNotice, Field, Header, IconButton, Notice, Pair, QueryView, Screen, SectionTitle, Select, Stamp, Txt } from '../../../ui/kit';
 import { draftTotal } from '../../../ui/docs';
 import { useOnline } from '../../../ui/Offline';
+import { RemindButton } from '../../../features/contacts/RemindButton';
 import { space } from '../../../ui/theme';
 
 /* One transaction: what it says, whether it's in the books, and what can be done next. */
@@ -21,6 +22,7 @@ export default function DocumentDetail() {
   const online = useOnline();
   const query = useData<Doc>(`/documents/${id}`);
   const docs = useData<Doc[]>('/documents');
+  const contacts = useData<Contact[]>('/contacts', me.role !== 'Warehouse');
   // One key per attempt to post or reverse, so a retried tap never posts twice.
   const postKey = useRef(idempotencyKey()); const reverseKey = useRef(idempotencyKey());
   const post = useMutation({ mutationFn: () => send<Doc>(`/documents/${id}/post`, undefined, { 'Idempotency-Key': postKey.current }), onSuccess: () => refreshCompany(cache, me.tenant_id) });
@@ -57,12 +59,12 @@ export default function DocumentDetail() {
         const openInvoices = (docs.data || []).filter(d => d.contact_id === doc.contact_id && d.status === 'posted' && d.kind === (kind === 'receipt' ? 'sale' : 'purchase_bill') && Number(d.outstanding) > 0);
 
         return <>
-          {done && doc.status === 'posted' && <Notice tone="success">{t('Posted. It’s in your books and on the website now.', 'प्रविष्ट भयो। अब खातामा र वेबसाइटमा देखिन्छ।')}</Notice>}
           {failed && doc.status === 'draft' && <Notice tone="error">{t(`Saved as a draft, but posting failed: ${failed}`, `मस्यौदा सुरक्षित भयो, तर प्रविष्ट भएन: ${failed}`)}</Notice>}
 
           <Card>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Status state={state}/>
+              {/* The stamp drops in once when this bill was just posted from the new-bill screen. */}
+              <Stamp state={state} drop={!!done && doc.status === 'posted'}/>
               <DateText value={doc.date} size="small" color={colors.muted}/>
             </View>
             {doc.contact_name ? <Txt size="title" weight="bold" accessibilityRole="link">{doc.contact_name}</Txt> : null}
@@ -109,7 +111,7 @@ export default function DocumentDetail() {
           </View>}
 
           {doc.status !== 'void' && <View style={{ gap: space.sm }}>
-            {me.role !== 'Warehouse' && <Button variant={doc.status === 'posted' && ['sale', 'quotation', 'receipt'].includes(kind) ? 'primary' : 'quiet'} icon={<Share2 size={18} color={doc.status === 'posted' && ['sale', 'quotation', 'receipt'].includes(kind) ? colors.onForest : colors.ink}/>}
+            {me.role !== 'Warehouse' && <Button variant={doc.status === 'posted' && owed <= 0 && ['sale', 'quotation', 'receipt'].includes(kind) ? 'primary' : 'quiet'} icon={<Share2 size={18} color={doc.status === 'posted' && owed <= 0 && ['sale', 'quotation', 'receipt'].includes(kind) ? colors.onForest : colors.ink}/>}
               title={doc.status === 'draft' ? t('Share draft PDF', 'मस्यौदा PDF पठाउनुहोस्') : t('Share PDF (WhatsApp, Viber…)', 'PDF पठाउनुहोस् (WhatsApp, Viber…)')} busy={sharing} onPress={() => share(doc)}/>}
             {['sale', 'quotation'].includes(kind) && <Button variant="quiet" title={t('Share job ticket (no prices)', 'काम टिकट पठाउनुहोस् (मूल्य बिना)')} disabled={sharing} onPress={() => share(doc, true)}/>}
           </View>}
@@ -117,6 +119,8 @@ export default function DocumentDetail() {
           {doc.status === 'posted' && me.role !== 'Viewer' && <View style={{ gap: space.sm }}>
             <SectionTitle title={t('Next', 'अर्को काम')}/>
             {owed > 0 && <Button title={kind === 'sale' ? t('Record payment received', 'प्राप्त रकम लेख्नुहोस्') : t('Record payment to supplier', 'भुक्तानी लेख्नुहोस्')} onPress={() => router.push({ pathname: '/new/[kind]', params: { kind: kind === 'sale' ? 'receipt' : 'payment', reference: doc.id } })}/>}
+            {owed > 0 && kind === 'sale' && doc.contact_name && <RemindButton name={doc.contact_name} phone={contacts.data?.find(c => c.id === doc.contact_id)?.phone}
+              amount={owed} number={doc.number} since={state === 'overdue' ? doc.due_date : null}/>}
             {['sale', 'goods_receipt'].includes(kind) && (me.document_kinds as string[]).includes(kind === 'sale' ? 'sale_return' : 'purchase_return') && <Button variant="quiet" title={t('Create a return', 'फिर्ता बनाउनुहोस्')} onPress={() => router.push({ pathname: '/new/[kind]', params: { kind: kind === 'sale' ? 'sale_return' : 'purchase_return', reference: doc.id } })}/>}
             {kind === 'goods_receipt' && finance && <Button variant="quiet" title={t('Create the supplier bill', 'आपूर्तिकर्ता बिल बनाउनुहोस्')} onPress={() => router.push({ pathname: '/new/[kind]', params: { kind: 'purchase_bill', reference: doc.id } })}/>}
             {['sale_return', 'purchase_return'].includes(kind) && finance && <Button variant="quiet" title={kind === 'sale_return' ? t('Refund the customer', 'ग्राहकलाई फिर्ता दिनुहोस्') : t('Record the supplier’s refund', 'आपूर्तिकर्ताको फिर्ता लेख्नुहोस्')} onPress={() => router.push({ pathname: '/new/[kind]', params: { kind: kind === 'sale_return' ? 'payment' : 'receipt', refund: doc.id } })}/>}

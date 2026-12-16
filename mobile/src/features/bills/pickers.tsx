@@ -5,7 +5,8 @@ import { ChevronDown, PackagePlus, UserPlus } from 'lucide-react-native';
 import { idempotencyKey, send, type Contact, type Product } from '../../lib/api';
 import { useApp } from '../../lib/session';
 import { npr, num } from '../../lib/format';
-import { Button, ErrorNotice, Field, SearchBox, Segmented, Select, Sheet, SwitchRow, Txt, useDebounced } from '../../ui/kit';
+import { direction, directionLabel } from '../contacts/model';
+import { Avatar, Button, ErrorNotice, Field, SearchBox, Segmented, Select, Sheet, SwitchRow, Txt, useDebounced } from '../../ui/kit';
 import { radius, space } from '../../ui/theme';
 
 export const WALK_IN = 'Walk-in customer';
@@ -86,11 +87,15 @@ export function ContactPicker({ value, onChange, contacts, customer, walkIn, lab
               ListEmptyComponent={<Txt color={colors.muted} center style={{ padding: space.xl }}>{t('No one by that name yet.', 'त्यो नाममा कोही छैन।')}</Txt>}
               renderItem={({ item }) => <Pressable accessibilityRole="button" accessibilityState={{ selected: item.id === value }} onPress={() => { onChange(item.id); setOpen(false); }}
                 style={({ pressed }) => ({ paddingHorizontal: space.lg, paddingVertical: space.md, flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: pressed || item.id === value ? colors.paper3 : 'transparent' })}>
+                <Avatar name={name(item)} size={36}/>
                 <View style={{ flex: 1 }}>
                   <Txt weight={item.id === value ? 'bold' : 'medium'}>{name(item)}</Txt>
                   {!!item.phone && <Txt size="small" color={colors.muted}>{item.phone}</Txt>}
                 </View>
-                {owes(item) !== 0 && <Txt size="small" numeric weight="semibold" color={owes(item) > 0 ? colors.warning : colors.muted}>{npr(Math.abs(owes(item)))}</Txt>}
+                {owes(item) !== 0 && <View style={{ alignItems: 'flex-end' }}>
+                  <Txt size="small" numeric weight="semibold" color={owes(item) > 0 ? colors.warning : colors.muted}>{npr(Math.abs(owes(item)))}</Txt>
+                  <Txt size="tiny" color={colors.muted}>{directionLabel(direction(item.kind, item.balance), t)}</Txt>
+                </View>}
               </Pressable>}/>
           </>}
     </Sheet>

@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import {
-  ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet,
+  AccessibilityInfo, ActivityIndicator, Animated, Easing, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet,
   Switch as RNSwitch, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,8 +10,8 @@ import { AlertTriangle, Check, ChevronDown, ChevronLeft, ChevronRight, Info, Sea
 import * as Haptics from 'expo-haptics';
 import { useSession } from '../lib/session';
 import { api, ApiError } from '../lib/api';
-import { adLabel, bsLabel, npr } from '../lib/format';
-import { fonts, radius, space, type as scale } from './theme';
+import { adLabel, bsLabel, initials, npr } from '../lib/format';
+import { avatarTones, fonts, radius, space, type as scale } from './theme';
 import { useQuery } from '@tanstack/react-query';
 
 type Weight = 'regular' | 'medium' | 'semibold' | 'bold' | 'heavy';
@@ -203,8 +203,8 @@ export function SwitchRow({ label, value, onChange, hint, disabled }: { label: s
 }
 
 /* One line in a list: title, detail, a figure on the right, and a chevron when it opens something. */
-export function Row({ title, detail, right, rightDetail, onPress, icon, last, accessibilityLabel, tone, detailLines = 1 }: {
-  title: string; detail?: string; detailLines?: number; right?: string; rightDetail?: string; onPress?: () => void; icon?: ReactNode; last?: boolean; accessibilityLabel?: string; tone?: 'error' | 'success' | 'warning';
+export function Row({ title, detail, right, rightDetail, onPress, icon, last, accessibilityLabel, tone, noteTone, detailLines = 1 }: {
+  noteTone?: 'error' | 'success' | 'warning'; title: string; detail?: string; detailLines?: number; right?: string; rightDetail?: string; onPress?: () => void; icon?: ReactNode; last?: boolean; accessibilityLabel?: string; tone?: 'error' | 'success' | 'warning';
 }) {
   const { colors } = useSession();
   const toneColor = tone === 'error' ? colors.error : tone === 'success' ? colors.success : tone === 'warning' ? colors.warning : colors.ink;
@@ -216,7 +216,7 @@ export function Row({ title, detail, right, rightDetail, onPress, icon, last, ac
     </View>
     {(right || rightDetail) && <View style={{ alignItems: 'flex-end', gap: 1, maxWidth: '45%' }}>
       {right ? <Txt weight="bold" numeric color={toneColor} numberOfLines={1}>{right}</Txt> : null}
-      {rightDetail ? <Txt size="tiny" color={tone ? toneColor : colors.muted} numberOfLines={1}>{rightDetail}</Txt> : null}
+      {rightDetail ? <Txt size="tiny" weight={noteTone ? 'semibold' : 'regular'} color={noteTone === 'error' ? colors.error : noteTone === 'success' ? colors.success : noteTone === 'warning' ? colors.warning : tone ? toneColor : colors.muted} numberOfLines={1}>{rightDetail}</Txt> : null}
     </View>}
     {onPress && <ChevronRight size={16} color={colors.rule2} strokeWidth={2.5}/>}
   </>;
@@ -344,4 +344,64 @@ export function useDebounced<T>(value: T, ms = 200) {
   const [v, setV] = useState(value);
   useEffect(() => { const id = setTimeout(() => setV(value), ms); return () => clearTimeout(id); }, [value, ms]);
   return v;
+}
+
+/* A person's monogram in a tone picked from their name, so the same customer always looks the same. */
+export function Avatar({ name, size = 40 }: { name: string; size?: number }) {
+  const { scheme } = useSession();
+  const tones = avatarTones[scheme === 'dark' ? 'dark' : 'light'];
+  let h = 0;
+  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const [bg, fg] = tones[h % tones.length];
+  const letters = initials(name) || '?';
+  return <View importantForAccessibility="no" style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
+    <Txt size={size >= 40 ? 'small' : 'tiny'} weight="bold" color={fg}>{letters}</Txt>
+  </View>;
+}
+
+/*
+ * The rubber stamp a shopkeeper presses on a paid bill. Same family as the lime total on the BillStrip: it marks
+ * what happened to the money. `drop` plays once when a bill has just been posted on this phone.
+ */
+export function Stamp({ state, drop }: { state: 'paid' | 'overdue' | 'draft' | 'open' | 'posted' | 'void' | string; drop?: boolean }) {
+  const { colors, t } = useSession();
+  const map: Record<string, [string, string]> = {
+    paid: [t('PAID', 'भुक्तानी भयो'), colors.success], posted: [t('POSTED', 'प्रविष्ट'), colors.success],
+    overdue: [t('OVERDUE', 'भाका नाघेको'), colors.error], draft: [t('DRAFT', 'मस्यौदा'), colors.muted],
+    open: [t('DUE', 'बाँकी'), colors.warning], void: [t('VOID', 'रद्द'), colors.muted],
+  };
+  const [label, color] = map[state] ?? [state.toUpperCase(), colors.muted];
+  const anim = useRef(new Animated.Value(drop ? 0 : 1)).current;
+  useEffect(() => {
+    if (!drop) return;
+    let live = true;
+    AccessibilityInfo.isReduceMotionEnabled().then(reduce => {
+      if (!live) return;
+      if (reduce) { anim.setValue(1); return; }
+      Animated.timing(anim, { toValue: 1, duration: 260, easing: Easing.bezier(0.23, 1, 0.32, 1), useNativeDriver: true }).start();
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+    }).catch(() => anim.setValue(1));
+    return () => { live = false; };
+  }, [drop, anim]);
+  const scale = anim.interpolate({ inputRange: [0, 1], outputRange: [1.35, 1] });
+  return <Animated.View accessible accessibilityLabel={label} style={{ opacity: anim, transform: [{ rotate: '-8deg' }, { scale }],
+    alignSelf: 'flex-start', borderWidth: 2.5, borderColor: color, borderRadius: radius.sm, paddingHorizontal: space.sm, paddingVertical: 2 }}>
+    <Txt size="small" weight="heavy" color={color} style={{ letterSpacing: 1.5 }}>{label}</Txt>
+  </Animated.View>;
+}
+
+/* A figure that is also a filter: tap "Overdue Rs. 12,000" to see those bills. Only used in pairs. */
+export function StatTile({ label, value, tone, selected, onPress, onForest }: { label: string; value: string; tone?: 'error' | 'warning' | 'success'; selected?: boolean; onPress?: () => void; onForest?: boolean }) {
+  const { colors } = useSession();
+  const toneColor = tone === 'error' ? colors.error : tone === 'warning' ? colors.warning : tone === 'success' ? colors.success : colors.ink;
+  const bg = onForest ? 'rgba(255,255,255,0.10)' : selected ? colors.mint : colors.card;
+  const inner = <>
+    <Txt size="small" weight="medium" color={onForest ? colors.onForestMuted : colors.muted} numberOfLines={1}>{label}</Txt>
+    <Txt size="heading" weight="heavy" numeric color={onForest ? colors.onForest : toneColor} numberOfLines={1}>{value}</Txt>
+  </>;
+  const style: ViewStyle = { flex: 1, minHeight: 64, borderRadius: radius.md, borderCurve: 'continuous', paddingHorizontal: space.md, paddingVertical: space.sm, gap: 2, backgroundColor: bg,
+    borderWidth: selected && !onForest ? 1.5 : 0, borderColor: colors.forest, justifyContent: 'center' };
+  if (!onPress) return <View style={style}>{inner}</View>;
+  return <Pressable accessibilityRole="button" accessibilityState={{ selected: !!selected }} accessibilityLabel={`${label}, ${value}`} onPress={onPress}
+    style={({ pressed }) => [style, pressed && { opacity: 0.75 }]}>{inner}</Pressable>;
 }

@@ -2,9 +2,9 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { ChevronRight } from 'lucide-react-native';
 import type { Contact } from '../../lib/api';
-import { initials, npr } from '../../lib/format';
+import { npr } from '../../lib/format';
 import { useApp } from '../../lib/session';
-import { Txt } from '../../ui/kit';
+import { Avatar, Txt } from '../../ui/kit';
 import { space } from '../../ui/theme';
 import { canReadStatement, direction, directionLabel, kindName, type Direction } from './model';
 
@@ -24,9 +24,7 @@ export function ContactRow({ contact, last }: { contact: Contact; last?: boolean
   const figure = hasBalance && d !== 'settled' ? npr(Math.abs(Number(contact.balance))) : undefined;
   const label = `${contact.name}, ${detail}${hasBalance ? `, ${directionLabel(d, t)}${figure ? ' ' + figure : ''}` : ''}`;
   const inner = <>
-    <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.paper3, alignItems: 'center', justifyContent: 'center' }}>
-      <Txt size="small" weight="bold" color={colors.ink2}>{initials(contact.name) || '?'}</Txt>
-    </View>
+    <Avatar name={contact.name}/>
     <View style={{ flex: 1, gap: 1 }}>
       <Txt weight="semibold" numberOfLines={1}>{contact.name}</Txt>
       <Txt size="small" color={colors.muted} numberOfLines={1}>{detail}</Txt>

@@ -1,17 +1,18 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
-import { Sparkles } from 'lucide-react-native';
+import { Clock, HandCoins, PackageMinus, Plus, Sparkles, Truck } from 'lucide-react-native';
 import type { Summary } from '../../lib/api';
 import { addDays, npr, num } from '../../lib/format';
 import { can } from '../../lib/kinds';
 import { useApp, useData } from '../../lib/session';
-import { Button, Card, Empty, Notice, QueryView, Row, Screen, SectionTitle, Segmented, Skeleton, Txt, useDateLabel } from '../../ui/kit';
+import { Button, Card, Notice, QueryView, Screen, SectionTitle, Segmented, Skeleton, Txt } from '../../ui/kit';
 import { space } from '../../ui/theme';
 import { SalesCostChart } from './chart';
 import { HomeHeader } from './HomeHeader';
 import { useNotices } from './notices';
-import { Line, TakingsStrip } from './parts';
+import { HeroCard, Line } from './parts';
+import { NeedsYou, type Task } from './NeedsYou';
 
 function lastMonth(today: string) {
   const first = today.slice(0, 8) + '01';
@@ -34,10 +35,8 @@ export function FinanceHome() {
     <Screen refreshing={now.isRefetching} onRefresh={refresh}>
       <QueryView query={now} loading={<Skeleton rows={5}/>}>{data => <>
         <Today data={data}/>
+        <Tasks data={data}/>
         <Galla data={data}/>
-        <Collect data={data}/>
-        <Suppliers data={data}/>
-        <LowStock data={data}/>
       </>}</QueryView>
 
       <SectionTitle title={t('Sales and cost of goods', 'बिक्री र सामानको लागत')} action={t('Profit and loss', 'नाफा नोक्सान')} onAction={() => router.push('/reports/profit')}/>
@@ -74,12 +73,45 @@ export function FinanceHome() {
 }
 
 function Today({ data }: { data: Summary }) {
-  const { me, t } = useApp();
+  const { me, t, colors } = useApp();
   const day = data.history.find(h => h.date === me.today);
   const collected = Number(day?.cash_in ?? 0), sold = Number(day?.sales ?? 0), out = Number(day?.cash_out ?? 0);
   const detail = !collected && !sold && !out ? t('Nothing posted today yet.', 'आज केही प्रविष्ट भएको छैन।')
     : t(`Sold ${npr(sold)} today. Paid out ${npr(out)}.`, `आज ${npr(sold)} बिक्री। ${npr(out)} तिरियो।`);
-  return <TakingsStrip label={t("Today's takings: cash and bank received", 'आजको आम्दानी: नगद र बैंकमा प्राप्त')} value={collected} detail={detail}/>;
+  const actions = [
+    ...(can(me, 'sale') ? [{ title: t('New sale', 'नयाँ बिक्री'), primary: true, icon: <Plus size={20} color="#0f2a1e"/>, onPress: () => router.push('/new/sale') }] : []),
+    ...(can(me, 'receipt') ? [{ title: t('Payment in', 'रकम प्राप्त'), icon: <HandCoins size={18} color={colors.onForest}/>, onPress: () => router.push('/new/receipt') }] : []),
+  ];
+  return <HeroCard label={t("Today's takings: cash and bank received", 'आजको आम्दानी: नगद र बैंकमा प्राप्त')} value={collected} detail={detail} actions={actions}
+    tiles={[
+      { label: t('Owed to you', 'पाउनुपर्ने'), value: npr(Math.round(Math.max(Number(data.receivables), 0))), onPress: () => router.push('/reports/receivables') },
+      { label: t('Overdue', 'भाका नाघेको'), value: npr(Math.round(Number(data.overdue))), onPress: () => router.push('/bills?filter=overdue') },
+    ]}/>;
+}
+
+/* Late customers, bills to pay this week and stock running out, ranked into one list. */
+function Tasks({ data }: { data: Summary }) {
+  const { t } = useApp();
+  const tasks: Task[] = [];
+  const people = new Map<string, { id: string; name: string; amount: number; count: number; oldest: number }>();
+  for (const r of data.collections.filter(c => c.days_overdue > 0)) {
+    const key = r.contact_id ?? r.id;
+    const c = people.get(key) ?? { id: r.contact_id ?? '', name: r.contact_name ?? t('Unknown customer', 'अज्ञात ग्राहक'), amount: 0, count: 0, oldest: 0 };
+    c.amount += Number(r.amount); c.count += 1; c.oldest = Math.max(c.oldest, r.days_overdue);
+    people.set(key, c);
+  }
+  for (const [key, p] of people) tasks.push({ key: `late-${key}`, urgency: 'late', icon: Clock, title: p.name, rank: p.amount, amount: npr(p.amount),
+    detail: p.count === 1 ? t(`${p.oldest} days late`, `${p.oldest} दिन ढिला`) : t(`${p.oldest} days late, ${p.count} bills`, `${p.count} बिल, सबैभन्दा पुरानो ${p.oldest} दिन ढिला`),
+    href: p.id ? `/contacts/${p.id}` : '/reports/receivables' });
+  const week = addDays(data.as_of, 7);
+  for (const d of data.supplier_dues.filter(x => x.days_overdue > 0 || x.due_date <= week)) tasks.push({ key: `pay-${d.id}`, urgency: d.days_overdue > 0 ? 'late' : 'soon', icon: Truck,
+    title: d.contact_name ?? t('Unknown supplier', 'अज्ञात आपूर्तिकर्ता'), rank: Number(d.amount) / 10, amount: npr(d.amount),
+    detail: d.days_overdue > 0 ? t(`You owe, ${d.days_overdue} days late`, `तिर्न ${d.days_overdue} दिन ढिला`) : t(`You owe, due ${d.due_date === data.as_of ? 'today' : 'this week'}`, 'यो हप्ता तिर्नुपर्ने'),
+    href: `/documents/${d.id}` });
+  for (const x of data.stock_alerts) tasks.push({ key: `stock-${x.id}`, urgency: Number(x.quantity) <= 0 ? 'late' : 'soon', icon: PackageMinus, title: x.name, rank: 0,
+    detail: Number(x.quantity) <= 0 ? t('Out of stock', 'मौज्दात सकियो') : t(`${num(x.quantity)} ${x.unit} left, reorder at ${num(x.reorder_level)}`, `${num(x.quantity)} ${x.unit} बाँकी, न्यूनतम ${num(x.reorder_level)}`),
+    href: `/products/${x.id}` });
+  return <NeedsYou tasks={tasks} seeAll={{ label: t('Who owes you', 'कसले तिर्नुपर्ने'), href: '/reports/receivables' }}/>;
 }
 
 function Galla({ data }: { data: Summary }) {
@@ -91,83 +123,8 @@ function Galla({ data }: { data: Summary }) {
     <Line label={t('Cash in hand', 'हातमा नगद')} value={npr(hand)} tone={hand < 0 ? 'error' : undefined}/>
     <Line label={t('QR, bank and cheque', 'QR, बैंक र चेक')} hint={t('From payments recorded in Hisaab', 'हिसाबमा लेखिएका भुक्तानीबाट')} value={npr(data.bank)}/>
     {hand < 0 && <Notice tone="warning">{t('Cash in hand is below zero. A payment was probably recorded as cash when it went from the bank. Check today\'s payments.', 'हातमा नगद शून्यभन्दा कम छ। बैंकबाट गएको भुक्तानी नगदमा लेखिएको हुन सक्छ। आजका भुक्तानी जाँच्नुहोस्।')}</Notice>}
-    {(can(me, 'receipt') || can(me, 'payment')) && <View style={{ flexDirection: 'row', gap: space.sm, marginTop: space.xs }}>
-      {can(me, 'receipt') && <Button small variant="quiet" style={{ flex: 1 }} title={t('Record receipt', 'प्राप्ति लेख्नुहोस्')} onPress={() => router.push('/new/receipt')}/>}
-      {can(me, 'payment') && <Button small variant="quiet" style={{ flex: 1 }} title={t('Record payment', 'भुक्तानी लेख्नुहोस्')} onPress={() => router.push('/new/payment')}/>}
+    {can(me, 'payment') && <View style={{ flexDirection: 'row', gap: space.sm, marginTop: space.xs }}>
+      {can(me, 'payment') && <Button small variant="quiet" style={{ flex: 1 }} title={t('Pay a supplier', 'आपूर्तिकर्तालाई भुक्तानी')} onPress={() => router.push('/new/payment')}/>}
     </View>}
   </Card>;
-}
-
-function Collect({ data }: { data: Summary }) {
-  const { t, colors } = useApp();
-  const queue = [...data.collections].sort((a, b) => b.days_overdue - a.days_overdue || Number(b.amount) - Number(a.amount)).slice(0, 6);
-  const late = data.collections.filter(c => c.days_overdue > 0);
-  const people = new Set(late.map(c => c.contact_id)).size;
-  const oldest = late.length ? Math.max(...late.map(c => c.days_overdue)) : 0;
-  return <>
-    <SectionTitle title={t('Owed to you', 'तपाईंले पाउनुपर्ने')} action={data.collections.length ? t('See all', 'सबै हेर्नुहोस्') : undefined} onAction={() => router.push('/reports/receivables')}/>
-    <Card>
-      {!queue.length ? <Empty title={t('Every invoice is paid', 'सबै बीजकको भुक्तानी भयो')} description={t('Credit sales show up here until they are paid.', 'उधारो बिक्री भुक्तानी नभएसम्म यहाँ देखिन्छ।')}/> : <>
-        <View style={{ gap: 2 }}>
-          <Txt size="display" weight="heavy" numeric>{npr(Math.max(Number(data.receivables), 0))}</Txt>
-          {Number(data.overdue) > 0 && <Txt size="small" weight="bold" numeric color={colors.error}>{t(`${npr(data.overdue)} of it is overdue`, `${npr(data.overdue)} भाका नाघेको`)}</Txt>}
-        </View>
-        {late.length > 0 && <Txt size="small" color={colors.ink2}>
-          {t(`Call ${people === 1 ? 'this customer' : `these ${people} customers`} first: ${late.length} ${late.length === 1 ? 'invoice is' : 'invoices are'} late, the oldest by ${oldest} days.`,
-            `पहिले ${people} ग्राहकलाई सम्पर्क गर्नुहोस्: ${late.length} बीजक ढिला, सबैभन्दा पुरानो ${oldest} दिन।`)}
-        </Txt>}
-        <View>{queue.map((row, i) => <Row key={row.id} last={i === queue.length - 1}
-          title={row.contact_name ?? t('Unknown customer', 'अज्ञात ग्राहक')}
-          detail={`${row.number}, ${row.days_overdue ? t(`${row.days_overdue} days late`, `${row.days_overdue} दिन ढिला`) : t('not due yet', 'भाका बाँकी')}`}
-          right={npr(row.amount)} tone={row.days_overdue ? 'error' : undefined}
-          onPress={() => router.push(`/documents/${row.id}`)}/>)}</View>
-      </>}
-    </Card>
-  </>;
-}
-
-function useDue(date: string) {
-  const { t } = useApp();
-  const label = useDateLabel(date, false);
-  return t(`due ${label}`, `भाका ${label}`);
-}
-
-function Suppliers({ data }: { data: Summary }) {
-  const { t, colors } = useApp();
-  const dues = [...data.supplier_dues].sort((a, b) => a.due_date.localeCompare(b.due_date)).slice(0, 4);
-  return <>
-    <SectionTitle title={t('You owe suppliers', 'आपूर्तिकर्तालाई तिर्नुपर्ने')} action={data.supplier_dues.length ? t('See all', 'सबै हेर्नुहोस्') : undefined} onAction={() => router.push('/reports/payables')}/>
-    <Card>
-      {!dues.length ? <Txt color={colors.muted}>{t('Nothing owed to suppliers right now.', 'अहिले आपूर्तिकर्तालाई तिर्न बाँकी छैन।')}</Txt> : <>
-        <Line label={t('Due within 7 days', '७ दिनभित्र तिर्नुपर्ने')} value={npr(data.upcoming_dues)} tone={Number(data.upcoming_dues) > Number(data.cash) ? 'error' : undefined}
-          hint={Number(data.upcoming_dues) > Number(data.cash) ? t('More than you have in cash and bank now.', 'अहिलेको नगद र बैंकभन्दा बढी।') : t(`Of ${npr(data.payables)} owed in all`, `जम्मा ${npr(data.payables)} मध्ये`)}/>
-        <View>{dues.map((d, i) => <SupplierRow key={d.id} row={d} last={i === dues.length - 1}/>)}</View>
-      </>}
-    </Card>
-  </>;
-}
-
-function SupplierRow({ row, last }: { row: Summary['supplier_dues'][number]; last: boolean }) {
-  const { t } = useApp();
-  const due = useDue(row.due_date);
-  return <Row last={last} title={row.contact_name ?? t('Unknown supplier', 'अज्ञात आपूर्तिकर्ता')}
-    detail={`${row.number}, ${row.days_overdue ? t(`${row.days_overdue} days late`, `${row.days_overdue} दिन ढिला`) : due}`}
-    right={npr(row.amount)} tone={row.days_overdue ? 'error' : undefined} onPress={() => router.push(`/documents/${row.id}`)}/>;
-}
-
-function LowStock({ data }: { data: Summary }) {
-  const { t, colors } = useApp();
-  const alerts = [...data.stock_alerts].sort((a, b) => Number(a.quantity) / Math.max(Number(a.reorder_level), 1) - Number(b.quantity) / Math.max(Number(b.reorder_level), 1));
-  return <>
-    <SectionTitle title={t('Reorder soon', 'छिट्टै अर्डर गर्नुहोस्')} action={t('Stock', 'मौज्दात')} onAction={() => router.push('/stock')}/>
-    <Card>
-      {!alerts.length ? <Txt color={colors.muted}>{t('Every product is above its reorder level.', 'सबै वस्तु न्यूनतम मौज्दातभन्दा माथि छन्।')}</Txt>
-        : <View>{alerts.slice(0, 5).map((x, i) => <Row key={x.id} last={i === Math.min(alerts.length, 5) - 1} title={x.name}
-            detail={t(`Reorder level ${num(x.reorder_level)} ${x.unit}`, `न्यूनतम तह ${num(x.reorder_level)} ${x.unit}`)}
-            right={`${num(x.quantity)} ${x.unit}`} rightDetail={t('left', 'बाँकी')} tone={Number(x.quantity) <= 0 ? 'error' : 'warning'}
-            onPress={() => router.push(`/products/${x.id}`)}/>)}
-          {alerts.length > 5 && <Txt size="small" color={colors.muted}>{t(`${alerts.length - 5} more on the Stock tab.`, `थप ${alerts.length - 5} मौज्दात ट्याबमा।`)}</Txt>}
-        </View>}
-    </Card>
-  </>;
 }

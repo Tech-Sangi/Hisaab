@@ -11,6 +11,7 @@ import { DayBook } from '../../../ui/docs';
 import { Button, Card, Divider, Empty, Header, IconButton, Notice, Pair, QueryView, Row, Screen, Segmented, Txt, useDateLabel } from '../../../ui/kit';
 import { space } from '../../../ui/theme';
 import { useDirectionColor } from '../../../features/contacts/ContactRow';
+import { RemindButton } from '../../../features/contacts/RemindButton';
 import { canEditContact, dialable, direction, directionLabel, kindName, statementText, type LedgerLine, type Statement } from '../../../features/contacts/model';
 
 type Tab = 'unpaid' | 'all' | 'ledger';
@@ -109,10 +110,14 @@ function QuickActions({ data }: { data: Statement }) {
   if (sells && can(me, 'payment')) list.push({ title: kind === 'both' ? t('Record payment made', 'गरेको भुक्तानी लेख्नुहोस्') : t('Record payment', 'भुक्तानी लेख्नुहोस्'), href: `/new/payment?contact=${id}` });
   if (buys && can(me, 'sale')) list.push({ title: t('New sale', 'नयाँ बिक्री'), href: `/new/sale?contact=${id}` });
   if (sells && can(me, 'purchase_bill')) list.push({ title: t('New supplier bill', 'नयाँ आपूर्तिकर्ता बीजक'), href: `/new/purchase_bill?contact=${id}` });
-  if (!list.length) return null;
+  const owesYou = direction(kind, data.balance) === 'they-owe';
+  const oldest = [...data.aging].filter(a => a.days_overdue > 0).sort((a, b) => b.days_overdue - a.days_overdue)[0];
+  if (!list.length && !owesYou) return null;
   const [first, ...rest] = list;
   return <View style={{ gap: space.sm }}>
-    <Button title={first.title} onPress={() => router.push(first.href)}/>
+    {first && <Button title={first.title} onPress={() => router.push(first.href)}/>}
+    {owesYou && me.role !== 'Viewer' && <RemindButton name={data.contact.name} phone={data.contact.phone} amount={data.balance}
+      number={data.aging.length === 1 ? data.aging[0].number : null} since={oldest?.due_date ?? null}/>}
     {rest.length > 0 && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
       {rest.map(a => <Button key={a.href} variant="quiet" title={a.title} onPress={() => router.push(a.href)} style={{ flexGrow: 1, flexBasis: '45%' }}/>)}
     </View>}

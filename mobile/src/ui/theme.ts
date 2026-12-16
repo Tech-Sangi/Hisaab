@@ -27,6 +27,15 @@ export const dark: Palette = {
   warning: '#f0c35c', warningBg: '#352b12', backdrop: '#000000b3', chartSales: '#2c4a39', chartProfit: '#5fb07f',
 };
 
+/*
+ * Monogram tones for people (customers, suppliers). Muted inks a stationer might sell, so a long list of
+ * names is easy to scan without any of them shouting. Picked from the name, so a person keeps their colour.
+ */
+export const avatarTones = {
+  light: [['#dcebd8', '#1b5e3f'], ['#e3e6f3', '#33407a'], ['#f3e4d6', '#7a4a1f'], ['#e9dff0', '#5c3a76'], ['#dbeaea', '#1f5c60'], ['#f1e1e1', '#7a2e2e']],
+  dark: [['#1d3326', '#9fd8b4'], ['#20253d', '#aab5ec'], ['#3a2b1d', '#e8c39d'], ['#2e2238', '#cfb0e6'], ['#18302f', '#9fd6d6'], ['#3a2020', '#eaa9a9']],
+} as const;
+
 export const space = { xxs: 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
 export const radius = { sm: 8, md: 12, lg: 16, pill: 999 } as const;
 

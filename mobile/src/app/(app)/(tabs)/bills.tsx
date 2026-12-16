@@ -1,13 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react-native';
 import { api, withWarehouse, type Doc } from '../../../lib/api';
 import { useApp, useSession } from '../../../lib/session';
 import { docState, isFinance, kindLabel, purchaseKinds, salesKinds } from '../../../lib/kinds';
 import { npr } from '../../../lib/format';
-import { Button, Card, Chip, ChipRow, Empty, ErrorNotice, Header, IconButton, Pair, Screen, SearchBox, Segmented, Skeleton, Txt, useDebounced } from '../../../ui/kit';
+import { Button, Chip, ChipRow, Empty, ErrorNotice, Header, IconButton, Screen, SearchBox, Segmented, Skeleton, StatTile, Txt, useDebounced } from '../../../ui/kit';
 import { DayBook } from '../../../ui/docs';
 import { space } from '../../../ui/theme';
 
@@ -22,7 +22,10 @@ export default function Bills() {
   const showPurchases = isFinance(me) || me.role === 'Warehouse';
   const showSales = me.role !== 'Warehouse' || (me.document_kinds as string[]).some(k => salesKinds.includes(k));
   const [side, setSide] = useState<Side>(showSales ? 'sales' : 'purchases');
-  const [filter, setFilter] = useState<Filter>('all');
+  const params = useLocalSearchParams<{ filter?: string }>();
+  const [filter, setFilter] = useState<Filter>(params.filter || 'all');
+  // Home's "Owed to you" and "Overdue" figures open this tab already filtered.
+  useEffect(() => { if (params.filter) { setSide(showSales ? 'sales' : 'purchases'); setFilter(params.filter); } }, [params.filter, showSales]);
   const [search, setSearch] = useState('');
   const term = useDebounced(search.trim().toLowerCase(), 200);
   const kinds = side === 'sales' ? salesKinds : purchaseKinds;
@@ -60,21 +63,21 @@ export default function Bills() {
       {showSales && showPurchases && <Segmented<Side> value={side} onChange={v => { setSide(v); setFilter('all'); }}
         options={[{ value: 'sales', label: t('Sales', 'बिक्री') }, { value: 'purchases', label: t('Purchases', 'खरिद') }]}/>}
 
-      {canSeeMoney && query.data && owed > 0 && <Card tone="mint">
-        <Pair label={side === 'sales' ? t('Customers still owe you', 'ग्राहकले तिर्न बाँकी') : t('You still owe suppliers', 'आपूर्तिकर्तालाई तिर्न बाँकी')}>
-          <Txt numeric weight="heavy" size="title">{npr(owed)}</Txt>
-        </Pair>
-        {late.length > 0 && <Txt size="small" color={colors.error} weight="semibold">
-          {t(`${npr(lateAmount)} of it is past the due date on ${late.length} bill${late.length === 1 ? '' : 's'}.`, `${late.length} बिलमा ${npr(lateAmount)} म्याद नाघिसक्यो।`)}
-        </Txt>}
+      {canSeeMoney && query.data && (owed > 0 || filter === 'due' || filter === 'overdue') && <View style={{ gap: space.xs }}>
+        <View style={{ flexDirection: 'row', gap: space.sm }}>
+          <StatTile label={side === 'sales' ? t('Owed to you', 'पाउनुपर्ने') : t('You owe', 'तिर्नुपर्ने')} value={npr(owed)} selected={filter === 'due'}
+            onPress={() => setFilter(filter === 'due' ? 'all' : 'due')}/>
+          <StatTile label={t('Overdue', 'भाका नाघेको')} value={npr(lateAmount)} tone={lateAmount > 0 ? 'error' : undefined} selected={filter === 'overdue'}
+            onPress={() => setFilter(filter === 'overdue' ? 'all' : 'overdue')}/>
+        </View>
         {query.hasNextPage && <Txt size="tiny" color={colors.muted}>{t('Counted from the bills loaded so far.', 'अहिलेसम्म लोड भएका बिलबाट गनिएको।')}</Txt>}
-      </Card>}
+      </View>}
 
       <SearchBox value={search} onChange={setSearch} placeholder={t('Bill number or name', 'बिल नम्बर वा नाम')}/>
       <ChipRow>
         <Chip label={t('All', 'सबै')} selected={filter === 'all'} onPress={() => setFilter('all')}/>
-        {canSeeMoney && <Chip label={side === 'sales' ? t('Unpaid', 'नतिरेको') : t('To pay', 'तिर्न बाँकी')} selected={filter === 'due'} onPress={() => setFilter('due')}/>}
-        {canSeeMoney && late.length > 0 && <Chip label={t('Overdue', 'म्याद नाघेको')} count={late.length} selected={filter === 'overdue'} onPress={() => setFilter('overdue')}/>}
+        {canSeeMoney && owed <= 0 && <Chip label={side === 'sales' ? t('Unpaid', 'नतिरेको') : t('To pay', 'तिर्न बाँकी')} selected={filter === 'due'} onPress={() => setFilter('due')}/>}
+        {canSeeMoney && owed <= 0 && late.length > 0 && <Chip label={t('Overdue', 'म्याद नाघेको')} count={late.length} selected={filter === 'overdue'} onPress={() => setFilter('overdue')}/>}
         {drafts > 0 && <Chip label={t('Drafts', 'मस्यौदा')} count={drafts} selected={filter === 'draft'} onPress={() => setFilter('draft')}/>}
         {presentKinds.length > 1 && presentKinds.map(k => <Chip key={k} label={t(...(kindLabel[k] ?? [k, k]))} selected={filter === k} onPress={() => setFilter(k)}/>)}
       </ChipRow>

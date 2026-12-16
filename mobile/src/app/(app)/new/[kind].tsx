@@ -12,6 +12,7 @@ import { getJSON, setJSON } from '../../../lib/storage';
 import { breakdown, lineDiscount, spreadBillDiscount, VAT_RATE } from '../../../../../web/vat';
 import { Button, Card, Empty, ErrorNotice, Field, Header, IconButton, Notice, Screen, SectionTitle, Segmented, Select, SwitchRow, Txt } from '../../../ui/kit';
 import { DateField } from '../../../ui/DateField';
+import { DueTerms } from '../../../features/bills/DueTerms';
 import { useOnline } from '../../../ui/Offline';
 import { space } from '../../../ui/theme';
 import { BillStrip } from '../../../features/bills/BillStrip';
@@ -279,7 +280,7 @@ export default function Editor() {
           options={[{ value: 'cash', label: t('Cash', 'नगद') }, { value: 'qr', label: t('QR or cheque', 'QR वा चेक') }, { value: 'later', label: t('Not paid yet', 'उधारो') }]}/>}
 
         <DateField label={t('Date', 'मिति')} value={draft.date} onChange={v => set('date', v)} max={me.today}/>
-        {(kind === 'purchase_bill' || (kind === 'sale' && paidBy === 'later')) && <DateField label={t('Due date', 'भुक्तानी मिति')} value={draft.due_date} onChange={v => set('due_date', v)} min={draft.date} optional quick={false} hint={t('Leave blank to use the contact’s credit days.', 'खाली राख्दा सम्पर्कको उधारो दिन प्रयोग हुन्छ।')}/>}
+        {(kind === 'purchase_bill' || (kind === 'sale' && paidBy === 'later')) && <DueTerms date={draft.date} value={draft.due_date} onChange={v => set('due_date', v)} creditDays={contacts.data?.find(c => c.id === draft.contact_id)?.credit_days || undefined}/>}
 
         {showWarehouse && (manyWarehouses || kind === 'cash_transfer') && <Select label={['transfer', 'cash_transfer'].includes(kind) ? t('From warehouse', 'पठाउने गोदाम') : t('Warehouse', 'गोदाम')} value={selectedWarehouse} options={warehouseOptions}
           onChange={v => set('warehouse_id', v)} disabled={!!me.warehouse_id || settlesDocument} placeholder={t('Choose a warehouse', 'गोदाम छान्नुहोस्')}
@@ -346,7 +347,7 @@ export default function Editor() {
       {showLines && <Card>
         <SectionTitle title={t('Details', 'विवरण')}/>
         <DateField label={t('Date', 'मिति')} value={draft.date} onChange={v => set('date', v)} max={me.today}/>
-        {(kind === 'purchase_bill' || (kind === 'sale' && paidBy === 'later')) && <DateField label={t('Due date', 'भुक्तानी मिति')} value={draft.due_date} onChange={v => set('due_date', v)} min={draft.date} optional quick={false} hint={t('Leave blank to use the contact’s credit days.', 'खाली राख्दा सम्पर्कको उधारो दिन प्रयोग हुन्छ।')}/>}
+        {(kind === 'purchase_bill' || (kind === 'sale' && paidBy === 'later')) && <DueTerms date={draft.date} value={draft.due_date} onChange={v => set('due_date', v)} creditDays={contacts.data?.find(c => c.id === draft.contact_id)?.credit_days || undefined}/>}
 
         {showWarehouse && (manyWarehouses || kind === 'cash_transfer') && <Select label={['transfer', 'cash_transfer'].includes(kind) ? t('From warehouse', 'पठाउने गोदाम') : t('Warehouse', 'गोदाम')} value={selectedWarehouse} options={warehouseOptions}
           onChange={v => set('warehouse_id', v)} disabled={!!me.warehouse_id || settlesDocument} placeholder={t('Choose a warehouse', 'गोदाम छान्नुहोस्')}

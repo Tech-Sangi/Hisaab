@@ -5,10 +5,10 @@ import type { Doc, Stock } from '../../lib/api';
 import { num } from '../../lib/format';
 import { can, kindLabel } from '../../lib/kinds';
 import { useApp, useData } from '../../lib/session';
-import { Button, Card, Empty, QueryView, Row, Screen, SectionTitle, Skeleton, Txt, useDateLabel } from '../../ui/kit';
-import { space } from '../../ui/theme';
+import { Card, Empty, QueryView, Row, Screen, SectionTitle, Skeleton, Txt, useDateLabel } from '../../ui/kit';
 import { HomeHeader } from './HomeHeader';
 import { useNotices } from './notices';
+import { HeroCard } from './parts';
 
 /* Warehouse staff: what is running low, and the goods that came in or moved lately. No money. */
 export function WarehouseHome() {
@@ -21,10 +21,17 @@ export function WarehouseHome() {
   return <>
     <HomeHeader/>
     <Screen refreshing={stock.isRefetching || moves.isRefetching} onRefresh={refresh}>
-      {(canReceive || canTransfer) && <View style={{ gap: space.sm }}>
-        {canReceive && <Button title={t('Receive goods', 'सामान प्राप्ति')} icon={<PackagePlus size={20} color={colors.onForest}/>} style={{ minHeight: 60 }} onPress={() => router.push('/new/goods_receipt')}/>}
-        {canTransfer && <Button variant={canReceive ? 'quiet' : 'primary'} title={t('Move stock to another warehouse', 'अर्को गोदाममा सामान सार्नुहोस्')} icon={<ArrowLeftRight size={18} color={canReceive ? colors.ink : colors.onForest}/>} onPress={() => router.push('/new/transfer')}/>}
-      </View>}
+      {(() => {
+        const low = (stock.data ?? []).filter(r => r.low_stock);
+        const out = low.filter(r => Number(r.quantity) <= 0).length;
+        return <HeroCard label={t('Products running low', 'कम हुँदै गएका वस्तु')} valueText={stock.data ? String(low.length) : '…'}
+          detail={!stock.data ? undefined : !low.length ? t('Every product is above its reorder level.', 'सबै वस्तु न्यूनतम मौज्दातभन्दा माथि छन्।')
+            : out ? t(`${out} already out of stock.`, `${out} वस्तु सकिइसक्यो।`) : t('None has run out yet.', 'अहिलेसम्म कुनै सकिएको छैन।')}
+          actions={[
+            ...(canReceive ? [{ title: t('Receive goods', 'सामान प्राप्ति'), primary: true, icon: <PackagePlus size={20} color="#0f2a1e"/>, onPress: () => router.push('/new/goods_receipt') }] : []),
+            ...(canTransfer ? [{ title: t('Move stock', 'सामान सार्नुहोस्'), primary: !canReceive, icon: <ArrowLeftRight size={18} color={canReceive ? colors.onForest : '#0f2a1e'}/>, onPress: () => router.push('/new/transfer') }] : []),
+          ]}/>;
+      })()}
 
       <SectionTitle title={t('Running low', 'कम हुँदै गएको')} action={t('Stock', 'मौज्दात')} onAction={() => router.push('/stock')}/>
       <Card>

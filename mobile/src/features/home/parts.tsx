@@ -1,20 +1,38 @@
-import { View } from 'react-native';
+import type { ReactNode } from 'react';
+import { Pressable, View } from 'react-native';
 import { useApp } from '../../lib/session';
 import { npr } from '../../lib/format';
-import { Txt } from '../../ui/kit';
+import { StatTile, Txt } from '../../ui/kit';
 import { radius, space } from '../../ui/theme';
 
 /*
- * Today's money in, the first thing on Home. Forest green, not the lime stamp: lime stays on the bill total,
- * so the two most important figures in the app never look alike.
+ * The top of Home: the one figure that matters today, the two money questions under it (who owes you, what is
+ * late) and the two things the counter does most, all inside one forest card so they are under the thumb.
  */
-export function TakingsStrip({ label, value, detail }: { label: string; value: number; detail?: string }) {
+export function HeroCard({ label, value, valueText, detail, tiles, actions }: {
+  label: string; value?: number; valueText?: string; detail?: string;
+  tiles?: { label: string; value: string; onPress?: () => void }[];
+  actions?: { title: string; icon?: ReactNode; onPress: () => void; primary?: boolean }[];
+}) {
   const { colors } = useApp();
-  return <View accessible accessibilityLabel={`${label}: ${npr(value)}${detail ? `. ${detail}` : ''}`}
-    style={{ backgroundColor: colors.forest, borderRadius: radius.lg, paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.lg, gap: space.xs }}>
-    <Txt size="small" weight="semibold" color={colors.onForestMuted}>{label}</Txt>
-    <Txt size="hero" weight="heavy" numeric color={colors.onForest}>{npr(value)}</Txt>
-    {detail ? <Txt size="small" color={colors.onForestMuted}>{detail}</Txt> : null}
+  const figure = valueText ?? npr(value ?? 0);
+  return <View style={{ backgroundColor: colors.forest, borderRadius: radius.lg, borderCurve: 'continuous', padding: space.lg, gap: space.md }}>
+    <View accessible accessibilityLabel={`${label}: ${figure}${detail ? `. ${detail}` : ''}`} style={{ gap: space.xs }}>
+      <Txt size="small" weight="semibold" color={colors.onForestMuted}>{label}</Txt>
+      <Txt size="hero" weight="heavy" numeric selectable color={colors.onForest}>{figure}</Txt>
+      {detail ? <Txt size="small" color={colors.onForestMuted}>{detail}</Txt> : null}
+    </View>
+    {tiles && tiles.length > 0 && <View style={{ flexDirection: 'row', gap: space.sm }}>
+      {tiles.map(x => <StatTile key={x.label} onForest label={x.label} value={x.value} onPress={x.onPress}/>)}
+    </View>}
+    {actions && actions.length > 0 && <View style={{ flexDirection: 'row', gap: space.sm }}>
+      {actions.map(a => <Pressable key={a.title} accessibilityRole="button" onPress={a.onPress}
+        style={({ pressed }) => ({ flex: 1, minHeight: 52, borderRadius: 14, borderCurve: 'continuous', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, paddingHorizontal: space.md,
+          backgroundColor: a.primary ? (pressed ? colors.mint : '#ffffff') : (pressed ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.14)') })}>
+        {a.icon}
+        <Txt weight="bold" color={a.primary ? '#0f2a1e' : colors.onForest} numberOfLines={1}>{a.title}</Txt>
+      </Pressable>)}
+    </View>}
   </View>;
 }
 

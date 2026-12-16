@@ -4,10 +4,11 @@ import { router } from 'expo-router';
 import { Plus } from 'lucide-react-native';
 import type { Contact } from '../../../lib/api';
 import { useApp, useData } from '../../../lib/session';
-import { Button, Chip, ChipRow, Empty, Header, IconButton, QueryView, Screen, SearchBox, Segmented, useDebounced } from '../../../ui/kit';
+import { Button, Chip, ChipRow, Empty, Header, IconButton, QueryView, Screen, SearchBox, Segmented, StatTile, useDebounced } from '../../../ui/kit';
+import { npr } from '../../../lib/format';
 import { space } from '../../../ui/theme';
 import { ContactRow } from '../../../features/contacts/ContactRow';
-import { canAddContact } from '../../../features/contacts/model';
+import { canAddContact, direction } from '../../../features/contacts/model';
 
 type Filter = 'customer' | 'supplier' | 'all';
 type Sort = 'name' | 'owed';
@@ -45,6 +46,18 @@ export default function Contacts() {
           { value: 'all', label: t('All', 'सबै') },
         ]}/>}
         <SearchBox value={text} onChange={setText} placeholder={t('Search name, phone or PAN', 'नाम, फोन वा PAN खोज्नुहोस्')}/>
+        {showBalances && query.data && (() => {
+          // The two numbers a khata book is kept for: what you will get, and what you have to give.
+          const get = query.data.filter(c => direction(c.kind, c.balance) === 'they-owe').reduce((s, c) => s + Number(c.balance), 0);
+          const give = query.data.filter(c => direction(c.kind, c.balance) === 'you-owe').reduce((s, c) => s + Number(c.balance), 0);
+          if (!get && !give) return null;
+          return <View style={{ flexDirection: 'row', gap: space.sm }}>
+            <StatTile label={t("You'll get", 'पाउनुपर्ने')} value={npr(get)} tone={get ? 'success' : undefined} selected={sort === 'owed' && kind === 'customer'}
+              onPress={salesOnly ? undefined : () => { setFilter('customer'); setSort('owed'); }}/>
+            {!salesOnly && <StatTile label={t('You owe', 'तिर्नुपर्ने')} value={npr(give)} tone={give ? 'warning' : undefined} selected={sort === 'owed' && kind === 'supplier'}
+              onPress={() => { setFilter('supplier'); setSort('owed'); }}/>}
+          </View>;
+        })()}
         {showBalances && <ChipRow>
           <Chip label={t('A to Z', 'नाम अनुसार')} selected={sort === 'name'} onPress={() => setSort('name')}/>
           <Chip label={t('Largest balance first', 'ठूलो बाँकी पहिले')} selected={sort === 'owed'} onPress={() => setSort('owed')}/>
