@@ -7,7 +7,7 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
-    "backgroundColor": "#ecf4e8",
+    "backgroundColor": "#f2f6f0",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "np.com.techsangi.hisaab"
@@ -16,7 +16,7 @@
       "package": "np.com.techsangi.hisaab",
       "versionCode": 1,
       "adaptiveIcon": {
-        "backgroundColor": "#1f5f41",
+        "backgroundColor": "#1b5e3f",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
@@ -43,8 +43,8 @@
         {
           "image": "./assets/splash-icon.png",
           "imageWidth": 120,
-          "backgroundColor": "#ecf4e8",
-          "dark": { "image": "./assets/splash-icon.png", "backgroundColor": "#0d1913" }
+          "backgroundColor": "#f2f6f0",
+          "dark": { "image": "./assets/splash-icon.png", "backgroundColor": "#0b100d" }
         }
       ]
     ],

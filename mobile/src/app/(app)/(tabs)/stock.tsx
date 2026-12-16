@@ -98,8 +98,9 @@ function ProductCard({ group: g, showPlaces }: { group: StockGroup; showPlaces: 
   const places = showPlaces && g.places.length > 1 ? g.places : [];
   const label = [g.name, g.sku, g.service ? state : `${num(g.quantity)} ${g.unit}`, !g.service && state ? state : ''].filter(Boolean).join(', ');
   return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => router.push(`/products/${g.id}`)}
-    style={({ pressed }) => [{ backgroundColor: pressed ? colors.paper3 : colors.card, borderRadius: radius.lg, padding: space.lg, gap: space.sm, overflow: 'hidden' },
-      g.low && { borderLeftWidth: 4, borderLeftColor: g.out ? colors.error : colors.warning }]}>
+    style={({ pressed }) => ({ backgroundColor: pressed ? colors.paper3 : colors.card, borderRadius: radius.lg, padding: space.lg, gap: space.sm, overflow: 'hidden' })}>
+    {/* Low stock: a straight edge inside the card (a border on a rounded card curves into a crescent). */}
+    {g.low && <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 4, backgroundColor: g.out ? colors.error : colors.warning }}/>}
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
       <View style={{ flex: 1, gap: 1 }}>
         <Txt weight="semibold" numberOfLines={2}>{g.name}</Txt>

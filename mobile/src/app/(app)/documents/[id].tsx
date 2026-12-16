@@ -58,6 +58,25 @@ export default function DocumentDetail() {
           : ['receipt', 'payment'].includes(kind) ? { roles: ['Owner', 'Accountant'], label: t('Reverse payment', 'भुक्तानी उल्टाउनुहोस्'), ask: t(`Reverse ${doc.number}? Use this when a cheque bounced or the payment was entered by mistake. The money comes off your ${doc.payload.account === '1010' ? 'bank' : 'cash'} balance today, and any invoice it paid becomes due again.`, `${doc.number} उल्टाउने? चेक बाउन्स भएमा वा गल्तीले लेखिएमा प्रयोग गर्नुहोस्।`) } : null;
         const openInvoices = (docs.data || []).filter(d => d.contact_id === doc.contact_id && d.status === 'posted' && d.kind === (kind === 'receipt' ? 'sale' : 'purchase_bill') && Number(d.outstanding) > 0);
 
+        const shareActions = doc.status !== 'void' && <View style={{ gap: space.sm }}>
+            {me.role !== 'Warehouse' && <Button variant={doc.status === 'posted' && owed <= 0 && ['sale', 'quotation', 'receipt'].includes(kind) ? 'primary' : 'quiet'} icon={<Share2 size={18} color={doc.status === 'posted' && owed <= 0 && ['sale', 'quotation', 'receipt'].includes(kind) ? colors.onForest : colors.ink}/>}
+              title={doc.status === 'draft' ? t('Share draft PDF', 'मस्यौदा PDF पठाउनुहोस्') : t('Share PDF (WhatsApp, Viber…)', 'PDF पठाउनुहोस् (WhatsApp, Viber…)')} busy={sharing} onPress={() => share(doc)}/>}
+            {['sale', 'quotation'].includes(kind) && <Button variant="quiet" title={t('Share job ticket (no prices)', 'काम टिकट पठाउनुहोस् (मूल्य बिना)')} disabled={sharing} onPress={() => share(doc, true)}/>}
+          </View>;
+        const nextActions = doc.status === 'posted' && me.role !== 'Viewer' && <View style={{ gap: space.sm }}>
+            <SectionTitle title={t('Next', 'अर्को काम')}/>
+            {owed > 0 && <Button title={kind === 'sale' ? t('Record payment received', 'प्राप्त रकम लेख्नुहोस्') : t('Record payment to supplier', 'भुक्तानी लेख्नुहोस्')} onPress={() => router.push({ pathname: '/new/[kind]', params: { kind: kind === 'sale' ? 'receipt' : 'payment', reference: doc.id } })}/>}
+            {owed > 0 && kind === 'sale' && doc.contact_name && <RemindButton name={doc.contact_name} phone={contacts.data?.find(c => c.id === doc.contact_id)?.phone}
+              amount={owed} number={doc.number} since={state === 'overdue' ? doc.due_date : null}/>}
+            {['sale', 'goods_receipt'].includes(kind) && (me.document_kinds as string[]).includes(kind === 'sale' ? 'sale_return' : 'purchase_return') && <Button variant="quiet" title={t('Create a return', 'फिर्ता बनाउनुहोस्')} onPress={() => router.push({ pathname: '/new/[kind]', params: { kind: kind === 'sale' ? 'sale_return' : 'purchase_return', reference: doc.id } })}/>}
+            {kind === 'goods_receipt' && finance && <Button variant="quiet" title={t('Create the supplier bill', 'आपूर्तिकर्ता बिल बनाउनुहोस्')} onPress={() => router.push({ pathname: '/new/[kind]', params: { kind: 'purchase_bill', reference: doc.id } })}/>}
+            {['sale_return', 'purchase_return'].includes(kind) && finance && <Button variant="quiet" title={kind === 'sale_return' ? t('Refund the customer', 'ग्राहकलाई फिर्ता दिनुहोस्') : t('Record the supplier’s refund', 'आपूर्तिकर्ताको फिर्ता लेख्नुहोस्')} onPress={() => router.push({ pathname: '/new/[kind]', params: { kind: kind === 'sale_return' ? 'payment' : 'receipt', refund: doc.id } })}/>}
+            {kind === 'journal' && finance && <Button variant="quiet" title={t('Reverse this journal', 'यो जर्नल उल्टाउनुहोस्')} onPress={() => router.push({ pathname: '/new/[kind]', params: { kind: 'journal', reference: doc.id } })}/>}
+            {reversal && reversal.roles.includes(me.role) && (doc.reversed_by
+              ? <Button variant="quiet" title={t('See the reversal', 'उल्टो प्रविष्टि हेर्नुहोस्')} onPress={() => router.push(`/documents/${doc.reversed_by}`)}/>
+              : <Button variant="danger" title={reversal.label} busy={reverse.isPending} disabled={!online} onPress={() => Alert.alert(reversal.label, reversal.ask, [{ text: t('Cancel', 'रद्द'), style: 'cancel' }, { text: reversal.label, style: 'destructive', onPress: () => reverse.mutate() }])}/>)}
+          </View>;
+
         return <>
           {failed && doc.status === 'draft' && <Notice tone="error">{t(`Saved as a draft, but posting failed: ${failed}`, `मस्यौदा सुरक्षित भयो, तर प्रविष्ट भएन: ${failed}`)}</Notice>}
 
@@ -110,25 +129,8 @@ export default function DocumentDetail() {
             <Button variant="quiet" icon={<PencilLine size={18} color={colors.ink}/>} title={t('Edit draft', 'मस्यौदा सम्पादन')} onPress={() => router.push({ pathname: '/new/[kind]', params: { kind, edit: doc.id } })}/>
           </View>}
 
-          {doc.status !== 'void' && <View style={{ gap: space.sm }}>
-            {me.role !== 'Warehouse' && <Button variant={doc.status === 'posted' && owed <= 0 && ['sale', 'quotation', 'receipt'].includes(kind) ? 'primary' : 'quiet'} icon={<Share2 size={18} color={doc.status === 'posted' && owed <= 0 && ['sale', 'quotation', 'receipt'].includes(kind) ? colors.onForest : colors.ink}/>}
-              title={doc.status === 'draft' ? t('Share draft PDF', 'मस्यौदा PDF पठाउनुहोस्') : t('Share PDF (WhatsApp, Viber…)', 'PDF पठाउनुहोस् (WhatsApp, Viber…)')} busy={sharing} onPress={() => share(doc)}/>}
-            {['sale', 'quotation'].includes(kind) && <Button variant="quiet" title={t('Share job ticket (no prices)', 'काम टिकट पठाउनुहोस् (मूल्य बिना)')} disabled={sharing} onPress={() => share(doc, true)}/>}
-          </View>}
-
-          {doc.status === 'posted' && me.role !== 'Viewer' && <View style={{ gap: space.sm }}>
-            <SectionTitle title={t('Next', 'अर्को काम')}/>
-            {owed > 0 && <Button title={kind === 'sale' ? t('Record payment received', 'प्राप्त रकम लेख्नुहोस्') : t('Record payment to supplier', 'भुक्तानी लेख्नुहोस्')} onPress={() => router.push({ pathname: '/new/[kind]', params: { kind: kind === 'sale' ? 'receipt' : 'payment', reference: doc.id } })}/>}
-            {owed > 0 && kind === 'sale' && doc.contact_name && <RemindButton name={doc.contact_name} phone={contacts.data?.find(c => c.id === doc.contact_id)?.phone}
-              amount={owed} number={doc.number} since={state === 'overdue' ? doc.due_date : null}/>}
-            {['sale', 'goods_receipt'].includes(kind) && (me.document_kinds as string[]).includes(kind === 'sale' ? 'sale_return' : 'purchase_return') && <Button variant="quiet" title={t('Create a return', 'फिर्ता बनाउनुहोस्')} onPress={() => router.push({ pathname: '/new/[kind]', params: { kind: kind === 'sale' ? 'sale_return' : 'purchase_return', reference: doc.id } })}/>}
-            {kind === 'goods_receipt' && finance && <Button variant="quiet" title={t('Create the supplier bill', 'आपूर्तिकर्ता बिल बनाउनुहोस्')} onPress={() => router.push({ pathname: '/new/[kind]', params: { kind: 'purchase_bill', reference: doc.id } })}/>}
-            {['sale_return', 'purchase_return'].includes(kind) && finance && <Button variant="quiet" title={kind === 'sale_return' ? t('Refund the customer', 'ग्राहकलाई फिर्ता दिनुहोस्') : t('Record the supplier’s refund', 'आपूर्तिकर्ताको फिर्ता लेख्नुहोस्')} onPress={() => router.push({ pathname: '/new/[kind]', params: { kind: kind === 'sale_return' ? 'payment' : 'receipt', refund: doc.id } })}/>}
-            {kind === 'journal' && finance && <Button variant="quiet" title={t('Reverse this journal', 'यो जर्नल उल्टाउनुहोस्')} onPress={() => router.push({ pathname: '/new/[kind]', params: { kind: 'journal', reference: doc.id } })}/>}
-            {reversal && reversal.roles.includes(me.role) && (doc.reversed_by
-              ? <Button variant="quiet" title={t('See the reversal', 'उल्टो प्रविष्टि हेर्नुहोस्')} onPress={() => router.push(`/documents/${doc.reversed_by}`)}/>
-              : <Button variant="danger" title={reversal.label} busy={reverse.isPending} disabled={!online} onPress={() => Alert.alert(reversal.label, reversal.ask, [{ text: t('Cancel', 'रद्द'), style: 'cancel' }, { text: reversal.label, style: 'destructive', onPress: () => reverse.mutate() }])}/>)}
-          </View>}
+          {/* Money still owed: collecting it comes before sharing the bill again. */}
+          {owed > 0 ? <>{nextActions}{shareActions}</> : <>{shareActions}{nextActions}</>}
 
           {['sale', 'quotation'].includes(kind) && doc.status !== 'void' && <QuoteActions doc={doc}/>}
 

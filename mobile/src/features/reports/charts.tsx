@@ -35,7 +35,7 @@ export function Waterfall({ steps, label, zoom = false }: { steps: Step[]; label
     level = to;
     return { ...s, from, to };
   });
-  const h = 220, top = 24, base = h - 44;
+  const h = 232, top = 24, base = h - 56;
   const levels = bars.flatMap(b => b.kind === 'total' ? [b.to] : [b.from, b.to]);
   const hi = Math.max(...levels, 1);
   let lo = Math.min(...levels, 0);
@@ -44,7 +44,17 @@ export function Waterfall({ steps, label, zoom = false }: { steps: Step[]; label
   if (zoom) bars.forEach(b => { if (b.kind === 'total') b.from = lo; });
   const y = (v: number) => base - ((v - lo) / (hi - lo || 1)) * (base - top);
   const slot = w / bars.length, bw = Math.min(slot * 0.56, 56);
-  const words = (text: string) => { const p = text.split(' '); if (p.length < 2 || text.length < 11) return [text]; const mid = Math.ceil(p.length / 2); return [p.slice(0, mid).join(' '), p.slice(mid).join(' ')]; };
+  // Wrap each label to its own bar's width (about 6 px a character at 11 px), up to three lines, so neighbours never overlap.
+  const words = (text: string) => {
+    const max = Math.max(5, Math.floor((slot - 4) / 6.2));
+    const lines: string[] = [];
+    for (const word of text.split(' ')) {
+      const last = lines[lines.length - 1];
+      if (last !== undefined && (last + ' ' + word).length <= max) lines[lines.length - 1] = last + ' ' + word; else lines.push(word);
+    }
+    if (lines.length > 3) { lines.length = 3; lines[2] = lines[2].slice(0, max - 1) + '…'; }
+    return lines.map(l => l.length > max ? l.slice(0, max - 1) + '…' : l);
+  };
   return <View onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)} accessible accessibilityRole="image"
     accessibilityLabel={`${label}: ${steps.map(s => `${s.label} ${npr(s.value)}`).join(', ')}`}>
     {w > 0 && <Svg width={w} height={h}>

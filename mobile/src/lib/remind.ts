@@ -1,4 +1,3 @@
-import { Linking, Share } from 'react-native';
 import { npr } from './format';
 
 /*
@@ -24,12 +23,4 @@ export function whatsappNumber(phone?: string | null) {
 export function whatsappLink(phone: string | null | undefined, text: string) {
   const to = whatsappNumber(phone);
   return `https://wa.me/${to}?text=${encodeURIComponent(text)}`;
-}
-
-/* Opens WhatsApp at the customer's chat. Without a usable number, the share sheet lets them pick the chat. */
-export async function remindOnWhatsApp(phone: string | null | undefined, text: string) {
-  if (whatsappNumber(phone)) {
-    try { await Linking.openURL(whatsappLink(phone, text)); return; } catch { /* fall through to the share sheet */ }
-  }
-  await Share.share({ message: text });
 }
