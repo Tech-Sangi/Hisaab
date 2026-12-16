@@ -1,15 +1,21 @@
 appId: np.com.techsangi.hisaab
 name: Sign in reaches Home
 ---
-- launchApp:
-    clearState: true
-# On a short screen the form can start below the fold.
-# The first cold start on a fresh CI emulator can sit on the splash for 20 s+, so wait long.
-- scrollUntilVisible:
-    element:
-      id: "sign-in-email"
-    direction: DOWN
-    timeout: 90000
+# Launch with fresh data and wait for the form. On the CI emulator Android sometimes kills the new process
+# while it is still removing the old task after "clear data" ("Killing ... remove task" in logcat): the
+# splash stays up with no app behind it. That is the emulator, not the app, so launch again once.
+# A cold start on a fresh emulator can also sit on the splash for 20 s+, hence the long wait.
+- retry:
+    maxRetries: 2
+    commands:
+      - launchApp:
+          clearState: true
+      # On a short screen the form can start below the fold.
+      - scrollUntilVisible:
+          element:
+            id: "sign-in-email"
+          direction: DOWN
+          timeout: 60000
 - takeScreenshot: 01_sign_in
 - tapOn:
     id: "sign-in-email"
