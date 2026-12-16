@@ -105,6 +105,8 @@ test('capture desktop and mobile with no application crashes', async ({ page }, 
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.screenshot({ path: testInfo.outputPath('overview-mobile.png'), fullPage: true });
+  // On phones the language switch lives in the More drawer.
+  await page.getByRole('navigation', { name: 'Quick navigation' }).getByRole('button', { name: 'More' }).click();
   await page.getByRole('button', { name: 'नेपाली' }).click();
   await page.screenshot({ path: testInfo.outputPath('overview-nepali.png'), fullPage: true });
   expect(crashes).toEqual([]);
