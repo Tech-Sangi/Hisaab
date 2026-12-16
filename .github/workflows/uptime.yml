@@ -19,7 +19,7 @@ concurrency:
 jobs:
   check:
     if: ${{ !github.event.repository.fork }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}  # see ci.yml
     timeout-minutes: 5
     steps:
       - name: Check the site and open or close the alert issue
