@@ -21,7 +21,7 @@ concurrency:
 jobs:
   deploy:
     if: ${{ vars.AWS_DEPLOY_ROLE_ARN != '' && !github.event.repository.fork }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}  # see ci.yml
     timeout-minutes: 30
     environment:
       name: staging
