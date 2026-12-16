@@ -19,13 +19,15 @@ export function HeroCard({ label, value, valueText, detail, tiles, actions, week
   actions?: { title: string; icon?: ReactNode; onPress: () => void; primary?: boolean }[];
   week?: { date: string; value: number }[];
 }) {
-  const { colors } = useApp();
+  const { colors, t } = useApp();
   const figure = valueText ?? npr(value ?? 0);
   const whose = useHomeLine();
+  const weekTotal = week?.reduce((sum, d) => sum + d.value, 0) ?? 0;
+  const weekLine = week && week.length ? t(`Last 7 days: ${npr(weekTotal)} in all`, `पछिल्ला ७ दिन: जम्मा ${npr(weekTotal)}`) : '';
   return <View style={{ backgroundColor: colors.forest, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, borderCurve: 'continuous', overflow: 'hidden' }}>
     <View style={{ paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.xl, gap: space.lg }}>
       <Txt size="tiny" weight="medium" numberOfLines={1} color={colors.onForestMuted}>{whose}</Txt>
-      <View accessible accessibilityLabel={`${label}: ${figure}${detail ? `. ${detail}` : ''}`} style={{ gap: space.xs }}>
+      <View accessible accessibilityLabel={`${label}: ${figure}${detail ? `. ${detail}` : ''}${weekLine ? `. ${weekLine}` : ''}`} style={{ gap: space.xs }}>
         <Txt size="small" weight="semibold" color={colors.onForestMuted}>{label}</Txt>
         <Txt size="hero" weight="heavy" numeric selectable color={colors.onForest}>{figure}</Txt>
         {detail ? <Txt size="small" color={colors.onForestMuted}>{detail}</Txt> : null}
@@ -55,11 +57,12 @@ export function lastSevenDays(today: string, valueOn: (date: string) => number) 
 }
 
 function WeekBars({ days }: { days: { date: string; value: number }[] }) {
-  const { colors, language, t } = useApp();
+  const { colors, language } = useApp();
   const max = Math.max(...days.map(d => d.value), 1);
-  const total = days.reduce((s, d) => s + d.value, 0);
   const tall = 44;
-  return <View accessible accessibilityLabel={t(`Last 7 days: ${npr(total)} in all`, `पछिल्ला ७ दिन: जम्मा ${npr(total)}`)} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.sm }}>
+  // Decoration for sighted people: the week's total is read out with the figure above. Not `accessible`, so it
+  // isn't a focus stop either; as an empty focusable view Android drew its keyboard-focus highlight over it.
+  return <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.sm }}>
     {days.map((d, i) => {
       const today = i === days.length - 1;
       const h = d.value > 0 ? Math.max(6, Math.round((d.value / max) * tall)) : 3;
