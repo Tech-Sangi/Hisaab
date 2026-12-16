@@ -1,0 +1,13 @@
+appId: np.com.techsangi.hisaab
+name: Tabs render natively (screenshots for review)
+---
+- runFlow: sign_in.yaml
+- tapOn: "Bills"
+- waitForAnimationToEnd
+- takeScreenshot: 05_bills
+- tapOn: "Stock"
+- waitForAnimationToEnd
+- takeScreenshot: 06_stock
+- tapOn: "More"
+- waitForAnimationToEnd
+- takeScreenshot: 07_more

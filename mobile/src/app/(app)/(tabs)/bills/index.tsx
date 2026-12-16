@@ -3,14 +3,15 @@ import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react-native';
-import { api, withWarehouse, type Doc } from '../../../lib/api';
-import { useApp, useSession } from '../../../lib/session';
-import { docState, isFinance, kindLabel, purchaseKinds, salesKinds } from '../../../lib/kinds';
-import { npr } from '../../../lib/format';
-import { Button, Chip, ChipRow, Empty, ErrorNotice, Header, IconButton, Screen, SearchBox, Segmented, Skeleton, StatTile, Txt, useDebounced } from '../../../ui/kit';
-import { DayBook } from '../../../ui/docs';
-import { space } from '../../../ui/theme';
-import { OutboxBanner } from '../../../features/outbox/OutboxBanner';
+import { api, withWarehouse, type Doc } from '../../../../lib/api';
+import { useApp, useSession } from '../../../../lib/session';
+import { docState, isFinance, kindLabel, purchaseKinds, salesKinds } from '../../../../lib/kinds';
+import { npr } from '../../../../lib/format';
+import { Button, Chip, ChipRow, Empty, ErrorNotice, Header, IconButton, Screen, SearchBox, Segmented, Skeleton, StatTile, Txt, useDebounced } from '../../../../ui/kit';
+import { DayBook } from '../../../../ui/docs';
+import { NewEntryButton } from '../../../../ui/nav';
+import { space } from '../../../../ui/theme';
+import { OutboxBanner } from '../../../../features/outbox/OutboxBanner';
 
 type Side = 'sales' | 'purchases';
 type Filter = 'all' | 'due' | 'overdue' | 'draft' | string;
@@ -59,7 +60,7 @@ export default function Bills() {
 
   return <>
     <Header title={t('Bills', 'बिल')} back={false} large
-      actions={<IconButton label={t('Search everything', 'सबै खोज्नुहोस्')} onPress={() => router.push('/search')}><Search size={22} color={colors.ink}/></IconButton>}/>
+      actions={<><IconButton label={t('Search everything', 'सबै खोज्नुहोस्')} onPress={() => router.push('/search')}><Search size={22} color={colors.link}/></IconButton><NewEntryButton/></>}/>
     <Screen refreshing={query.isRefetching} onRefresh={() => query.refetch()}>
       <OutboxBanner/>
       {showSales && showPurchases && <Segmented<Side> value={side} onChange={v => { setSide(v); setFilter('all'); }}

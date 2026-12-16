@@ -2,12 +2,12 @@ import { useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { ChevronRight, Plus, Warehouse as WarehouseIcon } from 'lucide-react-native';
-import type { Stock } from '../../../lib/api';
-import { useApp, useData } from '../../../lib/session';
-import { npr, num } from '../../../lib/format';
-import { Button, Chip, ChipRow, Empty, ErrorNotice, Header, IconButton, SearchBox, Skeleton, Txt, useDebounced } from '../../../ui/kit';
-import { radius, space } from '../../../ui/theme';
-import { canEditProducts, groupStock, type EditableProduct, type StockGroup } from '../../../features/stock/model';
+import type { Stock } from '../../../../lib/api';
+import { useApp, useData } from '../../../../lib/session';
+import { npr, num } from '../../../../lib/format';
+import { Button, Chip, ChipRow, Empty, ErrorNotice, Header, IconButton, SearchBox, Skeleton, Txt, useDebounced } from '../../../../ui/kit';
+import { radius, space } from '../../../../ui/theme';
+import { canEditProducts, groupStock, type EditableProduct, type StockGroup } from '../../../../features/stock/model';
 
 type Filter = 'all' | 'low' | 'services' | `cat:${string}`;
 type Item = { kind: 'group'; group: StockGroup } | { kind: 'heading'; title: string; detail: string };

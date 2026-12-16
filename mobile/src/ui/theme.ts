@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 /*
  * Hisaab's colours, taken from the website (web/style.css) so the app and the site read as one product:
  * a mint ledger-paper background, forest-green ink and actions, and the lime "stamp" kept for one job only:
@@ -42,18 +43,27 @@ export const avatarTones = {
 export const space = { xxs: 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
 export const radius = { sm: 8, md: 12, lg: 16, pill: 999 } as const;
 
-/* Plus Jakarta Sans for English and figures; Anek Devanagari when the app is in Nepali. */
+/*
+ * English uses the phone's own system font (SF Pro on iPhone, Roboto on Android). This is deliberate, not a
+ * default: Apple's HIG recommends the system font because it carries Dynamic Type, Bold Text and optical sizing,
+ * and it is what makes text read as native rather than as a web page. Weight comes from fontWeight.
+ * Nepali keeps Anek Devanagari, whose files carry the weight in the family name.
+ */
+const system = Platform.select({ ios: 'System', android: 'sans-serif', default: 'system-ui' });
 export const fonts = {
-  en: { regular: 'PlusJakartaSans_400Regular', medium: 'PlusJakartaSans_500Medium', semibold: 'PlusJakartaSans_600SemiBold', bold: 'PlusJakartaSans_700Bold', heavy: 'PlusJakartaSans_800ExtraBold' },
+  en: { regular: system, medium: system, semibold: system, bold: system, heavy: system },
   ne: { regular: 'AnekDevanagari_400Regular', medium: 'AnekDevanagari_500Medium', semibold: 'AnekDevanagari_600SemiBold', bold: 'AnekDevanagari_700Bold', heavy: 'AnekDevanagari_800ExtraBold' },
 } as const;
+export const weights = { regular: '400', medium: '500', semibold: '600', bold: '700', heavy: '800' } as const;
 
+/* Apple's text styles at the default size: Large Title 34/41, Title 1 28/34, Title 2 22/28, Headline and Body
+   17/22, Subheadline 15/20, Footnote 13/18. hero is the money figure, a step above Large Title. */
 export const type = {
-  hero: { size: 38, line: 44 },
-  display: { size: 30, line: 36 },
+  hero: { size: 40, line: 46 },
+  display: { size: 28, line: 34 },
   title: { size: 22, line: 28 },
-  heading: { size: 17, line: 23 },
-  body: { size: 16, line: 22 },
-  small: { size: 13.5, line: 19 },
-  tiny: { size: 12, line: 16 },
+  heading: { size: 17, line: 22 },
+  body: { size: 17, line: 22 },
+  small: { size: 15, line: 20 },
+  tiny: { size: 13, line: 18 },
 } as const;

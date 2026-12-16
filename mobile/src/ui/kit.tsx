@@ -4,28 +4,29 @@ import {
   Switch as RNSwitch, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { AlertTriangle, Check, ChevronDown, ChevronLeft, ChevronRight, Info, Search, X } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useSession } from '../lib/session';
 import { api, ApiError } from '../lib/api';
 import { adLabel, bsLabel, initials, npr } from '../lib/format';
-import { avatarTones, fonts, radius, space, type as scale } from './theme';
+import { avatarTones, fonts, radius, space, type as scale, weights } from './theme';
 import { useQuery } from '@tanstack/react-query';
 
 type Weight = 'regular' | 'medium' | 'semibold' | 'bold' | 'heavy';
 type Size = keyof typeof scale;
 
-/* Text in the right family for the language. Figures stay in Plus Jakarta Sans so money lines up. */
+/* Text in the right family for the language. Figures use the system font with tabular digits so money lines up. */
 export function Txt({ children, size = 'body', weight = 'regular', color, style, numeric, numberOfLines, center, selectable, accessibilityRole }: {
   children: ReactNode; size?: Size; weight?: Weight; color?: string; style?: StyleProp<TextStyle>; numeric?: boolean; numberOfLines?: number; center?: boolean; selectable?: boolean; accessibilityRole?: 'header' | 'text' | 'link';
 }) {
   const { language, colors } = useSession();
-  const family = fonts[numeric ? 'en' : language][weight];
+  const face = numeric ? 'en' : language;
+  const family = fonts[face][weight];
   const s = scale[size];
   return <Text accessibilityRole={accessibilityRole} selectable={selectable} numberOfLines={numberOfLines} maxFontSizeMultiplier={1.6}
-    style={[{ fontFamily: family, fontSize: s.size, lineHeight: language === 'ne' && !numeric ? s.line + 4 : s.line, color: color ?? colors.ink }, numeric && { fontVariant: ['tabular-nums'] }, center && { textAlign: 'center' }, style]}>{children}</Text>;
+    style={[{ fontFamily: family, fontWeight: face === 'en' ? weights[weight] : undefined, fontSize: s.size, lineHeight: language === 'ne' && !numeric ? s.line + 4 : s.line, color: color ?? colors.ink }, numeric && { fontVariant: ['tabular-nums'] }, center && { textAlign: 'center' }, style]}>{children}</Text>;
 }
 
 export function Screen({ children, refreshing, onRefresh, padded = true, footer, scroll = true, keyboard = false }: {
@@ -34,34 +35,41 @@ export function Screen({ children, refreshing, onRefresh, padded = true, footer,
   const { colors } = useSession();
   const insets = useSafeAreaInsets();
   const body = scroll
-    ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[padded && { padding: space.lg, gap: space.lg }, { paddingBottom: (footer ? space.lg : insets.bottom + space.xxl) }]}
+    ? <ScrollView keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[padded && { padding: space.lg, gap: space.lg }, { paddingBottom: (footer ? space.lg : insets.bottom + space.xxl) }]}
         refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={colors.forest} colors={[colors.forest]}/> : undefined}>{children}</ScrollView>
     : <View style={[{ flex: 1 }, padded && { padding: space.lg }]}>{children}</View>;
   const content = <View style={{ flex: 1, backgroundColor: colors.paper }}>{body}{footer && <View style={{ paddingBottom: insets.bottom }}>{footer}</View>}</View>;
   return keyboard ? <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>{content}</KeyboardAvoidingView> : content;
 }
 
-/* Top bar: back, title (and a quieter line under it), actions on the right. */
-export function Header({ title, subtitle, back = true, actions, large, titleSize }: { title: string; subtitle?: string; back?: boolean; actions?: ReactNode; large?: boolean; titleSize?: Size }) {
+/*
+ * The screen's title bar, handed to the platform's own navigation bar (see ui/nav.tsx) instead of being drawn
+ * here: native back button and swipe-back, large titles on the top level of a tab that shrink into the bar as
+ * you scroll (iOS), and the Material top app bar on Android. A subtitle sits under the small title.
+ */
+export function Header({ title, subtitle, back = true, actions, large }: { title: string; subtitle?: string; back?: boolean; actions?: ReactNode; large?: boolean; titleSize?: Size }) {
   const { colors, t } = useSession();
-  const insets = useSafeAreaInsets();
-  return <View style={{ paddingTop: insets.top + (large ? space.md : space.xs), paddingBottom: large ? space.sm : space.sm, paddingLeft: back ? space.xs : space.lg, paddingRight: space.sm, backgroundColor: colors.paper, flexDirection: 'row', alignItems: 'center', gap: space.xs, borderBottomWidth: large ? 0 : StyleSheet.hairlineWidth, borderBottomColor: colors.rule }}>
-    {back && <IconButton label={t('Go back', 'पछाडि जानुहोस्')} onPress={() => router.canGoBack() ? router.back() : router.replace('/')}><ChevronLeft size={26} color={colors.ink}/></IconButton>}
-    <View style={{ flex: 1 }}>
-      <Txt size={titleSize ?? (large ? 'display' : 'heading')} weight={large ? 'heavy' : 'bold'} numberOfLines={1} accessibilityRole="header">{title}</Txt>
-      {subtitle ? <Txt size="small" color={colors.muted} numberOfLines={1}>{subtitle}</Txt> : null}
-    </View>
-    {actions}
-  </View>;
+  const orphan = back && !router.canGoBack();
+  return <Stack.Screen options={{
+    title,
+    headerLargeTitle: !!large,
+    headerBackVisible: back && !orphan,
+    headerRight: actions ? () => <View style={{ flexDirection: 'row', alignItems: 'center' }}>{actions}</View> : undefined,
+    headerLeft: orphan ? () => <IconButton label={t('Go home', 'गृहमा जानुहोस्')} onPress={() => router.replace('/')}><ChevronLeft size={26} color={colors.link}/></IconButton> : undefined,
+    headerTitle: subtitle && !large ? () => <View style={{ alignItems: Platform.OS === 'ios' ? 'center' : 'flex-start', maxWidth: 240 }}>
+      <Txt size="heading" weight="semibold" numberOfLines={1} accessibilityRole="header">{title}</Txt>
+      <Txt size="tiny" color={colors.muted} numberOfLines={1}>{subtitle}</Txt>
+    </View> : undefined,
+  }}/>;
 }
 
 export function Card({ children, style, onPress, accessibilityLabel, tone }: { children: ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; accessibilityLabel?: string; tone?: 'plain' | 'mint' | 'forest' }) {
   const { colors, scheme } = useSession();
   const bg = tone === 'forest' ? colors.forest : tone === 'mint' ? colors.mint : colors.card;
-  const outline = scheme === 'dark' && tone !== 'forest';
+  const outline = false; // iOS grouped cells have no outline in either mode; the surface colour separates them.
   const base: ViewStyle = { backgroundColor: bg, borderRadius: radius.lg, borderCurve: 'continuous', padding: space.lg, borderWidth: outline ? StyleSheet.hairlineWidth : 0, borderColor: colors.rule2, gap: space.sm };
   if (!onPress) return <View style={[base, style]}>{children}</View>;
-  return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={onPress} style={({ pressed }) => [base, pressed && { backgroundColor: tone === 'forest' ? colors.forestPressed : colors.paper3 }, style]}>{children}</Pressable>;
+  return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={onPress} android_ripple={{ color: colors.rule2 }} style={({ pressed }) => [base, pressed && Platform.OS !== 'android' && { backgroundColor: tone === 'forest' ? colors.forestPressed : colors.paper3 }, style]}>{children}</Pressable>;
 }
 
 export function Button({ title, onPress, variant = 'primary', busy, disabled, icon, style, small, accessibilityLabel }: {
@@ -74,16 +82,18 @@ export function Button({ title, onPress, variant = 'primary', busy, disabled, ic
   const fg = variant === 'primary' || variant === 'danger' || variant === 'outlineLight' ? colors.onForest : variant === 'ghost' ? colors.link : variant === 'light' ? '#1f5f41' : colors.ink;
   return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? title} accessibilityState={{ disabled: !!off, busy: !!busy }} disabled={off}
     onPress={() => { if (variant === 'primary' || variant === 'light') Haptics.selectionAsync().catch(() => undefined); onPress?.(); }}
-    style={({ pressed }) => [{ minHeight: small ? 40 : 52, paddingHorizontal: small ? space.md : space.lg, borderRadius: small ? radius.md : 14, backgroundColor: pressed && variant === 'primary' ? colors.forestPressed : pressed && variant === 'quiet' ? colors.rule2 : bg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, opacity: off && !busy ? 0.45 : pressed ? 0.9 : 1 },
+    android_ripple={{ color: variant === 'primary' || variant === 'danger' ? 'rgba(255,255,255,0.22)' : colors.rule2 }}
+    style={({ pressed }) => [{ minHeight: small ? 40 : 50, paddingHorizontal: small ? space.md : space.lg, borderRadius: small ? radius.md : 12, overflow: 'hidden', backgroundColor: pressed && variant === 'primary' ? colors.forestPressed : pressed && variant === 'quiet' ? colors.rule2 : bg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, opacity: off && !busy ? 0.45 : pressed ? 0.9 : 1 },
       variant === 'outlineLight' && { borderWidth: 1.5, borderColor: colors.onForestMuted }, style]}>
     {busy ? <ActivityIndicator color={fg}/> : icon}
-    <Txt weight="bold" size={small ? 'small' : 'body'} color={fg}>{title}</Txt>
+    <Txt weight="semibold" size={small ? 'small' : 'body'} color={fg}>{title}</Txt>
   </Pressable>;
 }
 
 export function IconButton({ children, onPress, label, badge, onForest }: { children: ReactNode; onPress: () => void; label: string; badge?: number; onForest?: boolean }) {
   const { colors } = useSession();
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={6} onPress={onPress} style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? (onForest ? 'rgba(255,255,255,0.16)' : colors.paper3) : 'transparent' })}>
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={6} onPress={onPress} android_ripple={{ color: onForest ? 'rgba(255,255,255,0.2)' : colors.rule2, borderless: true, radius: 22 }}
+    style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', opacity: pressed && Platform.OS !== 'android' ? 0.4 : 1 })}>
     {children}
     {!!badge && <View style={{ position: 'absolute', top: 6, right: 6, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.error, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}><Txt size="tiny" weight="bold" numeric color="#fff">{badge > 99 ? '99+' : badge}</Txt></View>}
   </Pressable>;
@@ -100,7 +110,7 @@ export function Field({ label, hint, error, right, prefix, style, ref, ...input 
       {prefix ? <Txt color={colors.muted} style={{ marginRight: space.xs }}>{prefix}</Txt> : null}
       <TextInput ref={ref} accessibilityLabel={label} placeholderTextColor={colors.muted} maxFontSizeMultiplier={1.6} {...input}
         onFocus={e => { setFocused(true); input.onFocus?.(e); }} onBlur={e => { setFocused(false); input.onBlur?.(e); }}
-        style={[{ flex: 1, minHeight: 46, fontFamily: fonts[language].regular, fontSize: 16, color: colors.ink, paddingVertical: input.multiline ? space.md : 0, textAlignVertical: input.multiline ? 'top' : 'center' }, style]}/>
+        style={[{ flex: 1, minHeight: 46, fontFamily: fonts[language].regular, fontSize: 17, color: colors.ink, paddingVertical: input.multiline ? space.md : 0, textAlignVertical: input.multiline ? 'top' : 'center' }, style]}/>
       {right}
     </View>
     {error ? <Txt size="small" color={colors.error} accessibilityRole="text">{error}</Txt> : hint ? <Txt size="small" color={colors.muted}>{hint}</Txt> : null}
@@ -175,7 +185,7 @@ export function SearchBox({ value, onChange, placeholder, autoFocus }: { value: 
   return <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 48, borderRadius: radius.md, borderCurve: 'continuous', backgroundColor: colors.paper3, paddingHorizontal: space.md }}>
     <Search size={18} color={colors.muted}/>
     <TextInput value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={colors.muted} maxFontSizeMultiplier={1.6} autoFocus={autoFocus} autoCorrect={false} returnKeyType="search" accessibilityLabel={placeholder}
-      style={{ flex: 1, fontFamily: fonts[language].regular, fontSize: 16, color: colors.ink, minHeight: 44, outlineWidth: 0 }}/>
+      style={{ flex: 1, fontFamily: fonts[language].regular, fontSize: 17, color: colors.ink, minHeight: 44, outlineWidth: 0 }}/>
     {!!value && <Pressable accessibilityRole="button" accessibilityLabel={t('Clear search', 'खोज हटाउनुहोस्')} hitSlop={8} onPress={() => onChange('')}><X size={18} color={colors.muted}/></Pressable>}
   </View>;
 }
@@ -222,13 +232,13 @@ export function Row({ title, detail, right, rightDetail, onPress, icon, last, ac
   </>;
   const style: ViewStyle = { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md, minHeight: 56, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderBottomColor: colors.rule };
   if (!onPress) return <View style={style} accessibilityLabel={accessibilityLabel}>{inner}</View>;
-  return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? [title, detail, right].filter(Boolean).join(', ')} onPress={onPress} style={({ pressed }) => [style, pressed && { opacity: 0.55 }]}>{inner}</Pressable>;
+  return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? [title, detail, right].filter(Boolean).join(', ')} onPress={onPress} android_ripple={{ color: colors.rule2 }} style={({ pressed }) => [style, pressed && Platform.OS !== 'android' && { backgroundColor: colors.paper3 }]}>{inner}</Pressable>;
 }
 
 export function SectionTitle({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
   const { colors } = useSession();
   return <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 36 }}>
-    <Txt size="heading" weight="heavy" style={{ flex: 1 }} accessibilityRole="header">{title}</Txt>
+    <Txt size="title" weight="bold" style={{ flex: 1 }} accessibilityRole="header">{title}</Txt>
     {action && onAction && <Pressable accessibilityRole="button" onPress={onAction} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Txt size="small" weight="semibold" color={colors.link}>{action}</Txt></Pressable>}
   </View>;
 }

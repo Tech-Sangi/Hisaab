@@ -5,7 +5,7 @@ import type { Doc } from '../lib/api';
 import { docState, kindLabel } from '../lib/kinds';
 import { useApp } from '../lib/session';
 import { addDays, daysBetween, npr } from '../lib/format';
-import { Avatar, Row, Status, Txt, useDateLabel } from './kit';
+import { Avatar, Card, Row, Status, Txt, useDateLabel } from './kit';
 import { space } from './theme';
 
 /* A draft has no posted total yet: estimate it from its lines, journal debits or entered amount. */
@@ -63,12 +63,15 @@ function DayGroup({ day, docs, showContact }: { day: string; docs: Doc[]; showCo
   const { colors, me, t } = useApp();
   const label = useDateLabel(day);
   const heading = day === me.today ? t('Today', 'आज') : day === addDays(me.today, -1) ? t('Yesterday', 'हिजो') : label;
-  return <View>
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingBottom: space.xs, borderBottomWidth: 2, borderBottomColor: colors.ink }}>
-      <Txt size="small" weight="bold">{heading}</Txt>
+  // An iOS inset-grouped section: a quiet header line above one rounded group of rows per day.
+  return <View style={{ gap: space.sm }}>
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: space.xs }}>
+      <Txt size="small" weight="semibold" color={colors.ink2} accessibilityRole="header">{heading}</Txt>
       {(day === me.today || day === addDays(me.today, -1)) && <Txt size="small" color={colors.muted}>{label}</Txt>}
     </View>
-    {docs.map((d, i) => <DocRow key={d.id} doc={d} showContact={showContact} last={i === docs.length - 1}/>)}
+    <Card style={{ paddingVertical: space.xs }}>
+      {docs.map((d, i) => <DocRow key={d.id} doc={d} showContact={showContact} last={i === docs.length - 1}/>)}
+    </Card>
   </View>;
 }
 

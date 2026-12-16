@@ -9,6 +9,7 @@ name: Sign in reaches Home
       id: "sign-in-email"
     direction: DOWN
     timeout: 20000
+- takeScreenshot: 01_sign_in
 - tapOn:
     id: "sign-in-email"
 - inputText: ${EMAIL}
@@ -22,3 +23,4 @@ name: Sign in reaches Home
     visible: "Needs you"
     timeout: 60000
 - assertVisible: "New sale"
+- takeScreenshot: 02_home

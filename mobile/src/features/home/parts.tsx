@@ -4,13 +4,14 @@ import { useApp } from '../../lib/session';
 import { addDays, npr } from '../../lib/format';
 import { StatTile, Txt } from '../../ui/kit';
 import { Perforation } from '../../ui/Perforation';
-import { space } from '../../ui/theme';
+import { radius, space } from '../../ui/theme';
+import { useHomeLine } from './HomeHeader';
 
 /*
- * The top of Home is the forest cover of the bill book: it runs on from the header, holds the one figure that
- * matters today, the last seven days as small bars (today in the lime stamp colour), the two money questions
- * (who owes you, what is late) and the two things the counter does most. It ends in the perforated tear line,
- * and the paper page with the to-do list starts under it.
+ * The top of Home: a green bill stub under the native "Today" title. It says whose figures these are, holds the
+ * one figure that matters today, the last seven days as small bars (today in the lime stamp colour), the two
+ * money questions (who owes you, what is late) and the two things the counter does most. Its bottom edge is the
+ * perforated tear line of a bill book, the app's one signature shape.
  */
 export function HeroCard({ label, value, valueText, detail, tiles, actions, week }: {
   label: string; value?: number; valueText?: string; detail?: string;
@@ -20,8 +21,10 @@ export function HeroCard({ label, value, valueText, detail, tiles, actions, week
 }) {
   const { colors } = useApp();
   const figure = valueText ?? npr(value ?? 0);
-  return <View style={{ backgroundColor: colors.forest, marginHorizontal: -space.lg, marginTop: -space.lg }}>
-    <View style={{ paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: space.xl, gap: space.lg }}>
+  const whose = useHomeLine();
+  return <View style={{ backgroundColor: colors.forest, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, borderCurve: 'continuous', overflow: 'hidden' }}>
+    <View style={{ paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.xl, gap: space.lg }}>
+      <Txt size="tiny" weight="medium" numberOfLines={1} color={colors.onForestMuted}>{whose}</Txt>
       <View accessible accessibilityLabel={`${label}: ${figure}${detail ? `. ${detail}` : ''}`} style={{ gap: space.xs }}>
         <Txt size="small" weight="semibold" color={colors.onForestMuted}>{label}</Txt>
         <Txt size="hero" weight="heavy" numeric selectable color={colors.onForest}>{figure}</Txt>
@@ -40,7 +43,7 @@ export function HeroCard({ label, value, valueText, detail, tiles, actions, week
         </Pressable>)}
       </View>}
     </View>
-    <Perforation/>
+    <Perforation hole={9}/>
   </View>;
 }
 

@@ -2,10 +2,10 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { BarChart3, Bell, BookOpen, Building2, ClipboardList, Lightbulb, Search, Settings, Users, Warehouse } from 'lucide-react-native';
-import { useApp } from '../../../lib/session';
-import { isFinance, roleLabel } from '../../../lib/kinds';
-import { Card, Header, Row, Screen, SectionTitle, Txt } from '../../../ui/kit';
-import { space } from '../../../ui/theme';
+import { useApp } from '../../../../lib/session';
+import { isFinance, roleLabel } from '../../../../lib/kinds';
+import { Card, Header, Row, Screen, SectionTitle, Txt } from '../../../../ui/kit';
+import { space } from '../../../../ui/theme';
 
 type Item = { title: string; detail: string; href: Href; icon: ReactNode; show: boolean };
 

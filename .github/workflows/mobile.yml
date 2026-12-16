@@ -75,5 +75,7 @@ jobs:
           path: |
             maestro-report.xml
             maestro-debug/
+            maestro-shots/
+            *.png
             e2e-api.log
           if-no-files-found: ignore

@@ -1,4 +1,5 @@
 import { Stack } from 'expo-router';
+import { useStackOptions } from '../../ui/nav';
 import { useLiveSync } from '../../lib/session';
 import { Offline } from '../../ui/Offline';
 import { useOutboxSender } from '../../features/outbox/useOutbox';
@@ -11,6 +12,8 @@ export default function AppLayout() {
   useMorningReminder();
   return <>
     <Offline/>
-    <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }}/>
+    <Stack screenOptions={useStackOptions()}>
+      <Stack.Screen name="(tabs)" options={{ headerShown: false }}/>
+    </Stack>
   </>;
 }
