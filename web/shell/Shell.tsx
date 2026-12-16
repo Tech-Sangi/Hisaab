@@ -99,9 +99,23 @@ function WarehouseNotice() {
   );
 }
 
+/** True at phone widths (the 640px breakpoint in style.css), so a control can be rendered in one place only. */
+function usePhone() {
+  const query = '(max-width: 640px)';
+  const [phone, setPhone] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const list = window.matchMedia(query);
+    const onChange = () => setPhone(list.matches);
+    list.addEventListener('change', onChange);
+    return () => list.removeEventListener('change', onChange);
+  }, []);
+  return phone;
+}
+
 export function Shell() {
   const { me, t, language, setLanguage, calendar, setCalendar, theme, setTheme, warehouse, setWarehouse } = useApp();
   const [mobile, setMobile] = useState(false);
+  const phone = usePhone();
   const [online, setOnline] = useState(navigator.onLine);
   const [search, setSearch] = useState('');
   const location = useLocation();
@@ -361,7 +375,7 @@ export function Shell() {
             />
           </form>
           <div className="topbar-tools">
-            {warehousePicker}
+            {!phone && warehousePicker}
             {me.warehouse_id && (
               <span className="warehouse-label" title={t('The warehouse you work in', 'तपाईं काम गर्ने गोदाम')}>
                 {me.warehouses.find(w => w.id === me.warehouse_id)?.name}
@@ -388,7 +402,7 @@ export function Shell() {
             </Link>
           </div>
         </header>
-        {warehousePicker && <div className="mobile-warehouse mobile-only">{warehousePicker}</div>}
+        {phone && warehousePicker && <div className="mobile-warehouse">{warehousePicker}</div>}
         {!online && (
           <div className="connection-banner" role="status">
             <WifiOff size={16} />
