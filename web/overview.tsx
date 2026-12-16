@@ -7,10 +7,6 @@ import {
   CheckCheck,
   ChevronRight,
   Landmark,
-  HandCoins,
-  PackagePlus,
-  Plus,
-  Receipt,
   Truck,
   TriangleAlert,
   Wallet,
@@ -19,6 +15,7 @@ import { DateText, useApp, useData, useDayLabels } from './context';
 import { npr, num, type Summary } from './api';
 import { Empty, PageHeading, QueryState } from './components';
 import { BackupButton } from './backup';
+import { QuickActions } from './quick-actions';
 import { AreaTrend, Money, Donut, Gauge, useHatch } from './charts';
 
 const isoDay = (d: Date) =>
@@ -179,11 +176,17 @@ export function Overview() {
                 </button>
               ))}
             </div>
-            <BackupButton />
+            <span className="phone-hide">
+              <BackupButton />
+            </span>
           </div>
         }
       />
       <QuickActions />
+      {/* On phones the daily entries come first; the backup, used rarely, sits under them. */}
+      <div className="phone-only phone-backup">
+        <BackupButton />
+      </div>
       <QueryState query={query}>
         {data => {
           const sales = Number(data.sales),
@@ -661,29 +664,3 @@ export function Overview() {
 
 // The four everyday jobs from the handoff (sell, collect, buy, spend), first on the page.
 // Each shows only when the person's role may create that record.
-function QuickActions() {
-  const { me, t } = useApp();
-  const kinds = me.document_kinds as string[];
-  const items = (
-    [
-      ['sale', Plus, 'New sale', 'नयाँ बिक्री', 'Cash, QR or credit', 'नगद, QR वा उधारो'],
-      ['receipt', HandCoins, 'Collect payment', 'रकम उठाउनुहोस्', 'From a customer', 'ग्राहकबाट'],
-      ['goods_receipt', PackagePlus, 'Buy stock', 'सामान किन्नुहोस्', 'Receive goods', 'सामान प्राप्त'],
-      ['expense', Receipt, 'Record expense', 'खर्च लेख्नुहोस्', 'Rent, fuel, wages', 'भाडा, इन्धन, ज्याला'],
-    ] as const
-  ).filter(([kind]) => kinds.includes(kind));
-  if (!items.length) return null;
-  return (
-    <nav className="quick-actions" aria-label={t('Quick actions', 'छिटो काम')}>
-      {items.map(([kind, Icon, en, ne, hintEn, hintNe]) => (
-        <Link key={kind} to={`/new/${kind}`} className={kind === 'sale' ? 'quick-action primary' : 'quick-action'}>
-          <Icon size={20} aria-hidden />
-          <span>
-            <strong>{t(en, ne)}</strong>
-            <small>{t(hintEn, hintNe)}</small>
-          </span>
-        </Link>
-      ))}
-    </nav>
-  );
-}

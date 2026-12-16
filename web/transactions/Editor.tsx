@@ -1100,6 +1100,7 @@ export function Editor() {
                     <Field
                       label={`${t('Quantity', 'परिमाण')} ${i + 1}`}
                       type="number"
+                      inputMode="decimal"
                       min="0.0001"
                       step="any"
                       required
@@ -1126,6 +1127,7 @@ export function Editor() {
                         <Field
                           label={`${t('Unit price', 'प्रति एकाइ मूल्य')} ${i + 1}`}
                           type="number"
+                          inputMode="decimal"
                           min="0"
                           step="any"
                           required
@@ -1172,6 +1174,7 @@ export function Editor() {
                           <Field
                             label={`${t('Discount', 'छुट')} ${i + 1}`}
                             type="number"
+                            inputMode="decimal"
                             min="0"
                             step="any"
                             value={item.discount}
@@ -1297,6 +1300,7 @@ export function Editor() {
                 <Field
                   label={`${t('Debit', 'डेबिट')} ${i + 1}`}
                   type="number"
+                  inputMode="decimal"
                   min="0"
                   step="any"
                   value={x.debit}
@@ -1310,6 +1314,7 @@ export function Editor() {
                 <Field
                   label={`${t('Credit', 'क्रेडिट')} ${i + 1}`}
                   type="number"
+                  inputMode="decimal"
                   min="0"
                   step="any"
                   value={x.credit}
@@ -1406,6 +1411,7 @@ export function Editor() {
                 <Field
                   label={t('Allocation amount', 'मिलान रकम')}
                   type="number"
+                  inputMode="decimal"
                   min="0.01"
                   step="any"
                   value={draft.allocation_amount}

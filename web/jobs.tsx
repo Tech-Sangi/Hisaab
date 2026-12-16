@@ -235,6 +235,8 @@ export default function JobsPage() {
   const nameOf = (l: { name?: string; product_id?: string }) =>
     l.name || products.data?.find(p => p.id === l.product_id)?.name || t('Item', 'वस्तु');
   const [showDone, setShowDone] = useState(false);
+  // Phones show one stage at a time; this is the stage picked in the tabs (empty = first stage with work).
+  const [phoneStage, setPhoneStage] = useState<Stage | ''>('');
   const move = useMutation({
     mutationFn: ({ doc, status }: { doc: JobDoc; status: Stage }) =>
       api<Doc>(`/documents/${doc.id}/job`, {
@@ -280,94 +282,123 @@ export default function JobsPage() {
                 </Link>
               </section>
             );
+          const countOf = (stage: Stage) => jobs.filter(j => j.job_status === stage).length;
+          const current: Stage =
+            phoneStage && stages.includes(phoneStage)
+              ? phoneStage
+              : (stages.find(stage => countOf(stage) > 0) ?? stages[0]);
           return (
-            <div className="job-board">
-              {stages.map(stage => {
-                const list = jobs
-                  .filter(j => j.job_status === stage)
-                  .sort((a, b) => (a.delivery_date || '9999').localeCompare(b.delivery_date || '9999'));
-                const next = STAGES[STAGES.indexOf(stage as (typeof STAGES)[number]) + 1];
-                return (
-                  <section key={stage} className={`job-column stage-${stage}`} aria-label={t(...stageLabel[stage])}>
-                    <h2>
-                      {t(...stageLabel[stage])} <span className="job-count">{list.length}</span>
-                    </h2>
-                    {/* How far along the order a job in this column is: received is the first step, delivered the last. */}
-                    <span
-                      className="job-stage-bar"
-                      aria-hidden="true"
-                      style={{
-                        ['--stage' as string]: (STAGES.indexOf(stage as (typeof STAGES)[number]) + 1) / STAGES.length,
-                      }}
-                    />
-                    {list.map(j => {
-                      const due = stage !== 'delivered' ? dueText(t, j.delivery_date, me.today) : null;
-                      return (
-                        <article key={j.id} className="job-card">
-                          <Link to={`/documents/${j.id}`} className="job-title">
-                            <strong>{j.contact_name || t('Walk-in customer', 'पैदल ग्राहक')}</strong>
-                            <span>{j.number || t('Draft', 'मस्यौदा')}</span>
-                          </Link>
-                          <p className="job-items">
-                            {(
-                              (j.payload.lines as
-                                | { name?: string; product_id?: string; description?: string; quantity: string }[]
-                                | undefined) || []
-                            )
-                              .slice(0, 2)
-                              .map(l => `${nameOf(l)}${l.description ? ` (${l.description})` : ''}`)
-                              .join(', ')}
-                          </p>
-                          <div className="job-meta">
-                            {due ? (
-                              <span className={`job-due ${due.late ? 'late' : ''}`}>{due.text}</span>
-                            ) : (
-                              <span className="muted">
-                                {j.delivery_date ? j.delivery_date : t('No delivery date', 'मिति छैन')}
-                              </span>
+            <>
+              <div className="job-tabs" role="tablist" aria-label={t('Job stages', 'कामका चरण')}>
+                {stages.map(stage => (
+                  <button
+                    key={stage}
+                    type="button"
+                    role="tab"
+                    id={`job-tab-${stage}`}
+                    aria-selected={stage === current}
+                    aria-controls={`job-column-${stage}`}
+                    onClick={() => setPhoneStage(stage)}
+                  >
+                    {t(...stageLabel[stage])} <span className="job-count">{countOf(stage)}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="job-board">
+                {stages.map(stage => {
+                  const list = jobs
+                    .filter(j => j.job_status === stage)
+                    .sort((a, b) => (a.delivery_date || '9999').localeCompare(b.delivery_date || '9999'));
+                  const next = STAGES[STAGES.indexOf(stage as (typeof STAGES)[number]) + 1];
+                  return (
+                    <section
+                      key={stage}
+                      id={`job-column-${stage}`}
+                      className={`job-column stage-${stage}${stage === current ? ' phone-current' : ''}`}
+                      aria-label={t(...stageLabel[stage])}
+                    >
+                      <h2>
+                        {t(...stageLabel[stage])} <span className="job-count">{list.length}</span>
+                      </h2>
+                      {/* How far along the order a job in this column is: received is the first step, delivered the last. */}
+                      <span
+                        className="job-stage-bar"
+                        aria-hidden="true"
+                        style={{
+                          ['--stage' as string]: (STAGES.indexOf(stage as (typeof STAGES)[number]) + 1) / STAGES.length,
+                        }}
+                      />
+                      {list.map(j => {
+                        const due = stage !== 'delivered' ? dueText(t, j.delivery_date, me.today) : null;
+                        return (
+                          <article key={j.id} className="job-card">
+                            <Link to={`/documents/${j.id}`} className="job-title">
+                              <strong>{j.contact_name || t('Walk-in customer', 'पैदल ग्राहक')}</strong>
+                              <span>{j.number || t('Draft', 'मस्यौदा')}</span>
+                            </Link>
+                            <p className="job-items">
+                              {(
+                                (j.payload.lines as
+                                  | { name?: string; product_id?: string; description?: string; quantity: string }[]
+                                  | undefined) || []
+                              )
+                                .slice(0, 2)
+                                .map(l => `${nameOf(l)}${l.description ? ` (${l.description})` : ''}`)
+                                .join(', ')}
+                            </p>
+                            <div className="job-meta">
+                              {due ? (
+                                <span className={`job-due ${due.late ? 'late' : ''}`}>{due.text}</span>
+                              ) : (
+                                <span className="muted">
+                                  {j.delivery_date ? j.delivery_date : t('No delivery date', 'मिति छैन')}
+                                </span>
+                              )}
+                              {j.kind === 'quotation' ? (
+                                <span>
+                                  {t('Quoted', 'प्रस्तावित')} {npr(j.total)}
+                                  {Number((j as JobDoc & { advance_paid?: string }).advance_paid) > 0 && (
+                                    <small>
+                                      {' '}
+                                      · {t('advance', 'अग्रिम')}{' '}
+                                      {npr((j as JobDoc & { advance_paid?: string }).advance_paid)}
+                                    </small>
+                                  )}
+                                </span>
+                              ) : (
+                                <span>
+                                  {npr(j.total)}
+                                  {j.status === 'posted' && Number(j.outstanding) > 0 && (
+                                    <small>
+                                      {' '}
+                                      · {t('due', 'बाँकी')} {npr(j.outstanding)}
+                                    </small>
+                                  )}
+                                </span>
+                              )}
+                            </div>
+                            {next && me.role !== 'Viewer' && (
+                              <button
+                                type="button"
+                                className="button quiet job-next"
+                                disabled={move.isPending}
+                                onClick={() => move.mutate({ doc: j, status: next })}
+                              >
+                                {t('Move to', 'सार्नुहोस्:')} {t(...stageLabel[next])}
+                                <ChevronRight size={15} />
+                              </button>
                             )}
-                            {j.kind === 'quotation' ? (
-                              <span>
-                                {t('Quoted', 'प्रस्तावित')} {npr(j.total)}
-                                {Number((j as JobDoc & { advance_paid?: string }).advance_paid) > 0 && (
-                                  <small>
-                                    {' '}
-                                    · {t('advance', 'अग्रिम')}{' '}
-                                    {npr((j as JobDoc & { advance_paid?: string }).advance_paid)}
-                                  </small>
-                                )}
-                              </span>
-                            ) : (
-                              <span>
-                                {npr(j.total)}
-                                {j.status === 'posted' && Number(j.outstanding) > 0 && (
-                                  <small>
-                                    {' '}
-                                    · {t('due', 'बाँकी')} {npr(j.outstanding)}
-                                  </small>
-                                )}
-                              </span>
-                            )}
-                          </div>
-                          {next && me.role !== 'Viewer' && (
-                            <button
-                              type="button"
-                              className="button quiet job-next"
-                              disabled={move.isPending}
-                              onClick={() => move.mutate({ doc: j, status: next })}
-                            >
-                              {t('Move to', 'सार्नुहोस्:')} {t(...stageLabel[next])}
-                              <ChevronRight size={15} />
-                            </button>
-                          )}
-                        </article>
-                      );
-                    })}
-                    {!list.length && <p className="muted job-empty">{t('No jobs at this stage', 'यो चरणमा काम छैन')}</p>}
-                  </section>
-                );
-              })}
-            </div>
+                          </article>
+                        );
+                      })}
+                      {!list.length && (
+                        <p className="muted job-empty">{t('No jobs at this stage', 'यो चरणमा काम छैन')}</p>
+                      )}
+                    </section>
+                  );
+                })}
+              </div>
+            </>
           );
         }}
       </QueryState>

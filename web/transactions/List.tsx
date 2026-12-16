@@ -42,7 +42,7 @@ export function TransactionList({ area }: { area: 'sales' | 'purchases' }) {
           )
         }
       />
-      <div className="action-links">
+      <div className="action-links phone-hide">
         {actions.slice(1).map(k => (
           <Link key={k} className="button quiet" to={`/new/${k}`}>
             <Plus size={15} />
@@ -50,6 +50,19 @@ export function TransactionList({ area }: { area: 'sales' | 'purchases' }) {
           </Link>
         ))}
       </div>
+      {actions.length > 1 && (
+        <details className="more-actions phone-only">
+          <summary>{t('More actions', 'थप काम')}</summary>
+          <div>
+            {actions.slice(1).map(k => (
+              <Link key={k} className="button quiet" to={`/new/${k}`}>
+                <Plus size={15} />
+                {t(...kindLabel[k])}
+              </Link>
+            ))}
+          </div>
+        </details>
+      )}
       <QueryState query={query}>
         {docs => {
           const tabs =

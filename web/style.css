@@ -7831,3 +7831,200 @@ td.row-actions .icon-button:hover {
   font-size: 0.8125rem;
   font-weight: 600;
 }
+
+/* ---- Phones: a one-row header. Calendar, theme and language live in the More drawer; the warehouse
+   being viewed gets its own slim bar under the header. -------------------------------------------- */
+.display-tools {
+  display: contents;
+}
+@media (max-width: 640px) {
+  .topbar {
+    flex-wrap: nowrap;
+  }
+  .topbar .display-tools {
+    display: none;
+  }
+  .mobile-warehouse {
+    display: block;
+    padding: 8px 14px 0;
+  }
+  .mobile-warehouse .warehouse-select {
+    width: auto;
+    max-width: 100%;
+    min-height: 40px;
+    padding-block: 6px;
+    border-radius: 999px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+  .drawer-display {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: var(--space-md) 0;
+    padding-top: var(--space-md);
+    border-top: 1px solid var(--color-rule);
+  }
+  .drawer-display > button {
+    min-height: 44px;
+    min-width: 44px;
+    padding-inline: 14px;
+  }
+}
+
+/* ---- Bottom bar: the centre New button and its sheet ---------------------------------------------- */
+.tab-bar > .tab-new {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+.tab-new-mark {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 26px;
+  border-radius: 999px;
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+.new-sheet {
+  position: fixed;
+  inset: auto 0 0 0;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 16px 16px calc(20px + env(safe-area-inset-bottom));
+  border: 0;
+  border-top: 1px solid var(--color-rule-2);
+  border-radius: 18px 18px 0 0;
+  background: var(--color-cotton);
+  color: var(--color-ink);
+}
+.new-sheet::backdrop {
+  background: var(--color-backdrop);
+}
+.new-sheet[open] {
+  animation: sheet-up 180ms ease-out;
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0.6;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .new-sheet[open] {
+    animation: none;
+  }
+}
+.new-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.new-sheet-head h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+.new-sheet-head .icon-button {
+  min-width: 44px;
+  min-height: 44px;
+}
+.new-sheet-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+/* ---- Phones: rarer actions step back so the page's content comes first --------------------------- */
+.phone-only {
+  display: none;
+}
+@media (max-width: 640px) {
+  .phone-hide {
+    display: none !important;
+  }
+  .phone-only {
+    display: block;
+  }
+  .phone-backup {
+    margin: 0 0 var(--space-md);
+  }
+  .more-actions {
+    margin: 0 0 var(--space-md);
+  }
+  .more-actions > summary {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 14px;
+    border: 1px solid var(--color-rule-2);
+    border-radius: 999px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .more-actions > div {
+    display: grid;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .more-actions .button {
+    justify-content: flex-start;
+    min-height: 44px;
+  }
+  /* Each heading button gets its own row, so a long label such as the warehouse transfer stays on one line. */
+  .heading-actions > .button {
+    grid-column: 1/-1;
+    min-width: 0;
+    white-space: normal;
+  }
+  .heading-actions > .button svg {
+    flex: none;
+  }
+}
+
+/* ---- Phones: Jobs shows one stage at a time, picked from tabs that carry each stage's count -------- */
+.job-tabs {
+  display: none;
+}
+@media (max-width: 640px) {
+  .job-tabs {
+    display: flex;
+    gap: 6px;
+    margin: 0 calc(-1 * var(--space-md)) var(--space-md);
+    padding: 0 var(--space-md) 2px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .job-tabs button {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 14px;
+    border: 1px solid var(--color-rule-2);
+    border-radius: 999px;
+    background: var(--color-cotton);
+    color: var(--color-ink);
+    font: inherit;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .job-tabs button[aria-selected='true'] {
+    background: var(--color-ink);
+    border-color: var(--color-ink);
+    color: var(--color-cotton);
+  }
+  .job-board .job-column:not(.phone-current) {
+    display: none;
+  }
+}
+
+/* ---- On-screen keyboard open: the bottom bar and the save bar step aside for the field being typed in */
+html.keyboard-open .tab-bar {
+  display: none;
+}
+html.keyboard-open .sticky-actions {
+  position: static;
+}
