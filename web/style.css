@@ -8028,3 +8028,25 @@ html.keyboard-open .tab-bar {
 html.keyboard-open .sticky-actions {
   position: static;
 }
+
+/* Delete my account: set apart from the rest of the account page so nobody reaches it by accident. */
+.danger-panel {
+  border-color: var(--color-error);
+}
+.danger-panel h2 {
+  color: var(--color-error);
+}
+.danger-panel ul {
+  margin: 0 0 var(--space-md);
+  padding-left: 1.2em;
+  line-height: 1.6;
+}
+.button.danger,
+.button.danger:hover {
+  background: var(--color-error);
+  border-color: var(--color-error);
+  color: #fff;
+}
+.button.danger:disabled {
+  opacity: 0.55;
+}

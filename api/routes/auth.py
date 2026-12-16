@@ -13,7 +13,7 @@ from ..admin import CompanyExists, create_company
 from ..config import settings
 from ..deps import DB
 from ..mailer import send_email
-from ..security import new_session, password_hash, verify_password
+from ..security import password_hash, verify_password
 from ..session import (
     challenge_bits,
     client_ip,
@@ -21,8 +21,8 @@ from ..session import (
     refuse_if_blocked,
     require_human,
     SIGNED_IN_HINT,
-    session_cookie,
-    user_info,
+    session_token,
+    start_session,
 )
 
 router = APIRouter()
@@ -44,8 +44,7 @@ def register(data: s.Register, request: Request, response: Response, db: DB):
         user = create_company(db, data)
     except CompanyExists:
         raise HTTPException(409, "A conflicting record already exists. Refresh and check for duplicates.")
-    session_cookie(request, response, new_session(db, user, settings.session_hours))
-    return user_info(db, user)
+    return start_session(request, response, db, user)
 
 
 @router.get("/api/v1/auth/challenge")
@@ -72,13 +71,12 @@ def login(data: s.Login, request: Request, response: Response, db: DB):
         request.app.state.limits["account"].fail(account)
         raise HTTPException(401, "Email or password is incorrect")
     request.app.state.limits["account"].clear(account)
-    session_cookie(request, response, new_session(db, user, settings.session_hours))
-    return user_info(db, user)
+    return start_session(request, response, db, user)
 
 
 @router.post("/api/v1/auth/logout")
 def logout(request: Request, response: Response, db: DB):
-    token = request.cookies.get("hisaab_session")
+    token = session_token(request)
     if token:
         auth = db.get(m.AuthSession, hashlib.sha256(token.encode()).hexdigest())
         if auth:

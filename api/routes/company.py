@@ -1,14 +1,16 @@
 """The signed-in user, company settings and the team."""
 
-from fastapi import APIRouter, HTTPException, Request
-from sqlalchemy import func, select
+import secrets
+
+from fastapi import APIRouter, HTTPException, Request, Response
+from sqlalchemy import delete, func, select
 
 from .. import accounting as a, models as m, schemas as s
 from .. import products as pr
 from .. import scope as sc
 from ..deps import DB, USER
 from ..security import password_hash, require, verify_password
-from ..session import end_sessions, refuse_if_blocked, user_info
+from ..session import end_sessions, refuse_if_blocked, session_token, user_info
 
 router = APIRouter()
 
@@ -168,6 +170,42 @@ def change_password(data: s.PasswordChange, request: Request, db: DB, user: USER
     if data.new_password == data.current_password:
         raise HTTPException(400, "Choose a new password that differs from the current one")
     user.password_hash = password_hash(data.new_password)
-    end_sessions(db, user.id, keep=request.cookies.get("hisaab_session"))
+    end_sessions(db, user.id, keep=session_token(request))
     a.audit(db, user, "user.password_changed", user.id)
     return {"changed": True}
+
+
+@router.post("/api/v1/me/delete")
+def delete_account(data: s.AccountDelete, request: Request, response: Response, db: DB, user: USER):
+    """Delete the signed-in person's account (Google Play requires this in the app). Their name, email
+    and password are erased and every session ends, so the email can be used again. The company's
+    books stay: posted transactions are business records the law expects a firm to keep, and other
+    team members may still rely on them. The last Owner of a team must hand over first."""
+    refuse_if_blocked(request, ("password", user.id))
+    if not verify_password(data.password, user.password_hash):
+        request.app.state.limits["password"].fail(user.id)
+        raise HTTPException(400, "Your password is incorrect")
+    request.app.state.limits["password"].clear(user.id)
+    a.tenant_lock(db, user.tenant_id)
+    db.refresh(user)
+    others = db.scalars(
+        select(m.User).where(m.User.tenant_id == user.tenant_id, m.User.id != user.id, m.User.active == True)
+    ).all()
+    if user.role == "Owner" and others and not any(x.role == "Owner" for x in others):
+        raise HTTPException(
+            409, "You are the only Owner. Make another team member an Owner first, then delete your account."
+        )
+    a.audit(db, user, "user.deleted", user.id, {"company_closed": not others})
+    user.name, user.email = "Deleted user", f"deleted-{user.id}@deleted.invalid"
+    user.password_hash, user.active, user.warehouse_id = password_hash(secrets.token_urlsafe(32)), False, None
+    db.execute(delete(m.PasswordResetToken).where(m.PasswordResetToken.user_id == user.id))
+    end_sessions(db, user.id)
+    response.delete_cookie("hisaab_session", path="/")
+    return {"deleted": True, "company_closed": not others}
+
+
+@router.get("/api/v1/changes")
+def changes(db: DB, user: USER):
+    """A number that goes up with every change to the company's records. The web app and the mobile
+    app poll it and refresh what they show when it moves, so a sale entered on one appears on the other."""
+    return {"version": db.scalar(select(m.Tenant.data_version).where(m.Tenant.id == user.tenant_id)) or 0}

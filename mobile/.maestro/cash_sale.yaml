@@ -1,0 +1,14 @@
+appId: np.com.techsangi.hisaab
+name: Cash sale posts
+---
+- runFlow: sign_in.yaml
+- tapOn: "New sale"
+- tapOn: "Add the first item"
+- inputText: "Basmati"
+- tapOn: "Basmati rice.*"
+- takeScreenshot: 03_new_sale
+- tapOn: "Post sale"
+- extendedWaitUntil:
+    visible: "PAID"
+    timeout: 30000
+- takeScreenshot: 04_bill_paid

@@ -75,6 +75,10 @@ class PasswordReset(Input):
     password: str = Field(min_length=12, max_length=128)
 
 
+class AccountDelete(Input):
+    password: str = Field(max_length=128)
+
+
 class PasswordChange(Input):
     current_password: str = Field(max_length=128)
     new_password: str = Field(min_length=12, max_length=128)

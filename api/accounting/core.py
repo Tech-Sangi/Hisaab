@@ -2,7 +2,7 @@
 
 from decimal import Decimal, ROUND_HALF_UP
 from fastapi import HTTPException
-from sqlalchemy import select, func
+from sqlalchemy import select, func, update
 from .. import models as m
 
 
@@ -119,6 +119,8 @@ def audit(db, user, action, record_id, details=None):
     db.add(
         m.Audit(tenant_id=user.tenant_id, user_id=user.id, action=action, record_id=record_id, details=details or {})
     )
+    # Every write is audited, so this is the one place that tells other devices something changed.
+    db.execute(update(m.Tenant).where(m.Tenant.id == user.tenant_id).values(data_version=m.Tenant.data_version + 1))
 
 
 def check_cash_floor(db, tenant_id, lines):

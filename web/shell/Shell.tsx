@@ -28,6 +28,7 @@ import { Button, ErrorNotice } from '../components';
 import { PageSkeleton, TopProgress } from '../progress';
 import { Overview } from '../overview';
 import { NotificationBell } from '../bell';
+import { useLiveSync } from '../livesync';
 import { NewButton } from '../quick-actions';
 import { useKeyboardOpen } from './keyboard';
 import {
@@ -119,6 +120,8 @@ export function Shell() {
   const phone = usePhone();
   useKeyboardOpen();
   const [online, setOnline] = useState(navigator.onLine);
+  // Picks up sales and payments made in the phone app (or by anyone else) without a reload.
+  useLiveSync(me.tenant_id);
   const [search, setSearch] = useState('');
   const location = useLocation();
   const navigate = useNavigate();

@@ -411,6 +411,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete Account
+         * @description Delete the signed-in person's account (Google Play requires this in the app). Their name, email
+         *     and password are erased and every session ends, so the email can be used again. The company's
+         *     books stay: posted transactions are business records the law expects a firm to keep, and other
+         *     team members may still rely on them. The last Owner of a team must hand over first.
+         */
+        post: operations["delete_account_api_v1_me_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Changes
+         * @description A number that goes up with every change to the company's records. The web app and the mobile
+         *     app poll it and refresh what they show when it moves, so a sale entered on one appears on the other.
+         */
+        get: operations["changes_api_v1_changes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/contacts": {
         parameters: {
             query?: never;
@@ -597,7 +641,12 @@ export interface paths {
         /** Documents */
         get: operations["documents_api_v1_documents_get"];
         put?: never;
-        /** Add Document */
+        /**
+         * Add Document
+         * @description Create a draft. An optional Idempotency-Key makes a retried create return the first draft
+         *     instead of making a second one: the app's offline queue sends one, because a phone that loses
+         *     its connection mid-request can't tell whether the server got the bill.
+         */
         post: operations["add_document_api_v1_documents_post"];
         delete?: never;
         options?: never;
@@ -1050,6 +1099,11 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AccountDelete */
+        AccountDelete: {
+            /** Password */
+            password: string;
+        };
         /** AccountingStyleIn */
         AccountingStyleIn: {
             /** Advanced */
@@ -2333,6 +2387,59 @@ export interface operations {
             };
         };
     };
+    delete_account_api_v1_me_delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountDelete"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    changes_api_v1_changes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     contacts_api_v1_contacts_get: {
         parameters: {
             query?: {
@@ -2758,7 +2865,9 @@ export interface operations {
     add_document_api_v1_documents_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "idempotency-key"?: string;
+            };
             path?: never;
             cookie?: never;
         };

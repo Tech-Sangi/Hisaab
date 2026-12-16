@@ -798,6 +798,60 @@
         }
       }
     },
+    "/api/v1/me/delete": {
+      "post": {
+        "summary": "Delete Account",
+        "description": "Delete the signed-in person's account (Google Play requires this in the app). Their name, email\nand password are erased and every session ends, so the email can be used again. The company's\nbooks stay: posted transactions are business records the law expects a firm to keep, and other\nteam members may still rely on them. The last Owner of a team must hand over first.",
+        "operationId": "delete_account_api_v1_me_delete_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountDelete"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/changes": {
+      "get": {
+        "summary": "Changes",
+        "description": "A number that goes up with every change to the company's records. The web app and the mobile\napp poll it and refresh what they show when it moves, so a sale entered on one appears on the other.",
+        "operationId": "changes_api_v1_changes_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/contacts": {
       "get": {
         "summary": "Contacts",
@@ -1359,7 +1413,20 @@
       },
       "post": {
         "summary": "Add Document",
+        "description": "Create a draft. An optional Idempotency-Key makes a retried create return the first draft\ninstead of making a second one: the app's offline queue sends one, because a phone that loses\nits connection mid-request can't tell whether the server got the bill.",
         "operationId": "add_document_api_v1_documents_post",
+        "parameters": [
+          {
+            "name": "idempotency-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -2745,6 +2812,21 @@
   },
   "components": {
     "schemas": {
+      "AccountDelete": {
+        "properties": {
+          "password": {
+            "type": "string",
+            "maxLength": 128,
+            "title": "Password"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "password"
+        ],
+        "title": "AccountDelete"
+      },
       "AccountingStyleIn": {
         "properties": {
           "advanced": {

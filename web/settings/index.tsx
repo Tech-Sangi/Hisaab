@@ -7,6 +7,7 @@ import { ImportManager } from './ImportManager';
 import { Periods } from './Periods';
 import { AuditLog } from './AuditLog';
 import { MyAccount } from './MyAccount';
+import { DeleteAccount } from './DeleteAccount';
 
 // Pricing by size sets these, so the server keeps them in every list.
 export const AREA_UNITS = ['sq ft', 'sq m'];
@@ -57,7 +58,10 @@ export default function SettingsPage() {
       ) : tab === 'audit' && me.role === 'Owner' ? (
         <AuditLog />
       ) : tab === 'account' ? (
-        <MyAccount />
+        <>
+          <MyAccount />
+          <DeleteAccount />
+        </>
       ) : (
         <section className="panel form-panel">
           <h2>{t('Get your business into balance', 'व्यवसायको हिसाब मिलाउनुहोस्')}</h2>

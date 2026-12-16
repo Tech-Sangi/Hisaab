@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from psycopg.errors import QueryCanceled
 from sqlalchemy.exc import IntegrityError, OperationalError
+from .session import bearer_only
 from .config import settings
 from .routes import ROUTERS
 from . import models as m
@@ -85,7 +86,11 @@ def create_app(database_url=None, testing=False, registration_enabled=None, stat
         started, request_id = time.monotonic(), secrets.token_hex(8)
         if request.method not in {"GET", "HEAD", "OPTIONS"}:
             origin = request.headers.get("origin")
-            if (
+            # A request signed in with a Bearer token (the mobile app) carries no ambient credential a
+            # third-party page could borrow, so the cross-site check that protects the cookie isn't needed.
+            if bearer_only(request):
+                pass
+            elif (
                 origin
                 and origin not in allowed_origins(str(request.base_url))
                 or request.headers.get("sec-fetch-site") == "cross-site"

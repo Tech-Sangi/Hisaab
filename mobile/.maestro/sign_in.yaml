@@ -1,0 +1,27 @@
+appId: np.com.techsangi.hisaab
+name: Sign in reaches Home
+---
+- launchApp:
+    clearState: true
+# The form sits under the bill-book cover; on a short screen it can start below the fold.
+# The first cold start on a fresh CI emulator can sit on the splash for 20 s+, so wait long.
+- scrollUntilVisible:
+    element:
+      id: "sign-in-email"
+    direction: DOWN
+    timeout: 90000
+- takeScreenshot: 01_sign_in
+- tapOn:
+    id: "sign-in-email"
+- inputText: ${EMAIL}
+# Once the keyboard is up it covers the password field, so move on the way a person would:
+# Next jumps to the password field, and Go on the password keyboard submits the form.
+- pressKey: Enter
+- inputText: ${PASSWORD}
+- pressKey: Enter
+# The app does a short invisible bot check (a few seconds of hashing) before signing in; the first run on a
+# cold emulator is slow. "New sale" is on the hero card at the top of Home, so it is on screen on any size.
+- extendedWaitUntil:
+    visible: "New sale"
+    timeout: 120000
+- takeScreenshot: 02_home

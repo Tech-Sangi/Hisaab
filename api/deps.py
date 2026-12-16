@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from . import models as m
 from . import scope as sc
 from .security import READ_COSTS, authenticated, require
+from .session import session_token
 
 
 def db_session(request: Request):
@@ -30,7 +31,7 @@ DB = Annotated[Session, Depends(db_session, scope="function")]
 
 
 def current_user(request: Request, db: DB):
-    return authenticated(db, request.cookies.get("hisaab_session"))
+    return authenticated(db, session_token(request))
 
 
 USER = Annotated[m.User, Depends(current_user)]

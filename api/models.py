@@ -76,6 +76,8 @@ class Tenant(Base):
     # The units products may use, chosen in Settings; see api/products.py for the starting list.
     units: Mapped[list] = mapped_column(JSON, default=lambda: list(DEFAULT_UNITS))
     default_unit: Mapped[str] = mapped_column(String(30), default="piece", server_default="piece")
+    # Goes up with every audited change; GET /changes lets the web and mobile apps notice edits made elsewhere.
+    data_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 

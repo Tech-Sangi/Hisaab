@@ -54,6 +54,35 @@ def refuse_if_blocked(request: Request, *checks):
 SIGNED_IN_HINT = "hisaab_signed_in"
 
 
+def bearer_token(request: Request):
+    """The session token the mobile app sends as `Authorization: Bearer <token>`."""
+    header = request.headers.get("authorization", "")
+    return header[7:].strip() if header[:7].lower() == "bearer " else ""
+
+
+def bearer_only(request: Request):
+    return bool(bearer_token(request)) and "hisaab_session" not in request.cookies
+
+
+def session_token(request: Request):
+    return bearer_token(request) or request.cookies.get("hisaab_session")
+
+
+def is_mobile(request: Request):
+    return request.headers.get("x-hisaab-client", "").lower() == "mobile"
+
+
+def start_session(request: Request, response, db, user):
+    """The browser gets an HttpOnly cookie. The mobile app (X-Hisaab-Client: mobile) gets the token in
+    the body instead, keeps it in the phone's secure storage and sends it as a Bearer token."""
+    from .security import new_session
+
+    if is_mobile(request):
+        return {**user_info(db, user), "session_token": new_session(db, user, settings.mobile_session_hours)}
+    session_cookie(request, response, new_session(db, user, settings.session_hours))
+    return user_info(db, user)
+
+
 def session_cookie(request: Request, response, token):
     response.set_cookie(
         "hisaab_session",

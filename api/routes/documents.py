@@ -51,9 +51,28 @@ def documents(
 
 
 @router.post("/api/v1/documents", status_code=201, response_model=s.DocumentOut)
-def add_document(data: s.DocumentIn, db: DB, user: USER):
+def add_document(data: s.DocumentIn, db: DB, user: USER, idempotency_key: str = Header(default="")):
+    """Create a draft. An optional Idempotency-Key makes a retried create return the first draft
+    instead of making a second one: the app's offline queue sends one, because a phone that loses
+    its connection mid-request can't tell whether the server got the bill."""
+    operation = f"create:{data.kind}"
+    if idempotency_key:
+        if not 8 <= len(idempotency_key) <= 128:
+            raise HTTPException(422, "An Idempotency-Key must be 8–128 characters")
+        a.tenant_lock(db, user.tenant_id)  # two retries arriving together wait for each other
+        prior = db.scalar(
+            select(m.Idempotency).where(m.Idempotency.tenant_id == user.tenant_id, m.Idempotency.key == idempotency_key)
+        )
+        if prior:
+            if prior.operation != operation:
+                raise HTTPException(409, "This idempotency key belongs to a different operation")
+            return a.serialize_doc(db, a.owned(db, m.Document, prior.result_id, user.tenant_id), user)
     sc.check_input(db, user, data)
-    return a.serialize_doc(db, a.create_document(db, user, data, settings.tax_billing_enabled), user)
+    doc = a.create_document(db, user, data, settings.tax_billing_enabled)
+    if idempotency_key:
+        db.add(m.Idempotency(tenant_id=user.tenant_id, key=idempotency_key, operation=operation, result_id=doc.id))
+        db.flush()
+    return a.serialize_doc(db, doc, user)
 
 
 @router.get("/api/v1/documents/{doc_id}", response_model=s.DocumentOut)
