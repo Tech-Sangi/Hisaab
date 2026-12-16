@@ -7972,14 +7972,14 @@ td.row-actions .icon-button:hover {
     justify-content: flex-start;
     min-height: 44px;
   }
-  .heading-actions {
-    flex-wrap: wrap;
-  }
+  /* Each heading button gets its own row, so a long label such as the warehouse transfer stays on one line. */
   .heading-actions > .button {
-    flex: 1 1 auto;
+    grid-column: 1/-1;
     min-width: 0;
     white-space: normal;
-    text-align: left;
+  }
+  .heading-actions > .button svg {
+    flex: none;
   }
 }
 
