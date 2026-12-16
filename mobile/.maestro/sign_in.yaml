@@ -1,0 +1,14 @@
+appId: np.com.techsangi.hisaab
+name: Sign in reaches Home
+---
+- launchApp:
+    clearState: true
+- tapOn: "Email"
+- inputText: ${EMAIL}
+- tapOn: "Password"
+- inputText: ${PASSWORD}
+- tapOn: "Sign in"
+- extendedWaitUntil:
+    visible: "Needs you"
+    timeout: 20000
+- assertVisible: "New sale"

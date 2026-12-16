@@ -5,15 +5,18 @@
  */
 export type Palette = {
   paper: string; paper2: string; paper3: string; card: string; ink: string; ink2: string; muted: string;
-  rule: string; rule2: string; forest: string; forestPressed: string; onForest: string; onForestMuted: string;
+  rule: string; rule2: string; link: string; forest: string; forestPressed: string; onForest: string; onForestMuted: string;
   stamp: string; onStamp: string; mint: string; success: string; successBg: string; error: string; errorBg: string;
   warning: string; warningBg: string; backdrop: string; chartSales: string; chartProfit: string;
 };
 
+/* forest fills buttons and cards (white text on it); link is the green for text and icons on a plain
+   surface. In dark mode they differ, because the button green is too dim to read as text (2.9:1 vs 7.7:1). */
+
 /* Light: white surfaces on a pale ledger-paper ground. Surfaces carry no outline; the ground alone separates them. */
 export const light: Palette = {
-  paper: '#f2f6f0', paper2: '#f8faf6', paper3: '#e4ebe0', card: '#ffffff', ink: '#0f2a1e', ink2: '#38503f', muted: '#62786b',
-  rule: '#e8eee5', rule2: '#d2ddce', forest: '#1b5e3f', forestPressed: '#144a31', onForest: '#ffffff', onForestMuted: '#bfdccb',
+  paper: '#f2f6f0', paper2: '#f8faf6', paper3: '#e4ebe0', card: '#ffffff', ink: '#0f2a1e', ink2: '#38503f', muted: '#56695d',
+  rule: '#e8eee5', rule2: '#d2ddce', link: '#1b5e3f', forest: '#1b5e3f', forestPressed: '#144a31', onForest: '#ffffff', onForestMuted: '#bfdccb',
   stamp: '#c3ef4d', onStamp: '#0f2a1e', mint: '#e5f0de', success: '#1e7a47', successBg: '#e1f3e6', error: '#b42318', errorBg: '#fdecea',
   warning: '#8a5a00', warningBg: '#fcf1d6', backdrop: '#0b1a1299', chartSales: '#cfe3c7', chartProfit: '#1b5e3f',
 };
@@ -22,7 +25,7 @@ export const light: Palette = {
    Contrast comes from lighter surfaces, not from coloured glows. */
 export const dark: Palette = {
   paper: '#0b100d', paper2: '#111814', paper3: '#1c2620', card: '#151d18', ink: '#edf3ef', ink2: '#c4d2c8', muted: '#93a399',
-  rule: '#1f2a23', rule2: '#2d3a32', forest: '#21704a', forestPressed: '#1a5c3c', onForest: '#ffffff', onForestMuted: '#cfe5d6',
+  rule: '#1f2a23', rule2: '#2d3a32', link: '#74c795', forest: '#21704a', forestPressed: '#1a5c3c', onForest: '#ffffff', onForestMuted: '#cfe5d6',
   stamp: '#c3ef4d', onStamp: '#0f2a1e', mint: '#16241c', success: '#6fd39a', successBg: '#12301f', error: '#ff8a7a', errorBg: '#3a1a16',
   warning: '#f0c35c', warningBg: '#352b12', backdrop: '#000000b3', chartSales: '#2c4a39', chartProfit: '#5fb07f',
 };

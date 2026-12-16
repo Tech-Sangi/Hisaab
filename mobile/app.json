@@ -44,9 +44,29 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 120,
           "backgroundColor": "#f2f6f0",
-          "dark": { "image": "./assets/splash-icon.png", "backgroundColor": "#0b100d" }
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#0b100d"
+          }
         }
-      ]
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Hisaab uses the camera only to read product barcodes while you scan.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": true
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/android-icon-monochrome.png",
+          "color": "#1b5e3f"
+        }
+      ],
+      "@sentry/react-native"
     ],
     "experiments": {
       "typedRoutes": false

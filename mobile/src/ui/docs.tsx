@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
 import type { Doc } from '../lib/api';
@@ -20,7 +21,8 @@ export function draftTotal(payload: Record<string, unknown>) {
  * One transaction in a list. Opens its detail screen. The line under the amount says where the money stands
  * in plain words, coloured the same way everywhere: red late, amber waiting, green paid.
  */
-export function DocRow({ doc, last, showContact = true }: { doc: Doc; last?: boolean; showContact?: boolean }) {
+/* Memoised: long lists re-render only the rows whose data changed. */
+export const DocRow = memo(function DocRow({ doc, last, showContact = true }: { doc: Doc; last?: boolean; showContact?: boolean }) {
   const { t, me } = useApp();
   const state = docState(doc, me.today);
   const total = doc.status === 'draft' ? draftTotal(doc.payload as Record<string, unknown>) : Number(doc.total);
@@ -45,7 +47,7 @@ export function DocRow({ doc, last, showContact = true }: { doc: Doc; last?: boo
     onPress={() => router.push(`/documents/${doc.id}`)} last={last}
     accessibilityLabel={`${who}, ${what}, ${npr(total)}${note ? `, ${note}` : ''}`}
     icon={showContact && doc.contact_name ? <Avatar name={doc.contact_name} size={36}/> : undefined}/>;
-}
+});
 
 /* Transactions grouped under the day they happened, newest first, like a day book. */
 export function DayBook({ docs, showContact = true }: { docs: Doc[]; showContact?: boolean }) {

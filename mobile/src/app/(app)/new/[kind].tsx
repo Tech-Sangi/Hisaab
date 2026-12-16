@@ -9,6 +9,7 @@ import { refreshCompany, useApp, useData } from '../../../lib/session';
 import { kindLabel, stockKinds } from '../../../lib/kinds';
 import { npr } from '../../../lib/format';
 import { getJSON, setJSON } from '../../../lib/storage';
+import { useOutbox } from '../../../features/outbox/useOutbox';
 import { breakdown, lineDiscount, spreadBillDiscount, VAT_RATE } from '../../../../../web/vat';
 import { Button, Card, Empty, ErrorNotice, Field, Header, IconButton, Notice, Screen, SectionTitle, Segmented, Select, SwitchRow, Txt } from '../../../ui/kit';
 import { DateField } from '../../../ui/DateField';
@@ -44,6 +45,7 @@ export default function Editor() {
   const { me, t, colors, warehouse: viewing } = useApp();
   const cache = useQueryClient();
   const online = useOnline();
+  const outbox = useOutbox();
 
   const key = `draft.v1.${me.tenant_id}.${me.id}.${kind}.${editId || referenceId || quoteId || advanceId || (refundId ? 'r-' + refundId : '') || (prefillProduct ? 'p-' + prefillProduct : '') || (prefillContact ? 'c-' + prefillContact : '')}`;
   const initial: Draft = useMemo(() => ({
@@ -153,6 +155,9 @@ export default function Editor() {
   })();
   const estimate = draft.lines.reduce((s, x) => s + Number(x.quantity || 0) * Number(x.unit_price || 0) - Number(x.discount || 0), 0);
   const stripTotal = billable ? calc.total : showAmount ? Number(draft.amount || 0) : journal ? draft.entries.reduce((s, x) => s + Number(x.debit || 0), 0) : estimate;
+  // New bills can wait offline. Edits, quote conversions and job tracking need the server's answer first.
+  const canQueue = !editId && !quoteId && !advanceId && !draft.job_track;
+  const queueing = !online && canQueue;
 
   function toggleVat(on: boolean) { setDraft(d => ({ ...d, vat_on: on, prices_include_vat: on ? d.prices_include_vat : false, lines: d.lines.map(l => ({ ...l, tax_rate: on ? '13' : '0' })) })); }
 
@@ -207,6 +212,17 @@ export default function Editor() {
         entries: journal ? draft.entries : [],
         allocations: ['receipt', 'payment'].includes(kind) && !refund && draft.allocation_id && Number(draft.allocation_amount) > 0 ? [{ document_id: draft.allocation_id, amount: draft.allocation_amount }] : [],
       };
+      // Offline: keep the bill on the phone and send it when the connection returns (lib/outbox.ts).
+      if (!online && canQueue) {
+        const who = (contacts.data || []).find(c => c.id === draft.contact_id)?.name;
+        const what = kind === 'sale' ? t('Sale', 'बिक्री') : t(...kindLabel[kind]);
+        const label = who ? t(`${what} to ${who}`, `${who} लाई ${what}`) : what;
+        await outbox.add({ id: idempotencyKey(), kind, payload, post: postAfter, key: idempotencyKey(), label, total: stripTotal, created_at: new Date().toISOString() });
+        await setJSON(key, null);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+        router.replace('/outbox');
+        return;
+      }
       const saved = editId
         ? await api<Doc>(`/documents/${editId}`, { method: 'PATCH', body: JSON.stringify(payload), headers: { 'If-Match': String(editing.data?.version) } })
         : await send<Doc>('/documents', payload);
@@ -250,8 +266,8 @@ export default function Editor() {
     <Screen keyboard footer={
       <BillStrip label={billable || showLines ? (busy ? t('Saving…', 'सुरक्षित हुँदैछ…') : t('Bill total', 'बिलको जम्मा')) : t('Amount', 'रकम')} total={stripTotal}
         detail={billable && calc.vat > 0 ? t(`incl. VAT ${npr(calc.vat)}`, `VAT ${npr(calc.vat)} सहित`) : showLines && !billable && showPrice ? t('Estimate; final on posting', 'अनुमान; प्रविष्ट गर्दा अन्तिम') : undefined}>
-        <Button style={{ flex: 1 }} variant="outlineLight" title={editId ? t('Save changes', 'परिवर्तन राख्नुहोस्') : t('Save draft', 'मस्यौदा राख्नुहोस्')} busy={busy === 'save'} disabled={!!busy || !online || loading || calc.invalid} onPress={() => save(false)}/>
-        {canPost && !editId && kind !== 'quotation' && kind !== 'purchase_order' && <Button style={{ flex: 1.3 }} variant="light" title={kind === 'sale' ? t('Post sale', 'बिक्री प्रविष्ट') : t('Save and post', 'राखेर प्रविष्ट')} busy={busy === 'post'} disabled={!!busy || !online || loading || calc.invalid} onPress={() => save(true)}/>}
+        <Button style={{ flex: 1 }} variant="outlineLight" title={editId ? t('Save changes', 'परिवर्तन राख्नुहोस्') : t('Save draft', 'मस्यौदा राख्नुहोस्')} busy={busy === 'save'} disabled={!!busy || (!online && !canQueue) || loading || calc.invalid} onPress={() => save(false)}/>
+        {canPost && !editId && kind !== 'quotation' && kind !== 'purchase_order' && <Button style={{ flex: 1.3 }} variant="light" title={queueing ? t('Post when online', 'जडान भएपछि प्रविष्ट') : kind === 'sale' ? t('Post sale', 'बिक्री प्रविष्ट') : t('Save and post', 'राखेर प्रविष्ट')} busy={busy === 'post'} disabled={!!busy || (!online && !canQueue) || loading || calc.invalid} onPress={() => save(true)}/>}
       </BillStrip>}>
 
       {refund && <Notice>{kind === 'payment' ? t('Money you are giving back to this customer for returned goods. It clears what you owe them; it is not set against an invoice.', 'फिर्ता गरिएको सामानबापत ग्राहकलाई फिर्ता दिएको रकम।') : t('Money this supplier is paying back for goods you returned. It clears what they owe you.', 'फिर्ता गरिएको सामानबापत आपूर्तिकर्ताले फिर्ता दिएको रकम।')}</Notice>}
@@ -310,8 +326,8 @@ export default function Editor() {
         <SectionTitle title={t('Items', 'वस्तुहरू')}/>
         {!!notice && <Notice tone="success">{notice}</Notice>}
         {!draft.lines.length && <Pressable accessibilityRole="button" onPress={() => setPicker('new')} style={{ borderWidth: 1.5, borderStyle: 'dashed', borderColor: tried ? colors.error : colors.rule2, borderRadius: 18, padding: space.xl, alignItems: 'center', gap: space.xs }}>
-          <Plus size={26} color={colors.forest}/>
-          <Txt weight="bold" color={colors.forest}>{t('Add the first item', 'पहिलो वस्तु थप्नुहोस्')}</Txt>
+          <Plus size={26} color={colors.link}/>
+          <Txt weight="bold" color={colors.link}>{t('Add the first item', 'पहिलो वस्तु थप्नुहोस्')}</Txt>
           <Txt size="small" color={colors.muted} center>{t('Search by name or code. New products can be added from the search.', 'नाम वा कोडले खोज्नुहोस्। खोजबाटै नयाँ वस्तु थप्न सकिन्छ।')}</Txt>
         </Pressable>}
         {draft.lines.map((item, i) => <LineCard key={i} index={i} item={item} product={productOf(item)} kind={kind} billable={billable} vatOn={vatOn} showPrice={showPrice}
@@ -402,7 +418,9 @@ export default function Editor() {
       </Card>
       {tried && !!missing && <Notice tone="error">{missing}</Notice>}
       <ErrorNotice error={error || contacts.error || products.error || editing.error}/>
-      {!online && <Notice tone="warning">{t('You’re offline. The draft stays on this phone; save when you’re back online.', 'इन्टरनेट छैन। मस्यौदा फोनमै छ; जडान भएपछि सुरक्षित गर्नुहोस्।')}</Notice>}
+      {!online && <Notice tone="warning">{canQueue
+        ? t('You’re offline. You can still finish this bill: it waits on this phone and goes to your books, with its bill number, as soon as you’re back online.', 'इन्टरनेट छैन। बिल पूरा गर्न सक्नुहुन्छ: फोनमा बस्छ र जडान भएपछि बिल नम्बरसहित खातामा जान्छ।')
+        : t('You’re offline. The draft stays on this phone; save when you’re back online.', 'इन्टरनेट छैन। मस्यौदा फोनमै छ; जडान भएपछि सुरक्षित गर्नुहोस्।')}</Notice>}
     </Screen>
     <ProductSheet visible={picker !== null} onClose={() => setPicker(null)} title={t('Add an item', 'वस्तु थप्नुहोस्')} products={products.data || []} stock={stockFor}
       priced={billable} warehouseId={selectedWarehouse} canCreate={['Owner', 'Accountant', 'Warehouse'].includes(me.role)} onSelect={p => { if (picker !== null) addProduct(p, picker); }}/>

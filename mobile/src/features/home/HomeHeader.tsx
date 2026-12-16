@@ -23,7 +23,7 @@ export function HomeHeader() {
   return <>
     <Header back={false} large titleSize="title" title={me.company.name} subtitle={subtitle} actions={<View style={{ flexDirection: 'row' }}>
       {canPick && <IconButton label={t(`Viewing ${viewing ?? 'all warehouses'}. Change warehouse`, `${viewing ?? 'सबै गोदाम'} हेर्दै। गोदाम बदल्नुहोस्`)} onPress={() => setPicking(true)}>
-        <Warehouse size={22} color={warehouse ? colors.forest : colors.ink}/>
+        <Warehouse size={22} color={warehouse ? colors.link : colors.ink}/>
       </IconButton>}
       <IconButton label={bellLabel} badge={items.length} onPress={() => router.push('/notifications')}><Bell size={22} color={colors.ink}/></IconButton>
     </View>}/>
@@ -33,7 +33,7 @@ export function HomeHeader() {
           onPress={() => { setWarehouse(o.id); setPicking(false); }}
           style={({ pressed }) => ({ minHeight: 52, paddingHorizontal: space.lg, flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: pressed ? colors.paper3 : 'transparent' })}>
           <Txt weight={o.id === warehouse ? 'semibold' : 'regular'} style={{ flex: 1 }}>{o.name}</Txt>
-          {o.id === warehouse && <Check size={20} color={colors.forest}/>}
+          {o.id === warehouse && <Check size={20} color={colors.link}/>}
         </Pressable>)}
       </View>
     </Sheet>}

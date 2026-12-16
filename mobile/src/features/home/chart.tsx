@@ -47,7 +47,7 @@ export function SalesCostChart({ history, start, end }: { history: Summary['hist
   const label = t(`Sales and cost of goods each day. Sold ${num(sold)} rupees, goods cost ${num(cost)} rupees.`, `दैनिक बिक्री र सामानको लागत। बिक्री ${num(sold)} रुपैयाँ, लागत ${num(cost)} रुपैयाँ।`);
   return <View style={{ gap: space.xs }}>
     <View style={{ flexDirection: 'row', gap: space.lg }}>
-      <Legend color={colors.forest} label={t('Sold', 'बिक्री')}/>
+      <Legend color={colors.link} label={t('Sold', 'बिक्री')}/>
       <Legend color={colors.chartSales} label={t('Cost of goods', 'सामानको लागत')}/>
     </View>
     <View accessible accessibilityRole="image" accessibilityLabel={label} onLayout={e => setWidth(e.nativeEvent.layout.width)} style={{ height }}>

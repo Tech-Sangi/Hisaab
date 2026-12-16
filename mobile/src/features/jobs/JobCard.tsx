@@ -49,7 +49,7 @@ export function JobCard({ doc, nameOf, canMove, moving, sharing, onMove, onDate,
       {next && canMove && <Button small variant="quiet" title={`${t('Move to', 'सार्नुहोस्:')} ${t(...stageLabel[next])}`} busy={moving} onPress={() => onMove(next)} style={{ flexGrow: 1 }}/>}
       {canMove && <Button small variant="ghost" title={doc.delivery_date ? t('Change date', 'मिति बदल्नुहोस्') : t('Set date', 'मिति राख्नुहोस्')} onPress={onDate}/>}
       <Button small variant="ghost" title={t('Job ticket', 'काम टिकट')} busy={sharing} onPress={onTicket} accessibilityLabel={t(`Share job ticket for ${number}`, `${number} को काम टिकट पठाउनुहोस्`)}
-        icon={sharing ? undefined : <Printer size={16} color={colors.forest}/>}/>
+        icon={sharing ? undefined : <Printer size={16} color={colors.link}/>}/>
     </View>
   </Card>;
 }

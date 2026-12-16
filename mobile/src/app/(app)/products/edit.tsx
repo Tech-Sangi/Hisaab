@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { ScanBarcode } from 'lucide-react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiError, send } from '../../../lib/api';
@@ -9,6 +10,7 @@ import { space } from '../../../ui/theme';
 import { canEditProducts, type EditableProduct } from '../../../features/stock/model';
 import { buildRule, moneyProblem, quantityProblem, ruleOf, tierProblems, type Method, type Tier } from '../../../features/stock/pricing';
 import { PriceRuleEditor } from '../../../features/stock/PriceRuleEditor';
+import { ScanSheet } from '../../../features/bills/ScanSheet';
 
 const NEW_CATEGORY = '__new';
 
@@ -53,6 +55,7 @@ function ProductForm({ product, all }: { product?: EditableProduct; all: Editabl
   // A new product's SKU follows the category until the person types their own.
   const [sku, setSku] = useState(product?.sku ?? '');
   const [ownSku, setOwnSku] = useState(editing);
+  const [scanning, setScanning] = useState(false);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -123,10 +126,12 @@ function ProductForm({ product, all }: { product?: EditableProduct; all: Editabl
         <Select label={t('Category', 'समूह')} value={category} onChange={setCategory} searchable={categories.length > 8}
           options={[...categories.map(c => ({ value: c, label: c })), { value: NEW_CATEGORY, label: t('New category…', 'नयाँ समूह…') }]}/>
         {category === NEW_CATEGORY && <Field label={t('New category name', 'नयाँ समूहको नाम')} value={newCategory} onChangeText={setNewCategory} maxLength={80} autoFocus error={show(problems.category)}/>}
-        <Field label="SKU" value={shownSku} maxLength={60} autoCapitalize="characters" autoCorrect={false} error={show(problems.sku)}
+        <ScanSheet visible={scanning} onClose={() => setScanning(false)} onCode={code => { setScanning(false); setOwnSku(true); setSku(code); }}/>
+        <Field label="SKU" value={shownSku}
+          right={<Pressable accessibilityRole="button" accessibilityLabel={t('Scan the barcode into the SKU', 'बारकोड स्क्यान गरेर SKU भर्नुहोस्')} hitSlop={8} onPress={() => setScanning(true)}><ScanBarcode size={20} color={colors.link}/></Pressable>} maxLength={60} autoCapitalize="characters" autoCorrect={false} error={show(problems.sku)}
           onChangeText={v => { setOwnSku(true); setSku(v); }}
           placeholder={!ownSku && suggested.isLoading ? t('Working out the next code…', 'अर्को कोड निकाल्दै…') : undefined}
-          hint={editing ? t('A short unique code used to search.', 'खोज्न प्रयोग हुने छोटो कोड।') : t('Filled in from the category. Type over it to use your own code.', 'समूहबाट आफैं भरिन्छ। आफ्नै कोड चाहिए बदल्नुहोस्।')}/>
+          hint={editing ? t('A short unique code used to search. Scan the pack’s barcode here to find it by scanning on bills.', 'खोज्न प्रयोग हुने छोटो कोड। बिलमा स्क्यान गरेर भेट्न प्याकेटको बारकोड यहाँ स्क्यान गर्नुहोस्।') : t('Filled in from the category. Type over it to use your own code.', 'समूहबाट आफैं भरिन्छ। आफ्नै कोड चाहिए बदल्नुहोस्।')}/>
         <Select label={t('Base unit', 'आधार एकाइ')} value={shownUnit} onChange={setUnit} options={unitChoices(shownUnit)} searchable={units.length > 8}
           hint={t('Units come from Settings > Units.', 'एकाइहरू सेटिङ > एकाइबाट आउँछन्।')}/>
       </Card>

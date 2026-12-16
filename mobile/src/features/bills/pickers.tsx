@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, ScrollView, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, PackagePlus, UserPlus } from 'lucide-react-native';
+import { ChevronDown, PackagePlus, ScanBarcode, UserPlus } from 'lucide-react-native';
+import * as Haptics from 'expo-haptics';
 import { idempotencyKey, send, type Contact, type Product } from '../../lib/api';
 import { useApp } from '../../lib/session';
 import { npr, num } from '../../lib/format';
 import { direction, directionLabel } from '../contacts/model';
+import { matchCode } from '../../lib/scan';
+import { ScanSheet } from './ScanSheet';
 import { Avatar, Button, ErrorNotice, Field, SearchBox, Segmented, Select, Sheet, SwitchRow, Txt, useDebounced } from '../../ui/kit';
 import { radius, space } from '../../ui/theme';
 
@@ -80,7 +83,7 @@ export function ContactPicker({ value, onChange, contacts, customer, walkIn, lab
               <SearchBox value={q} onChange={setQ} placeholder={t('Search name or phone', 'नाम वा फोन खोज्नुहोस्')}/>
               {(customer ? ['Owner', 'Accountant', 'Sales'] : ['Owner', 'Accountant']).includes(me.role) && <Pressable accessibilityRole="button" onPress={() => { setForm({ name: q, phone: '' }); setError(null); setAdding(true); }}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 48 }}>
-                <UserPlus size={20} color={colors.forest}/><Txt weight="semibold" color={colors.forest}>{q ? t(`Add “${q}” as new`, `“${q}” नयाँ थप्नुहोस्`) : customer ? t('New customer', 'नयाँ ग्राहक') : t('New supplier', 'नयाँ आपूर्तिकर्ता')}</Txt>
+                <UserPlus size={20} color={colors.link}/><Txt weight="semibold" color={colors.link}>{q ? t(`Add “${q}” as new`, `“${q}” नयाँ थप्नुहोस्`) : customer ? t('New customer', 'नयाँ ग्राहक') : t('New supplier', 'नयाँ आपूर्तिकर्ता')}</Txt>
               </Pressable>}
             </View>
             <FlatList data={list} keyExtractor={c => c.id} keyboardShouldPersistTaps="handled"
@@ -121,18 +124,35 @@ export function ProductSheet({ visible, onClose, products, stock, onSelect, canC
   const { t, colors } = useApp();
   const [q, setQ] = useState('');
   const [creating, setCreating] = useState(false);
-  useEffect(() => { if (visible) { setQ(''); setCreating(false); } }, [visible]);
+  const [scanning, setScanning] = useState(false);
+  const [unknownCode, setUnknownCode] = useState('');
+  useEffect(() => { if (visible) { setQ(''); setCreating(false); setUnknownCode(''); } }, [visible]);
+  function scanned(code: string) {
+    setScanning(false);
+    const hit = matchCode(products, code);
+    if (hit) { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined); onSelect(hit); onClose(); return; }
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => undefined);
+    setUnknownCode(code); setQ(code);
+  }
   const debounced = useDebounced(q, 120);
   const list = useMemo(() => (products as ProductOption[]).map(p => [p, score(p, debounced)] as const).filter(([, s]) => s > 0).sort((a, b) => b[1] - a[1] || a[0].name.localeCompare(b[0].name)).slice(0, 80).map(([p]) => p), [products, debounced]);
   return <Sheet visible={visible} onClose={onClose} title={creating ? t('New product', 'नयाँ वस्तु') : title} full>
     {creating
       ? <QuickProduct initialName={q} priced={priced} warehouseId={warehouseId} onCancel={() => setCreating(false)} onCreated={p => { onSelect(p); onClose(); }}/>
       : <>
-          <View style={{ paddingHorizontal: space.lg, paddingBottom: space.sm }}><SearchBox value={q} onChange={setQ} placeholder={t('Product name or code', 'वस्तुको नाम वा कोड')} autoFocus/></View>
+          <View style={{ paddingHorizontal: space.lg, paddingBottom: space.sm, flexDirection: 'row', gap: space.sm }}>
+            <View style={{ flex: 1 }}><SearchBox value={q} onChange={v => { setQ(v); setUnknownCode(''); }} placeholder={t('Product name or code', 'वस्तुको नाम वा कोड')} autoFocus/></View>
+            <Pressable accessibilityRole="button" accessibilityLabel={t('Scan a barcode', 'बारकोड स्क्यान गर्नुहोस्')} onPress={() => setScanning(true)}
+              style={({ pressed }) => ({ width: 48, minHeight: 48, borderRadius: radius.md, borderCurve: 'continuous', backgroundColor: pressed ? colors.mint : colors.paper3, alignItems: 'center', justifyContent: 'center' })}>
+              <ScanBarcode size={22} color={colors.link}/>
+            </Pressable>
+          </View>
+          {unknownCode ? <Txt size="small" color={colors.warning} style={{ paddingHorizontal: space.lg, paddingBottom: space.sm }}>{t(`No product has the code ${unknownCode}. Put this barcode in a product’s code (Stock › product › Edit) to scan it next time.`, `${unknownCode} कोड भएको वस्तु छैन। अर्कोपटक स्क्यान गर्न वस्तुको कोडमा यो बारकोड राख्नुहोस्।`)}</Txt> : null}
+          <ScanSheet visible={scanning} onClose={() => setScanning(false)} onCode={scanned}/>
           <FlatList data={list} keyExtractor={p => p.id} keyboardShouldPersistTaps="handled"
             ListEmptyComponent={<Txt color={colors.muted} center style={{ padding: space.xl }}>{products.length ? t('No product matches.', 'कुनै वस्तु मिलेन।') : t('No products yet.', 'अहिलेसम्म कुनै वस्तु छैन।')}</Txt>}
             ListFooterComponent={canCreate ? <Pressable accessibilityRole="button" onPress={() => setCreating(true)} style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 56, paddingHorizontal: space.lg }}>
-              <PackagePlus size={20} color={colors.forest}/><Txt weight="semibold" color={colors.forest}>{q ? t(`Add “${q}” as a new product`, `“${q}” नयाँ वस्तु थप्नुहोस्`) : t('Add a new product', 'नयाँ वस्तु थप्नुहोस्')}</Txt>
+              <PackagePlus size={20} color={colors.link}/><Txt weight="semibold" color={colors.link}>{q ? t(`Add “${q}” as a new product`, `“${q}” नयाँ वस्तु थप्नुहोस्`) : t('Add a new product', 'नयाँ वस्तु थप्नुहोस्')}</Txt>
             </Pressable> : undefined}
             renderItem={({ item }) => {
               const service = item.track_stock === false;

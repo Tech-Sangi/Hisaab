@@ -17,7 +17,7 @@ export default function Warehouses() {
 
   return <>
     <Header title={t('Warehouses', 'गोदामहरू')} subtitle={query.data ? t(`${query.data.length} in this company`, `यो कम्पनीमा ${query.data.length}`) : undefined}
-      actions={canAdd ? <IconButton label={t('Add warehouse', 'गोदाम थप्नुहोस्')} onPress={() => setAdding(true)}><Plus size={24} color={colors.forest}/></IconButton> : undefined}/>
+      actions={canAdd ? <IconButton label={t('Add warehouse', 'गोदाम थप्नुहोस्')} onPress={() => setAdding(true)}><Plus size={24} color={colors.link}/></IconButton> : undefined}/>
     <Screen refreshing={query.isRefetching} onRefresh={() => query.refetch()}>
       {mine ? <Notice>{t(`You work in ${mine}. The stock and transactions you see are for this warehouse only.`, `तपाईं ${mine} मा काम गर्नुहुन्छ। तपाईंले देख्ने मौज्दात र कारोबार यही गोदामको मात्र हो।`)}</Notice> : null}
       <QueryView query={query}>{list => list.length

@@ -65,7 +65,7 @@ export default function StockTab() {
     <Header title={t('Stock', 'मौज्दात')} back={false} large subtitle={groups ? t(`${groups.filter(g => !g.service).length} products`, `${groups.filter(g => !g.service).length} वस्तु`) : undefined}
       actions={<>
         <IconButton label={t('Warehouses', 'गोदामहरू')} onPress={() => router.push('/warehouses')}><WarehouseIcon size={22} color={colors.ink}/></IconButton>
-        {canEdit && <IconButton label={t('Add product', 'वस्तु थप्नुहोस्')} onPress={() => router.push('/products/edit')}><Plus size={24} color={colors.forest}/></IconButton>}
+        {canEdit && <IconButton label={t('Add product', 'वस्तु थप्नुहोस्')} onPress={() => router.push('/products/edit')}><Plus size={24} color={colors.link}/></IconButton>}
       </>}/>
     <View style={{ flex: 1, backgroundColor: colors.paper }}>
       {loading || failed

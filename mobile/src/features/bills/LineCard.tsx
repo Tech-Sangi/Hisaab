@@ -31,7 +31,7 @@ export function LineCard({ index, item, product, kind, billable, vatOn, showPric
   return <View style={{ backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: error ? 1.5 : 0, borderColor: colors.error, padding: space.lg, gap: space.md }}>
     <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.sm }}>
       <Pressable accessibilityRole="button" accessibilityLabel={product ? t(`Item ${index + 1}: ${product.name}. Tap to change.`, `वस्तु ${index + 1}: ${product.name}`) : t(`Choose item ${index + 1}`, `वस्तु ${index + 1} छान्नुहोस्`)} onPress={onPickProduct} style={{ flex: 1, minHeight: 44, justifyContent: 'center' }}>
-        <Txt weight="bold" color={product ? colors.ink : colors.forest}>{product ? product.name : t('Choose a product', 'वस्तु छान्नुहोस्')}</Txt>
+        <Txt weight="bold" color={product ? colors.ink : colors.link}>{product ? product.name : t('Choose a product', 'वस्तु छान्नुहोस्')}</Txt>
         {product && <Txt size="small" color={short ? colors.error : colors.muted}>
           {service ? t('Service', 'सेवा') : stockHere !== undefined ? short ? t(`Only ${num(stockHere)} ${product.unit} in stock here`, `यहाँ ${num(stockHere)} ${product.unit} मात्र छ`) : t(`${num(stockHere)} ${product.unit} in stock`, `${num(stockHere)} ${product.unit} मौज्दात`) : product.sku}
         </Txt>}
@@ -70,7 +70,7 @@ export function LineCard({ index, item, product, kind, billable, vatOn, showPric
 
     {['sale', 'quotation', 'purchase_order', 'sale_return'].includes(kind) && (details
       ? <Field label={t('Job details (optional)', 'कामको विवरण (ऐच्छिक)')} value={item.description || ''} onChangeText={v => onChange({ description: v })} placeholder={t('e.g. 500 cards, 2-colour, matte finish', 'जस्तै: ५०० कार्ड, दुई रङ, म्याट')} maxLength={300} multiline/>
-      : <Pressable accessibilityRole="button" onPress={() => setDetails(true)} hitSlop={6} style={{ minHeight: 36, justifyContent: 'center' }}><Txt size="small" weight="semibold" color={colors.forest}>{t('+ Add job details', '+ कामको विवरण थप्नुहोस्')}</Txt></Pressable>)}
+      : <Pressable accessibilityRole="button" onPress={() => setDetails(true)} hitSlop={6} style={{ minHeight: 36, justifyContent: 'center' }}><Txt size="small" weight="semibold" color={colors.link}>{t('+ Add job details', '+ कामको विवरण थप्नुहोस्')}</Txt></Pressable>)}
 
     {showPrice && <View style={{ flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: colors.rule, paddingTop: space.sm }}>
       <Txt size="small" color={colors.muted}>{area ? `${item.quantity || 0} ${areaLabel(rule)} × ${npr(item.unit_price)}` : `${num(item.quantity || 0)} × ${npr(item.unit_price)}`}{discountRs > 0 ? `  − ${npr(discountRs)}` : ''}</Txt>
@@ -83,7 +83,7 @@ function Discount({ item, onChange, discountRs, error }: { item: Line; onChange:
   const { t, colors } = useApp();
   const pct = item.discount_mode === 'pct';
   const [open, setOpen] = useState(Number(item.discount) > 0 || Number(item.discount_pct) > 0);
-  if (!open) return <Pressable accessibilityRole="button" onPress={() => setOpen(true)} hitSlop={6} style={{ minHeight: 36, justifyContent: 'center' }}><Txt size="small" weight="semibold" color={colors.forest}>{t('+ Discount on this item', '+ यस वस्तुमा छुट')}</Txt></Pressable>;
+  if (!open) return <Pressable accessibilityRole="button" onPress={() => setOpen(true)} hitSlop={6} style={{ minHeight: 36, justifyContent: 'center' }}><Txt size="small" weight="semibold" color={colors.link}>{t('+ Discount on this item', '+ यस वस्तुमा छुट')}</Txt></Pressable>;
   return <View style={{ flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' }}>
     <View style={{ flex: 1 }}>
       <Field label={t('Discount', 'छुट')} value={pct ? item.discount_pct ?? '' : item.discount === '0' ? '' : item.discount} placeholder="0" keyboardType="decimal-pad" error={error}
@@ -105,7 +105,7 @@ function Tiers({ product, item, onChange }: { product: Product; item: Line; onCh
   const suggested = tierPrice(product, item.quantity, item.unit);
   return <View style={{ backgroundColor: colors.mint, borderRadius: radius.md, padding: space.md, gap: space.xs }}>
     <Txt size="small" weight="bold">{t('Quantity prices', 'परिमाण अनुसार मूल्य')}</Txt>
-    {tiers.map(tier => <Txt key={tier.min_quantity} size="small" weight={active === tier ? 'bold' : 'regular'} color={active === tier ? colors.forest : colors.ink2}>
+    {tiers.map(tier => <Txt key={tier.min_quantity} size="small" weight={active === tier ? 'bold' : 'regular'} color={active === tier ? colors.link : colors.ink2}>
       {trim(Number(tier.min_quantity))}+ {product.unit}: {npr(tier.unit_price)}{active === tier ? t('  (applies)', '  (लागू)') : ''}
     </Txt>)}
     {item.price_manual && suggested && Number(suggested) !== Number(item.unit_price) && <Button small variant="quiet" title={t(`Use ${npr(suggested)} each`, `${npr(suggested)} प्रयोग गर्नुहोस्`)} onPress={() => onChange({ unit_price: suggested, price_manual: false })}/>}

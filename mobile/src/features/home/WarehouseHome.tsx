@@ -9,6 +9,7 @@ import { Card, Empty, QueryView, Row, Screen, SectionTitle, Skeleton, Txt, useDa
 import { HomeHeader } from './HomeHeader';
 import { useNotices } from './notices';
 import { HeroCard } from './parts';
+import { OutboxBanner } from '../outbox/OutboxBanner';
 
 /* Warehouse staff: what is running low, and the goods that came in or moved lately. No money. */
 export function WarehouseHome() {
@@ -21,6 +22,7 @@ export function WarehouseHome() {
   return <>
     <HomeHeader/>
     <Screen refreshing={stock.isRefetching || moves.isRefetching} onRefresh={refresh}>
+      <OutboxBanner/>
       {(() => {
         const low = (stock.data ?? []).filter(r => r.low_stock);
         const out = low.filter(r => Number(r.quantity) <= 0).length;

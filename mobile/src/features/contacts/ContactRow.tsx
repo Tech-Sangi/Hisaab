@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { ChevronRight } from 'lucide-react-native';
@@ -14,7 +15,8 @@ export function useDirectionColor() {
 }
 
 /* One person in the list: monogram, name, what kind, and who owes whom. */
-export function ContactRow({ contact, last }: { contact: Contact; last?: boolean }) {
+/* Memoised: long lists re-render only the rows whose data changed. */
+export const ContactRow = memo(function ContactRow({ contact, last }: { contact: Contact; last?: boolean }) {
   const { me, t, colors } = useApp();
   const tone = useDirectionColor();
   const hasBalance = contact.balance !== undefined;
@@ -38,4 +40,4 @@ export function ContactRow({ contact, last }: { contact: Contact; last?: boolean
   const style = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: space.md, paddingVertical: space.md, minHeight: 64, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderBottomColor: colors.rule };
   if (!opens) return <View style={style} accessibilityLabel={label}>{inner}</View>;
   return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => router.push(`/contacts/${contact.id}`)} style={({ pressed }) => [style, pressed && { opacity: 0.6 }]}>{inner}</Pressable>;
-}
+});

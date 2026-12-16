@@ -62,7 +62,7 @@ export default function ReportScreen() {
   return <>
     <Header title={title} subtitle={warehouseName ? `${me.company.name}, ${warehouseName}` : me.company.name}
       actions={finance ? <IconButton label={t('Export CSV', 'CSV निर्यात')} onPress={() => { if (!exporting) exportFile(); }}>
-        {exporting ? <ActivityIndicator color={colors.forest}/> : <Download size={22} color={colors.ink}/>}
+        {exporting ? <ActivityIndicator color={colors.link}/> : <Download size={22} color={colors.ink}/>}
       </IconButton> : undefined}/>
     <Screen refreshing={refreshing} onRefresh={refresh}>
       <View style={{ gap: space.sm }}>

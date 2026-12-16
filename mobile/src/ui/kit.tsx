@@ -71,7 +71,7 @@ export function Button({ title, onPress, variant = 'primary', busy, disabled, ic
   const off = disabled || busy;
   // light / outlineLight sit on the forest-green bill strip.
   const bg = variant === 'primary' ? colors.forest : variant === 'danger' ? colors.error : variant === 'quiet' ? colors.paper3 : variant === 'light' ? '#ffffff' : 'transparent';
-  const fg = variant === 'primary' || variant === 'danger' || variant === 'outlineLight' ? colors.onForest : variant === 'ghost' ? colors.forest : variant === 'light' ? '#1f5f41' : colors.ink;
+  const fg = variant === 'primary' || variant === 'danger' || variant === 'outlineLight' ? colors.onForest : variant === 'ghost' ? colors.link : variant === 'light' ? '#1f5f41' : colors.ink;
   return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? title} accessibilityState={{ disabled: !!off, busy: !!busy }} disabled={off}
     onPress={() => { if (variant === 'primary' || variant === 'light') Haptics.selectionAsync().catch(() => undefined); onPress?.(); }}
     style={({ pressed }) => [{ minHeight: small ? 40 : 52, paddingHorizontal: small ? space.md : space.lg, borderRadius: small ? radius.md : 14, backgroundColor: pressed && variant === 'primary' ? colors.forestPressed : pressed && variant === 'quiet' ? colors.rule2 : bg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, opacity: off && !busy ? 0.45 : pressed ? 0.9 : 1 },
@@ -98,7 +98,7 @@ export function Field({ label, hint, error, right, prefix, style, ref, ...input 
     <Txt size="small" weight="medium" color={colors.ink2}>{label}</Txt>
     <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 52, borderRadius: radius.md, borderCurve: 'continuous', borderWidth: focused ? 2 : 1, borderColor: error ? colors.error : focused ? colors.forest : colors.rule2, backgroundColor: input.editable === false ? colors.paper3 : colors.card, paddingHorizontal: focused ? space.md - 1 : space.md }}>
       {prefix ? <Txt color={colors.muted} style={{ marginRight: space.xs }}>{prefix}</Txt> : null}
-      <TextInput ref={ref} accessibilityLabel={label} placeholderTextColor={colors.muted} {...input}
+      <TextInput ref={ref} accessibilityLabel={label} placeholderTextColor={colors.muted} maxFontSizeMultiplier={1.6} {...input}
         onFocus={e => { setFocused(true); input.onFocus?.(e); }} onBlur={e => { setFocused(false); input.onBlur?.(e); }}
         style={[{ flex: 1, minHeight: 46, fontFamily: fonts[language].regular, fontSize: 16, color: colors.ink, paddingVertical: input.multiline ? space.md : 0, textAlignVertical: input.multiline ? 'top' : 'center' }, style]}/>
       {right}
@@ -112,7 +112,7 @@ export function PasswordField(props: Omit<FieldProps, 'secureTextEntry'>) {
   const [shown, setShown] = useState(false);
   return <Field {...props} secureTextEntry={!shown} autoCapitalize="none" autoCorrect={false}
     right={<Pressable accessibilityRole="button" accessibilityLabel={shown ? t('Hide password', 'पासवर्ड लुकाउनुहोस्') : t('Show password', 'पासवर्ड देखाउनुहोस्')} onPress={() => setShown(!shown)} hitSlop={8} style={{ paddingHorizontal: space.sm, paddingVertical: space.sm }}>
-      <Txt size="small" weight="semibold" color={colors.forest}>{shown ? t('Hide', 'लुकाउनुहोस्') : t('Show', 'देखाउनुहोस्')}</Txt></Pressable>}/>;
+      <Txt size="small" weight="semibold" color={colors.link}>{shown ? t('Hide', 'लुकाउनुहोस्') : t('Show', 'देखाउनुहोस्')}</Txt></Pressable>}/>;
 }
 
 /* A bottom sheet. Used for pickers, filters and confirmations. */
@@ -121,7 +121,7 @@ export function Sheet({ visible, onClose, title, children, full }: { visible: bo
   const insets = useSafeAreaInsets();
   return <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: colors.backdrop }}>
-      <Pressable accessibilityLabel={t('Close', 'बन्द गर्नुहोस्')} style={{ flex: 1 }} onPress={onClose}/>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('Close', 'बन्द गर्नुहोस्')} style={{ flex: 1 }} onPress={onClose}/>
       <View style={{ backgroundColor: colors.paper2, borderTopLeftRadius: 22, borderTopRightRadius: 22, maxHeight: full ? '92%' : '85%', minHeight: full ? '70%' : undefined, paddingBottom: insets.bottom + space.md }}>
         <View style={{ alignItems: 'center', paddingTop: space.sm }}><View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.rule2 }}/></View>
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.lg, paddingVertical: space.sm }}>
@@ -164,7 +164,7 @@ export function Select({ label, value, options, onChange, placeholder, hint, err
         renderItem={({ item }) => <Pressable accessibilityRole="button" accessibilityState={{ selected: item.value === value }} onPress={() => { onChange(item.value); setOpen(false); }}
           style={({ pressed }) => ({ paddingHorizontal: space.lg, paddingVertical: space.md, minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: pressed ? colors.paper3 : 'transparent' })}>
           <View style={{ flex: 1 }}><Txt weight={item.value === value ? 'semibold' : 'regular'}>{item.label}</Txt>{item.detail ? <Txt size="small" color={colors.muted}>{item.detail}</Txt> : null}</View>
-          {item.value === value && <Check size={20} color={colors.forest}/>}
+          {item.value === value && <Check size={20} color={colors.link}/>}
         </Pressable>}/>
     </Sheet>
   </View>;
@@ -174,7 +174,7 @@ export function SearchBox({ value, onChange, placeholder, autoFocus }: { value: 
   const { colors, language, t } = useSession();
   return <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 48, borderRadius: radius.md, borderCurve: 'continuous', backgroundColor: colors.paper3, paddingHorizontal: space.md }}>
     <Search size={18} color={colors.muted}/>
-    <TextInput value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={colors.muted} autoFocus={autoFocus} autoCorrect={false} returnKeyType="search" accessibilityLabel={placeholder}
+    <TextInput value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={colors.muted} maxFontSizeMultiplier={1.6} autoFocus={autoFocus} autoCorrect={false} returnKeyType="search" accessibilityLabel={placeholder}
       style={{ flex: 1, fontFamily: fonts[language].regular, fontSize: 16, color: colors.ink, minHeight: 44, outlineWidth: 0 }}/>
     {!!value && <Pressable accessibilityRole="button" accessibilityLabel={t('Clear search', 'खोज हटाउनुहोस्')} hitSlop={8} onPress={() => onChange('')}><X size={18} color={colors.muted}/></Pressable>}
   </View>;
@@ -229,7 +229,7 @@ export function SectionTitle({ title, action, onAction }: { title: string; actio
   const { colors } = useSession();
   return <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 36 }}>
     <Txt size="heading" weight="heavy" style={{ flex: 1 }} accessibilityRole="header">{title}</Txt>
-    {action && onAction && <Pressable accessibilityRole="button" onPress={onAction} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Txt size="small" weight="semibold" color={colors.forest}>{action}</Txt></Pressable>}
+    {action && onAction && <Pressable accessibilityRole="button" onPress={onAction} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Txt size="small" weight="semibold" color={colors.link}>{action}</Txt></Pressable>}
   </View>;
 }
 

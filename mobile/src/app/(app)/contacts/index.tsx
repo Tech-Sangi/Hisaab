@@ -33,7 +33,7 @@ export default function Contacts() {
 
   const add = canAddContact(me)
     ? <IconButton label={t('Add a customer or supplier', 'ग्राहक वा आपूर्तिकर्ता थप्नुहोस्')}
-        onPress={() => router.push(salesOnly || kind !== 'supplier' ? '/contacts/edit' : '/contacts/edit?kind=supplier')}><Plus size={24} color={colors.forest}/></IconButton>
+        onPress={() => router.push(salesOnly || kind !== 'supplier' ? '/contacts/edit' : '/contacts/edit?kind=supplier')}><Plus size={24} color={colors.link}/></IconButton>
     : undefined;
 
   return <>

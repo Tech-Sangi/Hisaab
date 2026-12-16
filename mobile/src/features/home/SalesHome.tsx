@@ -12,6 +12,7 @@ import { HomeHeader } from './HomeHeader';
 import { NeedsYou, type Task } from './NeedsYou';
 import { useNotices } from './notices';
 import { HeroCard } from './parts';
+import { OutboxBanner } from '../outbox/OutboxBanner';
 
 /* Sales / billing staff: the counter. Ring up a sale, take a payment, finish drafts, chase late customers. */
 export function SalesHome() {
@@ -47,6 +48,7 @@ export function SalesHome() {
   return <>
     <HomeHeader/>
     <Screen refreshing={docs.isRefetching || aging.isRefetching} onRefresh={refresh}>
+      <OutboxBanner/>
       <QueryView query={docs} loading={<Skeleton rows={3}/>}>{list => {
         const today = list.filter(d => d.date === me.today && d.status === 'posted');
         const sales = today.filter(d => d.kind === 'sale');

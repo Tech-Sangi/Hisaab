@@ -13,6 +13,7 @@ import { HomeHeader } from './HomeHeader';
 import { useNotices } from './notices';
 import { HeroCard, Line } from './parts';
 import { NeedsYou, type Task } from './NeedsYou';
+import { OutboxBanner } from '../outbox/OutboxBanner';
 
 function lastMonth(today: string) {
   const first = today.slice(0, 8) + '01';
@@ -33,6 +34,7 @@ export function FinanceHome() {
   return <>
     <HomeHeader/>
     <Screen refreshing={now.isRefetching} onRefresh={refresh}>
+      <OutboxBanner/>
       <QueryView query={now} loading={<Skeleton rows={5}/>}>{data => <>
         <Today data={data}/>
         <Tasks data={data}/>
@@ -61,7 +63,7 @@ export function FinanceHome() {
 
       <Card onPress={() => router.push('/insights')} accessibilityLabel={t('Business insights: what your records suggest you look at next', 'व्यवसायको अन्तर्दृष्टि: अब के हेर्ने')}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-          <Sparkles size={20} color={colors.forest}/>
+          <Sparkles size={20} color={colors.link}/>
           <View style={{ flex: 1 }}>
             <Txt weight="semibold">{t('Business insights', 'व्यवसायको अन्तर्दृष्टि')}</Txt>
             <Txt size="small" color={colors.muted}>{t('What your records suggest you look at next, and answers to your questions.', 'कारोबारले अब के हेर्न सुझाउँछ, र तपाईंका प्रश्नको उत्तर।')}</Txt>

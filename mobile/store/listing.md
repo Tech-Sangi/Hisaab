@@ -38,14 +38,18 @@ Each person sees only what their role allows. The Owner decides who joins.
 
 Sales and bills
 • Make a cash or credit sale in a few taps. Pick the customer, add products, done.
+• Scan a product's barcode instead of typing its name.
+• No internet? Finish the sale anyway. It waits on the phone and goes to your books when you're back online.
 • Set when it's due: on receipt, 7, 15 or 30 days, or the customer's own credit terms.
 • Turn a quote into an invoice. Keep drafts and finish them later.
 • Share the bill as a PDF on WhatsApp, email or anything else on the phone.
+• Print a receipt on a 58 mm or 80 mm thermal printer through Android's printing.
 
 Money owed
 • "Needs you" on the home screen lists late customers, supplier bills coming due and drafts, most urgent first.
 • Remind a customer on WhatsApp with the amount and bill number already written, in English or Nepali.
 • Record payments by cash or bank and see each customer's balance.
+• An optional 9:00 morning reminder of what needs you.
 
 Stock
 • Stock by warehouse, with low-stock warnings and reorder levels.
@@ -89,11 +93,14 @@ The screenshots come from the local demo data ("Himalaya Trading Co."), shown in
 | Personal info › User IDs | Yes | No | Required | Account management (account and session ids) |
 | Financial info › Purchase history / Other financial info | Yes | No | Required | App functionality: the company's bills, payments, customers, suppliers and stock that users enter |
 | App activity › Other actions | Yes | No | Required | App functionality: the activity log of who changed which record |
-| Location, contacts, photos, audio, health, messages, web history | No | — | — | The app does not request these permissions |
-| Device or other IDs, crash logs, diagnostics, analytics | No | — | — | No analytics or crash-reporting SDK in `mobile/package.json` |
+| App info and performance › Crash logs, Diagnostics | Only in a build with `EXPO_PUBLIC_SENTRY_DSN` set, and only if the person turns on "Send crash reports" | No (Sentry is a service provider) | Optional | Fixing crashes. Error, app version, phone model; no names, amounts or typed text (`mobile/src/lib/crash.ts`) |
+| Location, contacts, photos, videos, audio, health, messages, web history | No | — | — | Location, contacts and microphone are never requested. The camera is used only on-device to read a barcode; no image is stored or sent, so Play does not count it as collected |
+| Device or other IDs, analytics | No | — | — | No advertising ID, no analytics SDK |
 
 - **Encrypted in transit:** Yes (HTTPS).
 - **Users can request deletion:** Yes, in the app (Settings › My account › Delete my account) and on the web (link above). Name, email and login are erased. Bills a user made stay in the company's books, marked as made by a former user. The deletion page says this, and the Data safety form must say it too.
+- **Crash reports:** if the release build won't include a Sentry DSN, answer "No" for crash logs and diagnostics. **TODO**: decide this before filling in the form.
+- **Camera permission:** Play shows the camera permission on the listing. Its purpose is reading barcodes on the New sale and product screens.
 - **Optional AI insights:** if turned on server-side, company-wide totals (no names or bill numbers) go to an AI provider. **TODO**: confirm whether this is on in production. If it is, check whether Play treats it as "sharing" and name the provider in the privacy policy.
 
 ## Other Play Console items

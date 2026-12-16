@@ -10,6 +10,7 @@ import { npr } from '../../../lib/format';
 import { Button, Chip, ChipRow, Empty, ErrorNotice, Header, IconButton, Screen, SearchBox, Segmented, Skeleton, StatTile, Txt, useDebounced } from '../../../ui/kit';
 import { DayBook } from '../../../ui/docs';
 import { space } from '../../../ui/theme';
+import { OutboxBanner } from '../../../features/outbox/OutboxBanner';
 
 type Side = 'sales' | 'purchases';
 type Filter = 'all' | 'due' | 'overdue' | 'draft' | string;
@@ -60,6 +61,7 @@ export default function Bills() {
     <Header title={t('Bills', 'बिल')} back={false} large
       actions={<IconButton label={t('Search everything', 'सबै खोज्नुहोस्')} onPress={() => router.push('/search')}><Search size={22} color={colors.ink}/></IconButton>}/>
     <Screen refreshing={query.isRefetching} onRefresh={() => query.refetch()}>
+      <OutboxBanner/>
       {showSales && showPurchases && <Segmented<Side> value={side} onChange={v => { setSide(v); setFilter('all'); }}
         options={[{ value: 'sales', label: t('Sales', 'बिक्री') }, { value: 'purchases', label: t('Purchases', 'खरिद') }]}/>}
 

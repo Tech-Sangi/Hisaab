@@ -24,6 +24,7 @@ export default function Settings() {
     language === 'ne' ? 'नेपाली' : 'English',
     calendar === 'bs' ? t('BS dates', 'वि.सं. मिति') : t('AD dates', 'ई.सं. मिति'),
     themeChoice === 'light' ? t('Light', 'उज्यालो') : themeChoice === 'dark' ? t('Dark', 'अँध्यारो') : t('Matches phone', 'फोन अनुसार'),
+    t('receipt paper, reminders', 'रसिद कागज, सम्झना'),
   ].join(', ');
 
   async function privacy() {
@@ -45,7 +46,7 @@ export default function Settings() {
       <Card>
         <SectionTitle title={t('You', 'तपाईं')}/>
         <Row detailLines={2} title={t('My account', 'मेरो खाता')} detail={`${me.name}, ${t(...(roleLabel[me.role] ?? [me.role, me.role]))}`} onPress={() => router.push('/settings/account')}/>
-        <Row detailLines={2} title={t('Language, dates and look', 'भाषा, मिति र देखावट')} detail={prefs} onPress={() => router.push('/settings/preferences')} last/>
+        <Row detailLines={2} title={t('This phone', 'यो फोन')} detail={prefs} onPress={() => router.push('/settings/preferences')} last/>
       </Card>
 
       {books && <Card>

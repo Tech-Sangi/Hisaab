@@ -18,7 +18,7 @@ export function Help({ visible, onClose }: { visible: boolean; onClose: () => vo
     <ScrollView contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.lg, gap: space.md }}>
       <Txt weight="semibold">{t('Get your business into balance', 'व्यवसायको हिसाब मिलाउनुहोस्')}</Txt>
       {steps.map(([en, ne], i) => <View key={en} style={{ flexDirection: 'row', gap: space.md }}>
-        <Txt weight="bold" numeric color={colors.forest} style={{ width: 18 }}>{i + 1}.</Txt>
+        <Txt weight="bold" numeric color={colors.link} style={{ width: 18 }}>{i + 1}.</Txt>
         <Txt style={{ flex: 1 }}>{t(en, ne)}</Txt>
       </View>)}
       <Txt size="small" color={colors.muted}>{t('This release issues internal records. Live tax billing stays off until IRD requirements are verified.', 'यो संस्करणले आन्तरिक अभिलेख बनाउँछ। IRD आवश्यकता प्रमाणित नभएसम्म कर बीजक बन्द रहन्छ।')}</Txt>

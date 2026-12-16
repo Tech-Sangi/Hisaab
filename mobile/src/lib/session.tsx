@@ -4,6 +4,7 @@ import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-quer
 import { api, ApiError, onSessionExpired, send, setToken, setViewingWarehouse, type Me } from './api';
 import { humanProof } from './humancheck';
 import { getPref, loadToken, saveToken, setPref } from './storage';
+import { forgetSavedData } from './cache';
 import { dark, light, type Palette } from '../ui/theme';
 
 export type Language = 'en' | 'ne';
@@ -61,6 +62,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setHasToken(false);
     setExpired(wasExpired);
     cache.clear();
+    await forgetSavedData();
   }, [cache]);
   useEffect(() => { onSessionExpired(() => { endLocal(true); }); return () => onSessionExpired(null); }, [endLocal]);
   useEffect(() => { if (meQuery.error instanceof ApiError && meQuery.error.status === 401) endLocal(true); }, [meQuery.error, endLocal]);

@@ -68,9 +68,9 @@ function Details({ data }: { data: Statement }) {
   return <Card>
     {c.phone ? <Pressable accessibilityRole="button" accessibilityLabel={t(`Call ${c.phone}`, `${c.phone} मा फोन गर्नुहोस्`)} onPress={call}
       style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 44, opacity: pressed ? 0.6 : 1 })}>
-      <Phone size={18} color={colors.forest}/>
-      <Txt weight="semibold" color={colors.forest} numeric style={{ flex: 1 }}>{c.phone}</Txt>
-      <Txt size="small" weight="semibold" color={colors.forest}>{t('Call', 'फोन गर्नुहोस्')}</Txt>
+      <Phone size={18} color={colors.link}/>
+      <Txt weight="semibold" color={colors.link} numeric style={{ flex: 1 }}>{c.phone}</Txt>
+      <Txt size="small" weight="semibold" color={colors.link}>{t('Call', 'फोन गर्नुहोस्')}</Txt>
     </Pressable> : null}
     {c.address ? <Pair label={t('Address', 'ठेगाना')} value={c.address}/> : null}
     {c.email ? <Pair label={t('Email', 'इमेल')} value={c.email}/> : null}

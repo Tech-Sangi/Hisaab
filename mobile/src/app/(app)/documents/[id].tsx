@@ -13,6 +13,7 @@ import { draftTotal } from '../../../ui/docs';
 import { useOnline } from '../../../ui/Offline';
 import { RemindButton } from '../../../features/contacts/RemindButton';
 import { space } from '../../../ui/theme';
+import { PrintReceipt } from '../../../features/bills/PrintReceipt';
 
 /* One transaction: what it says, whether it's in the books, and what can be done next. */
 export default function DocumentDetail() {
@@ -61,6 +62,7 @@ export default function DocumentDetail() {
         const shareActions = doc.status !== 'void' && <View style={{ gap: space.sm }}>
             {me.role !== 'Warehouse' && <Button variant={doc.status === 'posted' && owed <= 0 && ['sale', 'quotation', 'receipt'].includes(kind) ? 'primary' : 'quiet'} icon={<Share2 size={18} color={doc.status === 'posted' && owed <= 0 && ['sale', 'quotation', 'receipt'].includes(kind) ? colors.onForest : colors.ink}/>}
               title={doc.status === 'draft' ? t('Share draft PDF', 'मस्यौदा PDF पठाउनुहोस्') : t('Share PDF (WhatsApp, Viber…)', 'PDF पठाउनुहोस् (WhatsApp, Viber…)')} busy={sharing} onPress={() => share(doc)}/>}
+            {me.role !== 'Warehouse' && doc.status !== 'draft' && ['sale', 'quotation', 'receipt'].includes(kind) && <PrintReceipt doc={doc} total={total} owed={owed}/>}
             {['sale', 'quotation'].includes(kind) && <Button variant="quiet" title={t('Share job ticket (no prices)', 'काम टिकट पठाउनुहोस् (मूल्य बिना)')} disabled={sharing} onPress={() => share(doc, true)}/>}
           </View>;
         const nextActions = doc.status === 'posted' && me.role !== 'Viewer' && <View style={{ gap: space.sm }}>

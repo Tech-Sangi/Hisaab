@@ -14,7 +14,7 @@ export default function More() {
   const { me, t, colors } = useApp();
   const finance = isFinance(me);
   const owner = me.role === 'Owner';
-  const icon = (I: typeof Users) => <I size={21} color={colors.forest}/>;
+  const icon = (I: typeof Users) => <I size={21} color={colors.link}/>;
 
   const groups: [string, Item[]][] = [
     [t('People and work', 'मान्छे र काम'), [
@@ -39,7 +39,7 @@ export default function More() {
     <Screen>
       <Card tone="mint" onPress={() => router.push('/settings/account')} accessibilityLabel={t('Your account', 'तपाईंको खाता')}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-          <Building2 size={26} color={colors.forest}/>
+          <Building2 size={26} color={colors.link}/>
           <View style={{ flex: 1 }}>
             <Txt weight="bold" numberOfLines={1}>{me.company.name}</Txt>
             <Txt size="small" color={colors.ink2} numberOfLines={1}>{me.name}, {t(...(roleLabel[me.role] ?? [me.role, me.role]))}</Txt>
