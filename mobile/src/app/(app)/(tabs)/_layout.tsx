@@ -16,7 +16,9 @@ export default function TabsLayout() {
     backgroundColor={colors.paper2}
     indicatorColor={colors.mint}
     rippleColor={colors.paper3}
-    badgeBackgroundColor={colors.error}>
+    badgeBackgroundColor={colors.error}
+    // Android shows only the selected tab's label by default; Apple and Material both say labels help, so show all four.
+    labelVisibilityMode="labeled">
     <NativeTabs.Trigger name="(home)">
       <NativeTabs.Trigger.Label>{t('Home', 'गृह')}</NativeTabs.Trigger.Label>
       <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} md="home"/>
