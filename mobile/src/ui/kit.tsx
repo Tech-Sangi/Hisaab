@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { useEffect, useMemo, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import {
   AccessibilityInfo, ActivityIndicator, Animated, Easing, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet,
   Switch as RNSwitch, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
@@ -64,7 +64,7 @@ export function Header({ title, subtitle, back = true, actions, large }: { title
 }
 
 export function Card({ children, style, onPress, accessibilityLabel, tone }: { children: ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; accessibilityLabel?: string; tone?: 'plain' | 'mint' | 'forest' }) {
-  const { colors, scheme } = useSession();
+  const { colors } = useSession();
   const bg = tone === 'forest' ? colors.forest : tone === 'mint' ? colors.mint : colors.card;
   const outline = false; // iOS grouped cells have no outline in either mode; the surface colour separates them.
   const base: ViewStyle = { backgroundColor: bg, borderRadius: radius.lg, borderCurve: 'continuous', padding: space.lg, borderWidth: outline ? StyleSheet.hairlineWidth : 0, borderColor: colors.rule2, gap: space.sm };
@@ -381,7 +381,7 @@ export function Stamp({ state, drop }: { state: 'paid' | 'overdue' | 'draft' | '
     open: [t('DUE', 'बाँकी'), colors.warning], void: [t('VOID', 'रद्द'), colors.muted],
   };
   const [label, color] = map[state] ?? [state.toUpperCase(), colors.muted];
-  const anim = useRef(new Animated.Value(drop ? 0 : 1)).current;
+  const [anim] = useState(() => new Animated.Value(drop ? 0 : 1));
   useEffect(() => {
     if (!drop) return;
     let live = true;

@@ -28,7 +28,8 @@ export function ContactPicker({ value, onChange, contacts, customer, walkIn, lab
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const defaulted = useRef(false);
-  const current = useRef(value); current.current = value;
+  const current = useRef(value);
+  useEffect(() => { current.current = value; });
 
   async function create(path: string, body?: unknown, onlyIfEmpty = false) {
     setBusy(true); setError(null);

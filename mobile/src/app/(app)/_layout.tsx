@@ -4,12 +4,14 @@ import { useLiveSync } from '../../lib/session';
 import { Offline } from '../../ui/Offline';
 import { useOutboxSender } from '../../features/outbox/useOutbox';
 import { useMorningReminder } from '../../features/reminders/morning';
+import { useUpdateChecks } from '../../features/updates/updates';
 
-/* Everything behind sign-in. Live sync and sending bills made offline run here, once, for every screen. */
+/* Everything behind sign-in. Live sync, sending bills made offline and update checks run here, once, for every screen. */
 export default function AppLayout() {
   useLiveSync();
   useOutboxSender();
   useMorningReminder();
+  useUpdateChecks();
   return <>
     <Offline/>
     <Stack screenOptions={useStackOptions()}>
