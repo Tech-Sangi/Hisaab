@@ -1,5 +1,9 @@
 /* Public pages (web/site/). Uses the app's colour variables, so light and dark mode carry over. */
 .site {
+  /* Public pages set Nepali in a small font cut at build time to just the characters they use
+     (scripts/prerender.mjs), so a visitor never downloads the app's full 700 KB Devanagari font. */
+  --font-display: 'Plus Jakarta Sans Variable', 'Hisaab Site Devanagari', 'Anek Devanagari Variable', sans-serif;
+  --font-body: var(--font-display);
   min-height: 100dvh;
   background: var(--color-paper);
   color: var(--color-ink);
@@ -478,7 +482,7 @@
 
 /* nepali */
 .site-ne-big {
-  font-family: 'Anek Devanagari Variable', var(--font-display);
+  font-family: var(--font-display);
   font-size: clamp(22px, 2vw, 26px);
   font-weight: 650;
   line-height: 1.3;

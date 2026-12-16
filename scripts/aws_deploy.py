@@ -214,7 +214,6 @@ def stack_outputs(region, stack):
 def upload_site(region, out):
     bucket = out["SiteBucketName"]
     # Hashed files under assets/ never change, so browsers may keep them for a year.
-    # Pages, sitemap, robots.txt, llms.txt and screenshots are always re-checked.
     run(
         "aws",
         "s3",
@@ -227,6 +226,22 @@ def upload_site(region, out):
         region,
         capture=True,
     )
+    # Screenshots change rarely: browsers keep them a day.
+    run(
+        "aws",
+        "s3",
+        "sync",
+        "dist/site",
+        f"s3://{bucket}/site",
+        "--cache-control",
+        "public,max-age=86400",
+        "--region",
+        region,
+        capture=True,
+    )
+    # Pages, sitemap, robots.txt and llms.txt: browsers always re-check, while CloudFront serves them from its edge for
+    # five minutes instead of asking S3 in us-east-1 every time. Each deploy clears CloudFront (/* below), so a new
+    # version is live at once.
     run(
         "aws",
         "s3",
@@ -236,8 +251,10 @@ def upload_site(region, out):
         "--delete",
         "--exclude",
         "assets/*",
+        "--exclude",
+        "site/*",
         "--cache-control",
-        "no-cache",
+        "public,max-age=0,s-maxage=300",
         "--region",
         region,
         capture=True,
