@@ -37,8 +37,9 @@ jobs:
       - uses: actions/checkout@v7
       - run: python -m pip install -q -r requirements.lock.txt ruff==0.17.7
       - run: ruff format --check api tests scripts migrations
-      # Each test makes its own database (tests/conftest.py), so they run safely in parallel, one per CPU core.
-      - run: python -m pytest -q -n auto
+      # Each test makes its own database (tests/conftest.py), so they run safely in parallel. Six workers, not one
+      # per core: the browser groups share the same machine, and more workers made requests time out (503).
+      - run: python -m pytest -q -n 6
       - run: alembic upgrade head  # the migrations apply cleanly to an empty database
       # Jobs in a container run as root; give the checkout back to the runner's own user so the next job on a
       # self-hosted runner can clean it.
