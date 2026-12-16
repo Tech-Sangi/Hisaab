@@ -82,6 +82,18 @@ test('BUG-022: the drafts reminder opens the Sales list showing drafts only, wit
   page,
 }) => {
   await signIn(page);
+  // The demo company starts with no drafts, so save one here instead of relying on an earlier spec file.
+  await page.goto('/new/sale');
+  const box = page.getByRole('combobox', { name: 'Product 1', exact: true });
+  await box.click();
+  await box.fill('Basmati');
+  await page
+    .getByRole('option', { name: /Basmati/ })
+    .first()
+    .click();
+  await page.getByLabel('Quantity 1').fill('1');
+  await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Post transaction', exact: true })).toBeVisible();
   await page.goto('/sales?status=draft');
   const note = page.getByRole('status').filter({ hasText: 'Showing drafts only' });
   await expect(note).toBeVisible();
