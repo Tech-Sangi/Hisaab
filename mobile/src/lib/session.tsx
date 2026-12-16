@@ -82,7 +82,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const begin = useCallback(async (data: Me) => {
     const token = data.session_token;
-    if (!token) throw new ApiError(500, 'The server did not start a mobile session. Update the app and try again.');
+    if (!token) throw new ApiError(500, 'This Hisaab server doesn\'t support the phone app yet, so you can\'t sign in here. Sign in on the website for now, or ask whoever runs your Hisaab server to update it.');
     setToken(token);
     await saveToken(token);
     const { session_token: _drop, ...rest } = data;

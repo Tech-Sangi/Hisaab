@@ -1,8 +1,14 @@
 import Constants from 'expo-constants';
+import * as Updates from 'expo-updates';
 import type { components } from '../../../web/generated/api';
 
-/* The same server and database as the website. EXPO_PUBLIC_API_URL points a development build at a local API. */
-export const API_URL = (process.env.EXPO_PUBLIC_API_URL || (Constants.expoConfig?.extra?.apiUrl as string) || 'https://hisaab.techsangi.com.np').replace(/\/$/, '');
+/* The same server and database as the website. EXPO_PUBLIC_API_URL points a development build at a local API.
+   Builds on the "preview" update channel talk to staging. The channel is read at run time, not baked in at
+   bundle time, because `eas update` doesn't apply eas.json's build env: an over-the-air update to a staging
+   build must not quietly switch it to the live server. */
+const extra = (Constants.expoConfig?.extra ?? {}) as { apiUrl?: string; stagingApiUrl?: string };
+const channelUrl = Updates.channel === 'preview' ? extra.stagingApiUrl : undefined;
+export const API_URL = (process.env.EXPO_PUBLIC_API_URL || channelUrl || extra.apiUrl || 'https://hisaab.techsangi.com.np').replace(/\/$/, '');
 
 export type Doc = components['schemas']['DocumentOut'] & { reversed_by?: string | null; job_status?: string | null; delivery_date?: string | null; advance_paid?: string | null; converted_to?: { id: string; number: string | null } | null };
 export type DocInput = components['schemas']['DocumentIn'];
