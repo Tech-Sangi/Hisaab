@@ -2,11 +2,15 @@ appId: np.com.techsangi.hisaab
 name: Offline sale waits and then sends
 ---
 - runFlow: sign_in.yaml
-- setAirplaneMode: enabled
 - tapOn: "New sale"
 - tapOn: "Add the first item"
 - inputText: "Basmati"
+# The product list is fetched once online (a fresh install has nothing saved yet); then the phone goes offline.
 - tapOn: "Basmati rice.*"
+- setAirplaneMode: enabled
+- extendedWaitUntil:
+    visible: "Post when online"
+    timeout: 30000
 - tapOn: "Post when online"
 - assertVisible: "Waiting to send"
 - setAirplaneMode: disabled

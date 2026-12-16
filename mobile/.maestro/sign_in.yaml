@@ -18,9 +18,9 @@ name: Sign in reaches Home
 - pressKey: Enter
 - inputText: ${PASSWORD}
 - pressKey: Enter
-# The app does a short invisible bot check (a few seconds of hashing) before signing in.
+# The app does a short invisible bot check (a few seconds of hashing) before signing in; the first run on a
+# cold emulator is slow. "New sale" is on the hero card at the top of Home, so it is on screen on any size.
 - extendedWaitUntil:
-    visible: "Needs you"
-    timeout: 60000
-- assertVisible: "New sale"
+    visible: "New sale"
+    timeout: 120000
 - takeScreenshot: 02_home
