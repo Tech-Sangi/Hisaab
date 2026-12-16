@@ -147,7 +147,19 @@ for (const width of [360, 375, 390]) {
   test(`no sideways scroll at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await signIn(page);
-    for (const path of ['/', '/sales', '/purchases', '/contacts', '/inventory', '/jobs', '/accounting', '/reports', '/insights', '/settings', '/new/sale']) {
+    for (const path of [
+      '/',
+      '/sales',
+      '/purchases',
+      '/contacts',
+      '/inventory',
+      '/jobs',
+      '/accounting',
+      '/reports',
+      '/insights',
+      '/settings',
+      '/new/sale',
+    ]) {
       await page.goto(path);
       await page.waitForLoadState('networkidle');
       const wide = await page.evaluate(() => document.documentElement.scrollWidth);
