@@ -40,3 +40,9 @@ fi
 sudo ./svc.sh install "$USER"
 sudo ./svc.sh start
 echo "Runner installed and started. Check it under Settings > Actions > Runners."
+
+# CI skips Playwright's --with-deps on self-hosted runners (it needs unrestricted sudo), so install Chromium's system
+# libraries here once. Rerun this line after a Playwright upgrade if browser tests fail to launch.
+sudo apt-get install -y -qq libnss3 libnspr4 libatk1.0-0t64 libatk-bridge2.0-0t64 libcups2t64 libdrm2 libxkbcommon0 \
+  libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libpango-1.0-0 libcairo2 libasound2t64 fonts-liberation \
+  fonts-noto-color-emoji fonts-freefont-ttf > /dev/null
