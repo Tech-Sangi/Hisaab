@@ -178,6 +178,47 @@ export function Shell() {
   const tabs = allowed
     .filter(([path]) => ['/', '/sales', '/purchases', '/contacts', '/inventory'].includes(path))
     .slice(0, 4);
+  const displayTools = (
+    <>
+      <button
+        className="small-button"
+        onClick={() => setCalendar(calendar === 'ad' ? 'bs' : 'ad')}
+        aria-label="Switch calendar"
+      >
+        {calendar.toUpperCase()} <ChevronDown size={12} />
+      </button>
+      <button
+        className="small-button theme-button"
+        onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+        aria-label={
+          theme === 'dark'
+            ? t('Switch to light mode', 'उज्यालो मोडमा जानुहोस्')
+            : t('Switch to dark mode', 'अँध्यारो मोडमा जानुहोस्')
+        }
+        title={theme === 'dark' ? t('Light mode', 'उज्यालो मोड') : t('Dark mode', 'अँध्यारो मोड')}
+      >
+        {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
+      </button>
+      <button className="language-button" onClick={() => setLanguage(language === 'en' ? 'ne' : 'en')}>
+        {language === 'en' ? 'नेपाली' : 'English'}
+      </button>
+    </>
+  );
+  const warehousePicker = me.warehouses.length > 1 && !me.warehouse_id && (
+    <select
+      className="warehouse-select"
+      aria-label={t('Viewing warehouse', 'हेरिरहेको गोदाम')}
+      value={warehouse}
+      onChange={e => setWarehouse(e.target.value)}
+    >
+      <option value="">{t('All warehouses', 'सबै गोदाम')}</option>
+      {me.warehouses.map(w => (
+        <option key={w.id} value={w.id}>
+          {w.name}
+        </option>
+      ))}
+    </select>
+  );
   return (
     <div className="app-shell">
       <TopProgress />
@@ -237,6 +278,9 @@ export function Shell() {
               ),
           )}
         </nav>
+        <div className="drawer-display mobile-only" role="group" aria-label={t('Display', 'देखावट')}>
+          {displayTools}
+        </div>
         <div className="sidebar-bottom">
           <Link to="/settings">
             <SettingsIcon size={19} />
@@ -315,21 +359,7 @@ export function Shell() {
             />
           </form>
           <div className="topbar-tools">
-            {me.warehouses.length > 1 && !me.warehouse_id && (
-              <select
-                className="warehouse-select"
-                aria-label={t('Viewing warehouse', 'हेरिरहेको गोदाम')}
-                value={warehouse}
-                onChange={e => setWarehouse(e.target.value)}
-              >
-                <option value="">{t('All warehouses', 'सबै गोदाम')}</option>
-                {me.warehouses.map(w => (
-                  <option key={w.id} value={w.id}>
-                    {w.name}
-                  </option>
-                ))}
-              </select>
-            )}
+            {warehousePicker}
             {me.warehouse_id && (
               <span className="warehouse-label" title={t('The warehouse you work in', 'तपाईं काम गर्ने गोदाम')}>
                 {me.warehouses.find(w => w.id === me.warehouse_id)?.name}
@@ -344,28 +374,7 @@ export function Shell() {
             >
               {t('FY', 'आ.व.')} {fiscalLabel(me.calendar.fiscal_year, calendar)}
             </span>
-            <button
-              className="small-button"
-              onClick={() => setCalendar(calendar === 'ad' ? 'bs' : 'ad')}
-              aria-label="Switch calendar"
-            >
-              {calendar.toUpperCase()} <ChevronDown size={12} />
-            </button>
-            <button
-              className="small-button theme-button"
-              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-              aria-label={
-                theme === 'dark'
-                  ? t('Switch to light mode', 'उज्यालो मोडमा जानुहोस्')
-                  : t('Switch to dark mode', 'अँध्यारो मोडमा जानुहोस्')
-              }
-              title={theme === 'dark' ? t('Light mode', 'उज्यालो मोड') : t('Dark mode', 'अँध्यारो मोड')}
-            >
-              {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
-            </button>
-            <button className="language-button" onClick={() => setLanguage(language === 'en' ? 'ne' : 'en')}>
-              {language === 'en' ? 'नेपाली' : 'English'}
-            </button>
+            <span className="display-tools">{displayTools}</span>
             <NotificationBell />
             <Link
               className="avatar small"
@@ -377,6 +386,7 @@ export function Shell() {
             </Link>
           </div>
         </header>
+        {warehousePicker && <div className="mobile-warehouse mobile-only">{warehousePicker}</div>}
         {!online && (
           <div className="connection-banner" role="status">
             <WifiOff size={16} />
