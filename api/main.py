@@ -11,6 +11,7 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 from .session import bearer_only
 from .config import settings
 from .routes import ROUTERS
+from . import __version__
 from . import models as m
 from .ratelimit import FailureLimiter, SharedFailureLimiter
 import os
@@ -68,7 +69,7 @@ def create_app(database_url=None, testing=False, registration_enabled=None, stat
 
     app = FastAPI(
         title="Hisaab Accounting API",
-        version="0.1.0",
+        version=__version__,
         lifespan=lifespan,
         description="Tenant-scoped accounting API. Posting requires an Idempotency-Key. Monetary values are decimal strings.",
     )

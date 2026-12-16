@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException
 from sqlalchemy import select, text
 
 from .. import accounting as a, insights, models as m, schemas as s
+from .. import __version__
 from .. import scope as sc
 from ..calendar import today
 from ..config import settings
@@ -21,7 +22,7 @@ def health(db: DB):
     return {
         "status": "ok",
         "database": "ready",
-        "version": "0.1.0",
+        "version": __version__,
         "tax_billing_enabled": settings.tax_billing_enabled,
     }
 
