@@ -29,6 +29,7 @@ import { PageSkeleton, TopProgress } from '../progress';
 import { Overview } from '../overview';
 import { NotificationBell } from '../bell';
 import { NewButton } from '../quick-actions';
+import { useKeyboardOpen } from './keyboard';
 import {
   Accounting,
   Contacts,
@@ -116,6 +117,7 @@ export function Shell() {
   const { me, t, language, setLanguage, calendar, setCalendar, theme, setTheme, warehouse, setWarehouse } = useApp();
   const [mobile, setMobile] = useState(false);
   const phone = usePhone();
+  useKeyboardOpen();
   const [online, setOnline] = useState(navigator.onLine);
   const [search, setSearch] = useState('');
   const location = useLocation();

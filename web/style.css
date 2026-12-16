@@ -8020,3 +8020,11 @@ td.row-actions .icon-button:hover {
     display: none;
   }
 }
+
+/* ---- On-screen keyboard open: the bottom bar and the save bar step aside for the field being typed in */
+html.keyboard-open .tab-bar {
+  display: none;
+}
+html.keyboard-open .sticky-actions {
+  position: static;
+}

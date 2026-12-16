@@ -121,3 +121,37 @@ test('jobs keeps every column on a wide screen', async ({ page }) => {
   await expect(page.getByRole('tablist', { name: 'Job stages' })).toBeHidden();
   await expect(page.locator('.job-column').filter({ visible: true })).toHaveCount(4);
 });
+
+test('amount fields open the number pad', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/new/sale');
+  await expect(page.getByLabel('Quantity 1')).toHaveAttribute('inputmode', 'decimal', { timeout: 20_000 });
+  await expect(page.getByLabel('Unit price 1')).toHaveAttribute('inputmode', 'decimal');
+  await expect(page.getByLabel('Discount 1', { exact: true })).toHaveAttribute('inputmode', 'decimal');
+  await page.getByRole('radio', { name: 'Part paid' }).check();
+  await expect(page.getByLabel('Paid now (NPR)')).toHaveAttribute('inputmode', 'decimal');
+});
+
+test('bottom bars step aside while the keyboard is open', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/new/sale');
+  await expect(page.locator('.sticky-actions')).toBeVisible({ timeout: 20_000 });
+  await page.evaluate(() => document.documentElement.classList.add('keyboard-open'));
+  await expect(page.getByRole('navigation', { name: 'Quick navigation' })).toBeHidden();
+  expect(await page.locator('.sticky-actions').evaluate(e => getComputedStyle(e).position)).toBe('static');
+  await page.evaluate(() => document.documentElement.classList.remove('keyboard-open'));
+  await expect(page.getByRole('navigation', { name: 'Quick navigation' })).toBeVisible();
+});
+
+for (const width of [360, 375, 390]) {
+  test(`no sideways scroll at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await signIn(page);
+    for (const path of ['/', '/sales', '/purchases', '/contacts', '/inventory', '/jobs', '/accounting', '/reports', '/insights', '/settings', '/new/sale']) {
+      await page.goto(path);
+      await page.waitForLoadState('networkidle');
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+      expect(wide, `${path} at ${width}px`).toBeLessThanOrEqual(width);
+    }
+  });
+}
