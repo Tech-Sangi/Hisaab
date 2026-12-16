@@ -10,9 +10,9 @@ import { space } from './theme';
 
 /* A draft has no posted total yet: estimate it from its lines, journal debits or entered amount. */
 export function draftTotal(payload: Record<string, unknown>) {
-  const lines = Array.isArray(payload.lines) ? payload.lines as Array<Record<string, string>> : [];
+  const lines = Array.isArray(payload.lines) ? payload.lines as Record<string, string>[] : [];
   if (lines.length) return lines.reduce((s, x) => s + Number(x.quantity || 0) * Number(x.unit_price || 0) - Number(x.discount || 0), 0);
-  const entries = Array.isArray(payload.entries) ? payload.entries as Array<Record<string, string>> : [];
+  const entries = Array.isArray(payload.entries) ? payload.entries as Record<string, string>[] : [];
   if (entries.length) return entries.reduce((s, x) => s + Number(x.debit || 0), 0);
   return Number(payload.amount ?? 0);
 }

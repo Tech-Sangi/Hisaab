@@ -17,7 +17,7 @@ export function PrintReceipt({ doc, total, owed }: { doc: Doc; total: number; ow
   const [error, setError] = useState('');
   const kind = doc.kind as string;
   const p = doc.payload as Record<string, unknown>;
-  const lines = (Array.isArray(p.lines) ? p.lines : []) as Array<Record<string, string>>;
+  const lines = (Array.isArray(p.lines) ? p.lines : []) as Record<string, string>[];
 
   async function print() {
     setBusy(true); setError('');

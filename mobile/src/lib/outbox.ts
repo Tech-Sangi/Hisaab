@@ -2,11 +2,12 @@
  * Bills made while the phone is offline. A counter can't stop selling because the internet dropped, so
  * a new bill can be kept here and sent when the connection returns.
  *
- * Sending is two steps, like a normal save: create the draft, then post it. Creating has no idempotency
- * key on the server, so the created id is written back to the item straight away; a retry after that
- * only posts, with the same Idempotency-Key every time, so a bill can never be posted twice. The one gap
- * is a create that reached the server but whose reply was lost: the retry makes a second draft and the
- * first stays as an unposted draft (it doesn't touch the books, and it shows under Drafts).
+ * Sending is two steps, like a normal save: create the draft, then post it. Each step carries its own
+ * fixed Idempotency-Key (the item id for creating, `key` for posting), so a retry after a lost reply
+ * gets the first result back instead of a second draft or a second posting. The created id is also
+ * written back to the item straight away, so a retry after that only posts.
+ * (A server older than the create key ignores it; then a create whose reply was lost can leave one
+ * extra unposted draft under Drafts. It never touches the books.)
  *
  * No React Native imports, so the logic runs in the Node unit tests.
  */
@@ -27,7 +28,7 @@ export type OutboxItem = {
 
 export type OutboxStore = { get: (key: string) => Promise<OutboxItem[] | null>; set: (key: string, value: OutboxItem[] | null) => Promise<unknown> };
 export type Sender = {
-  create: (payload: Record<string, unknown>) => Promise<{ id: string }>;
+  create: (payload: Record<string, unknown>, key: string) => Promise<{ id: string }>;
   post: (id: string, key: string) => Promise<unknown>;
 };
 
@@ -65,7 +66,7 @@ export async function flushOutbox(store: OutboxStore, key: string, sender: Sende
     if (item.error && !retryRefused) continue;
     try {
       if (!item.doc_id) {
-        const doc = await sender.create(item.payload);
+        const doc = await sender.create(item.payload, item.id);
         item.doc_id = doc.id;
         item.error = undefined;
         await store.set(key, items);

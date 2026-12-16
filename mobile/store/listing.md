@@ -79,6 +79,7 @@ Before publishing, check every line of the description against the release build
 | App icon | `play-store-icon-512.png` | 512×512 PNG |
 | Feature graphic | `feature_graphic_1024x500.png` | 1024×500 PNG/JPG |
 | Phone screenshots | `screenshots/01_home.png` … `08_stock.png` | 2–8, 9:16, 1080×1920 |
+| Phone screenshots, Nepali listing | `screenshots-ne/01_home.png` … `08_stock.png` | same, for the ne-NP translation of the listing |
 
 The screenshots come from the local demo data ("Himalaya Trading Co."), shown in the web preview at 360 dp. Re-take them on a real Android device or emulator before release, so the status bar and system fonts are real.
 

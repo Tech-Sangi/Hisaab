@@ -49,8 +49,8 @@ export default function DocumentDetail() {
       <QueryView query={query}>{doc => {
         const state = docState(doc, me.today);
         const kind = doc.kind as string;
-        const lines = (Array.isArray(doc.payload.lines) ? doc.payload.lines : []) as Array<Record<string, string>>;
-        const entries = (Array.isArray(doc.payload.entries) ? doc.payload.entries : []) as Array<Record<string, string>>;
+        const lines = (Array.isArray(doc.payload.lines) ? doc.payload.lines : []) as Record<string, string>[];
+        const entries = (Array.isArray(doc.payload.entries) ? doc.payload.entries : []) as Record<string, string>[];
         const total = doc.status === 'draft' ? draftTotal(doc.payload as Record<string, unknown>) : Number(doc.total);
         const owed = ['sale', 'purchase_bill'].includes(kind) && doc.status === 'posted' ? Number(doc.outstanding) : 0;
         const finance = ['Owner', 'Accountant'].includes(me.role);

@@ -21,10 +21,10 @@ test('sends oldest first, creates then posts with the item key, and empties the 
   await addToOutbox(store, KEY, item('b', false));
   const calls: string[] = [];
   const sent = await flushOutbox(store, KEY, {
-    create: async p => { calls.push('create ' + p.n); return { id: 'doc-' + p.n }; },
+    create: async (p, key) => { calls.push(`create ${p.n} ${key}`); return { id: 'doc-' + p.n }; },
     post: async (id, key) => { calls.push(`post ${id} ${key}`); },
   });
-  assert.deepEqual(calls, ['create a', 'post doc-a key-a', 'create b']);
+  assert.deepEqual(calls, ['create a a', 'post doc-a key-a', 'create b b'], 'create sends the item id as its key');
   assert.equal(sent.length, 2);
   assert.deepEqual(await readOutbox(store, KEY), []);
   assert.equal(store.data.has(KEY), false);

@@ -89,7 +89,7 @@ export default function Editor() {
   function applyReference(doc: Doc) {
     setDraft(d => ({
       ...d, reference_id: doc.id, contact_id: doc.contact_id || '', warehouse_id: doc.warehouse_id || '',
-      ...(['sale_return', 'purchase_return'].includes(kind) ? { lines: ((doc.payload.lines || []) as Array<Record<string, string>>).map(x => ({ ...blankLine(), product_id: x.product_id, quantity: x.quantity, unit_price: x.unit_price })) } : {}),
+      ...(['sale_return', 'purchase_return'].includes(kind) ? { lines: ((doc.payload.lines || []) as Record<string, string>[]).map(x => ({ ...blankLine(), product_id: x.product_id, quantity: x.quantity, unit_price: x.unit_price })) } : {}),
       ...(['receipt', 'payment'].includes(kind) ? { allocation_id: doc.id, allocation_amount: doc.outstanding, amount: doc.outstanding } : {}),
       ...(kind === 'journal' ? { entries: ((doc.payload.entries || []) as Entry[]).map(x => ({ ...x, debit: x.credit, credit: x.debit })) } : {}),
     }));
@@ -107,7 +107,7 @@ export default function Editor() {
     const q = source.data;
     if (!q || draft.reference_id === q.id) return;
     if (quoteId) setDraft(d => ({ ...d, reference_id: q.id, contact_id: q.contact_id || '', warehouse_id: q.warehouse_id || d.warehouse_id, cash_sale: false, notes: d.notes || String(q.payload.notes || ''), prices_include_vat: Boolean(q.payload.prices_include_vat),
-      lines: ((q.payload.lines || []) as Array<Record<string, string>>).map(x => ({ ...blankLine(), product_id: x.product_id, quantity: x.quantity, unit_price: x.unit_price, discount: x.discount || '0', tax_rate: Number(x.tax_rate) ? '13' : '0', description: x.description || '', sizes: (x as unknown as { sizes?: Line['sizes'] }).sizes })) }));
+      lines: ((q.payload.lines || []) as Record<string, string>[]).map(x => ({ ...blankLine(), product_id: x.product_id, quantity: x.quantity, unit_price: x.unit_price, discount: x.discount || '0', tax_rate: Number(x.tax_rate) ? '13' : '0', description: x.description || '', sizes: (x as unknown as { sizes?: Line['sizes'] }).sizes })) }));
     if (refundId) { setDraft(d => ({ ...d, refund: true, warehouse_id: q.warehouse_id || d.warehouse_id, contact_id: q.contact_id || '', amount: d.amount && d.amount !== '0' ? d.amount : q.total, notes: d.notes || `Refund for ${q.number || 'return'}` })); return; }
     if (advanceId) setDraft(d => ({ ...d, reference_id: q.id, contact_id: q.contact_id || '', notes: d.notes || `Advance for ${q.number || 'quotation'}` }));
   }, [source.data]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -158,6 +158,11 @@ export default function Editor() {
   // New bills can wait offline. Edits, quote conversions and job tracking need the server's answer first.
   const canQueue = !editId && !quoteId && !advanceId && !draft.job_track;
   const queueing = !online && canQueue;
+  // Offline, prices and stock are the copy saved on the phone: say how old it is, and warn past 12 hours.
+  const loadedAt = products.dataUpdatedAt || 0;
+  const loadedAge = loadedAt ? Date.now() - loadedAt : Infinity;
+  const loadedWhen = loadedAt ? (() => { const d = new Date(loadedAt); const clock = `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${d.getHours() < 12 ? 'am' : 'pm'}`;
+    return loadedAge < 20 * 3600_000 && d.getDate() === new Date().getDate() ? t(`today at ${clock}`, `आज ${clock}`) : t(`${Math.max(1, Math.round(loadedAge / 86_400_000))} day(s) ago`, `${Math.max(1, Math.round(loadedAge / 86_400_000))} दिन अघि`); })() : '';
 
   function toggleVat(on: boolean) { setDraft(d => ({ ...d, vat_on: on, prices_include_vat: on ? d.prices_include_vat : false, lines: d.lines.map(l => ({ ...l, tax_rate: on ? '13' : '0' })) })); }
 
@@ -420,6 +425,8 @@ export default function Editor() {
       <ErrorNotice error={error || contacts.error || products.error || editing.error}/>
       {!online && <Notice tone="warning">{canQueue
         ? t('You’re offline. You can still finish this bill: it waits on this phone and goes to your books, with its bill number, as soon as you’re back online.', 'इन्टरनेट छैन। बिल पूरा गर्न सक्नुहुन्छ: फोनमा बस्छ र जडान भएपछि बिल नम्बरसहित खातामा जान्छ।')
+          + (loadedWhen ? ' ' + t(`Prices and stock are as of ${loadedWhen}.`, `मूल्य र मौज्दात ${loadedWhen} को हो।`) : '')
+          + (loadedAge > 12 * 3600_000 ? ' ' + t('Check prices before you post; they may have changed since.', 'प्रविष्ट गर्नुअघि मूल्य जाँच्नुहोस्; बदलिएको हुन सक्छ।') : '')
         : t('You’re offline. The draft stays on this phone; save when you’re back online.', 'इन्टरनेट छैन। मस्यौदा फोनमै छ; जडान भएपछि सुरक्षित गर्नुहोस्।')}</Notice>}
     </Screen>
     <ProductSheet visible={picker !== null} onClose={() => setPicker(null)} title={t('Add an item', 'वस्तु थप्नुहोस्')} products={products.data || []} stock={stockFor}

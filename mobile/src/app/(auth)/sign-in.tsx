@@ -29,8 +29,8 @@ export default function SignIn() {
   return <AuthFrame title={t('Sign in to your books', 'आफ्नो खातामा साइन इन गर्नुहोस्')} lede={t('The same account you use on the Hisaab website. Everything you enter here shows there, and the other way round.', 'Hisaab वेबसाइटमा प्रयोग गर्ने खाता नै। यहाँ लेखेको वेबसाइटमा देखिन्छ, वेबसाइटमा लेखेको यहाँ।')}>
     {expired && <Notice tone="warning">{t('You were signed out, for example after a password change. Sign in again.', 'तपाईं साइन आउट हुनुभयो, जस्तै पासवर्ड परिवर्तनपछि। फेरि साइन इन गर्नुहोस्।')}</Notice>}
     {options.data?.demo_mode && <Notice>{t('Demo company: owner@hisaab.demo / Hisaab-demo-2026!', 'डेमो कम्पनी: owner@hisaab.demo / Hisaab-demo-2026!')}</Notice>}
-    <Field label={t('Email', 'इमेल')} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" textContentType="username" autoCorrect={false} returnKeyType="next" onSubmitEditing={() => passwordRef.current?.focus()}/>
-    <PasswordField ref={passwordRef} label={t('Password', 'पासवर्ड')} value={password} onChangeText={setPassword} autoComplete="current-password" textContentType="password" returnKeyType="go" onSubmitEditing={submit}/>
+    <Field testID="sign-in-email" label={t('Email', 'इमेल')} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" textContentType="username" autoCorrect={false} returnKeyType="next" onSubmitEditing={() => passwordRef.current?.focus()}/>
+    <PasswordField testID="sign-in-password" ref={passwordRef} label={t('Password', 'पासवर्ड')} value={password} onChangeText={setPassword} autoComplete="current-password" textContentType="password" returnKeyType="go" onSubmitEditing={submit}/>
     <ErrorNotice error={error}/>
     <Button title={busy ? t('Signing in…', 'साइन इन हुँदैछ…') : t('Sign in', 'साइन इन')} busy={busy} onPress={submit}/>
     <Link href="/forgot" asChild><Button variant="ghost" title={t('Forgot password?', 'पासवर्ड बिर्सनुभयो?')}/></Link>

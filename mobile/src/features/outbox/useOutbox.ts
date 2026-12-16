@@ -15,7 +15,7 @@ const changed = () => listeners.forEach(f => f());
 let running: Promise<OutboxItem[]> | null = null;
 
 const sender = {
-  create: (payload: Record<string, unknown>) => send<Doc>('/documents', payload),
+  create: (payload: Record<string, unknown>, key: string) => send<Doc>('/documents', payload, { 'Idempotency-Key': key }),
   post: (id: string, key: string) => send<Doc>(`/documents/${id}/post`, undefined, { 'Idempotency-Key': key }),
 };
 
