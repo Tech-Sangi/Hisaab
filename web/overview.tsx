@@ -176,11 +176,17 @@ export function Overview() {
                 </button>
               ))}
             </div>
-            <BackupButton />
+            <span className="phone-hide">
+              <BackupButton />
+            </span>
           </div>
         }
       />
       <QuickActions />
+      {/* On phones the daily entries come first; the backup, used rarely, sits under them. */}
+      <div className="phone-only phone-backup">
+        <BackupButton />
+      </div>
       <QueryState query={query}>
         {data => {
           const sales = Number(data.sales),

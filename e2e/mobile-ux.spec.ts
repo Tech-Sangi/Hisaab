@@ -48,8 +48,14 @@ test('New opens the start sheet', async ({ page }) => {
 
 test('sheet link starts a sale and closes the sheet', async ({ page }) => {
   await signIn(page);
-  await page.getByRole('navigation', { name: 'Quick navigation' }).getByRole('button', { name: 'New', exact: true }).click();
-  await page.getByRole('dialog', { name: 'Start something new' }).getByRole('link', { name: /New sale/ }).click();
+  await page
+    .getByRole('navigation', { name: 'Quick navigation' })
+    .getByRole('button', { name: 'New', exact: true })
+    .click();
+  await page
+    .getByRole('dialog', { name: 'Start something new' })
+    .getByRole('link', { name: /New sale/ })
+    .click();
   await expect(page).toHaveURL(/\/new\/sale$/);
   await expect(page.getByRole('dialog', { name: 'Start something new' })).toBeHidden();
 });
@@ -60,4 +66,34 @@ test('viewer has no New button', async ({ page, request }) => {
   await expect(
     page.getByRole('navigation', { name: 'Quick navigation' }).getByRole('button', { name: 'New', exact: true }),
   ).toHaveCount(0);
+});
+
+test('overview shows quick actions before the Excel backup', async ({ page }) => {
+  await signIn(page);
+  const actions = page.getByRole('navigation', { name: 'Quick actions' });
+  const backup = page.getByRole('button', { name: /Excel backup/ }).filter({ visible: true });
+  await expect(backup).toHaveCount(1);
+  expect((await actions.boundingBox())!.y).toBeLessThan((await backup.boundingBox())!.y);
+});
+
+test('sales keeps rarer entries in More actions', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/sales');
+  await expect(page.getByRole('link', { name: 'New invoice' })).toBeVisible();
+  for (const name of ['Quotation', 'Sales return', 'Customer receipt'])
+    await expect(page.getByRole('link', { name, exact: true }).filter({ visible: true })).toHaveCount(0);
+  await page.getByText('More actions', { exact: true }).click();
+  for (const name of ['Quotation', 'Sales return', 'Customer receipt'])
+    await expect(page.getByRole('link', { name, exact: true }).filter({ visible: true })).toHaveCount(1);
+});
+
+test('accounting heading buttons fit the phone', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/accounting');
+  await expect(page.getByRole('link', { name: 'Record expense' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  for (const box of await page
+    .locator('.page-heading .button')
+    .evaluateAll(els => els.map(e => e.getBoundingClientRect().right)))
+    expect(box).toBeLessThanOrEqual(375);
 });
