@@ -31,8 +31,8 @@ jobs:
           --health-cmd "pg_isready -U hisaab" --health-interval 3s
           --health-timeout 3s --health-retries 20
     env:
-      DATABASE_URL: postgresql+psycopg://hisaab:ci-local-password@postgres:5432/hisaab
-      HISAAB_TEST_DATABASE_URL: postgresql+psycopg://hisaab:ci-local-password@postgres:5432/hisaab
+      DATABASE_URL: postgresql+psycopg://hisaab:ci-local-password@postgres:5432/hisaab?sslmode=disable  # a throwaway database in the job; the app requires SSL for any other host
+      HISAAB_TEST_DATABASE_URL: postgresql+psycopg://hisaab:ci-local-password@postgres:5432/hisaab?sslmode=disable  # a throwaway database in the job; the app requires SSL for any other host
     steps:
       - uses: actions/checkout@v7
       - run: pip install -q -r requirements.lock.txt ruff==0.17.7
@@ -56,7 +56,7 @@ jobs:
           --health-cmd "pg_isready -U hisaab" --health-interval 3s
           --health-timeout 3s --health-retries 20
     env:
-      DATABASE_URL: postgresql+psycopg://hisaab:ci-local-password@postgres:5432/hisaab
+      DATABASE_URL: postgresql+psycopg://hisaab:ci-local-password@postgres:5432/hisaab?sslmode=disable  # a throwaway database in the job; the app requires SSL for any other host
       DEMO_MODE: 'true'
       REGISTRATION_ENABLED: 'false'
       COOKIE_SECURE: 'false'
