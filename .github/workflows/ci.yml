@@ -13,7 +13,7 @@ concurrency:
   group: verify-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
-  # Two jobs that run side by side, each inside its own Docker container. A container has its own network, so its
+  # Jobs that run side by side, each inside its own Docker container. A container has its own network, so its
   # Postgres service and the API ports (8008, 8009) never clash with another job on the same machine, and several
   # self-hosted runners on one PC can work at once.
   #
@@ -45,9 +45,15 @@ jobs:
       - if: always()
         run: chown -R "$(stat -c %u:%g ..)" .
 
+  # The Playwright suite split into four groups of spec files, each in its own container with its own API and
+  # database, so the groups run at the same time without sharing data.
   browser-tests:
+    name: browser-tests (${{ matrix.shard }}/4)
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 25
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false  # one failing group shouldn't hide the results of the others
+      matrix: { shard: [1, 2, 3, 4] }
     # Playwright's own image: Chromium and every library it needs are already inside, matching @playwright/test.
     container:
       image: mcr.microsoft.com/playwright:v1.66.0-noble
@@ -73,15 +79,58 @@ jobs:
         with: { node-version: '22', cache: npm }
       - run: pip install -q -r requirements.lock.txt
       - run: npm ci
-      - name: Code is formatted (run `npm run format` to fix)
-        run: npx prettier --check "web/**/*.{ts,tsx,css}" "e2e/**/*.ts" "*.ts"
       - run: alembic upgrade head
       - run: uvicorn api.main:app --host 127.0.0.1 --port 8008 > api.log 2>&1 &
       - run: python scripts/wait_ready.py
+      - run: npx playwright test --shard=${{ matrix.shard }}/4
+      # The tests above posted real entries; every journal they made must still balance.
+      - run: python scripts/check_books.py
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: test-artifacts-${{ github.job }}-${{ strategy.job-index }}
+          path: test-results/
+      # Jobs in a container run as root; give the checkout back to the runner's own user so the next job on a
+      # self-hosted runner can clean it.
+      - if: always()
+        run: chown -R "$(stat -c %u:%g ..)" .
+
+  # Formatting, generated API types, the production build, colour contrast and the Content-Security-Policy.
+  site-checks:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 20
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
+      options: --ipc=host
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_DB: hisaab, POSTGRES_USER: hisaab, POSTGRES_PASSWORD: ci-local-password }
+        options: >-
+          --health-cmd "pg_isready -U hisaab" --health-interval 3s
+          --health-timeout 3s --health-retries 20
+    env:
+      DATABASE_URL: postgresql+psycopg://hisaab:ci-local-password@postgres:5432/hisaab?sslmode=disable  # a throwaway database in the job; the app requires SSL for any other host
+      DEMO_MODE: 'true'
+      REGISTRATION_ENABLED: 'false'
+      COOKIE_SECURE: 'false'
+      HOME: /root  # Playwright's image keeps its settings under /root; GitHub sets HOME to another path in containers
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: '3.11' }
+      - uses: actions/setup-node@v7
+        with: { node-version: '22', cache: npm }
+      - run: pip install -q -r requirements.lock.txt
+      - run: npm ci
+      - run: alembic upgrade head
+      - run: uvicorn api.main:app --host 127.0.0.1 --port 8008 > api.log 2>&1 &
+      - run: python scripts/wait_ready.py
+      - name: Code is formatted (run `npm run format` to fix)
+        run: npx prettier --check "web/**/*.{ts,tsx,css}" "e2e/**/*.ts" "*.ts"
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - run: npm run api:types && git diff --exit-code -- web/generated/api.ts openapi.json
       - run: npm run build
-      - run: npm test
       # The API serves dist/ only if it exists at startup, so start one after the build for the contrast audit.
       - run: uvicorn api.main:app --host 127.0.0.1 --port 8009 > api-ui.log 2>&1 &
       - run: for i in $(seq 30); do curl -sf http://127.0.0.1:8009/new/sale >/dev/null && break; sleep 1; done
@@ -89,11 +138,11 @@ jobs:
       # The built app carries the Content-Security-Policy; check nothing on the main screens is blocked.
       - run: npx playwright test e2e/security-headers.spec.ts
         env: { HISAAB_WEB_URL: 'http://127.0.0.1:8009' }
-      # The browser tests above posted real entries; every journal they made must still balance.
-      - run: python scripts/check_books.py
       - uses: actions/upload-artifact@v7
         if: failure()
-        with: { name: test-artifacts, path: 'test-results/' }
+        with:
+          name: test-artifacts-${{ github.job }}-${{ strategy.job-index }}
+          path: test-results/
       # Jobs in a container run as root; give the checkout back to the runner's own user so the next job on a
       # self-hosted runner can clean it.
       - if: always()
