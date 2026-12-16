@@ -3,7 +3,7 @@ name: Sign in reaches Home
 ---
 - launchApp:
     clearState: true
-# The form sits under the bill-book cover; on a short screen it can start below the fold.
+# On a short screen the form can start below the fold.
 # The first cold start on a fresh CI emulator can sit on the splash for 20 s+, so wait long.
 - scrollUntilVisible:
     element:

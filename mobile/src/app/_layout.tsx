@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { Redirect, Stack, useSegments, type ErrorBoundaryProps } from 'expo-router';
+import { Redirect, router, Stack, useSegments, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -30,13 +30,18 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
 }
 
 function Gate({ children }: { children: ReactNode }) {
-  const { status, colors, scheme } = useSession();
+  const { status, colors, scheme, fresh } = useSession();
   const segments = useSegments();
   const inAuth = segments[0] === '(auth)';
+  const onReady = (segments as string[])[1] === 'ready';
+  // A company created on this phone gets one welcome screen (ready) before Home. This moves there with the
+  // navigator still mounted: a <Redirect> below replaces the navigator, which resets it to the first screen.
+  const toReady = status === 'signed-in' && inAuth && fresh && !onReady;
+  useEffect(() => { if (toReady) router.replace('/ready'); }, [toReady]);
   useEffect(() => { if (status !== 'starting') SplashScreen.hideAsync().catch(() => undefined); }, [status]);
   if (status === 'starting') return <View style={{ flex: 1, backgroundColor: colors.paper }}/>;
-  if (status === 'signed-out' && !inAuth) return <Redirect href="/sign-in"/>;
-  if (status === 'signed-in' && inAuth) return <Redirect href="/"/>;
+  if (status === 'signed-out' && (!inAuth || onReady)) return <Redirect href="/sign-in"/>;
+  if (status === 'signed-in' && inAuth && !fresh) return <Redirect href="/"/>;
   return <View style={{ flex: 1, backgroundColor: colors.paper }}><StatusBar style={scheme === 'dark' ? 'light' : 'dark'}/>{children}</View>;
 }
 

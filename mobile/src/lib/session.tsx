@@ -17,6 +17,8 @@ type Session = {
   expired: boolean;
   signIn: (email: string, password: string) => Promise<void>;
   register: (data: { company: string; name: string; email: string; password: string }) => Promise<void>;
+  /* True right after this phone created a company, until the welcome screen is dismissed. */
+  fresh: boolean; clearFresh: () => void;
   signOut: () => Promise<void>;
   forget: () => Promise<void>;
   language: Language; setLanguage: (v: Language) => void;
@@ -35,6 +37,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [hasToken, setHasToken] = useState(false);
   const [expired, setExpired] = useState(false);
+  const [fresh, setFresh] = useState(false);
   const [language, setLanguageState] = useState<Language>('en');
   const [calendar, setCalendarState] = useState<Calendar>('ad');
   const [themeChoice, setThemeState] = useState<ThemeChoice>('system');
@@ -98,7 +101,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [begin]);
   const register = useCallback(async (data: { company: string; name: string; email: string; password: string }) => {
     const proof = await humanProof();
-    await begin(await send<Me>('/auth/register', { ...data, email: data.email.trim() }, proof));
+    setFresh(true);
+    try { await begin(await send<Me>('/auth/register', { ...data, email: data.email.trim() }, proof)); } catch (e) { setFresh(false); throw e; }
   }, [begin]);
   const signOut = useCallback(async () => {
     await send('/auth/logout').catch(() => undefined);
@@ -108,14 +112,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const scheme: 'light' | 'dark' = themeChoice === 'system' ? (device === 'dark' ? 'dark' : 'light') : themeChoice;
   const value = useMemo<Session>(() => ({
     status: !ready || (hasToken && meQuery.isPending) ? 'starting' : me ? 'signed-in' : 'signed-out',
-    me, expired, signIn, register, signOut, forget: () => endLocal(false),
+    me, expired, signIn, register, fresh, clearFresh: () => setFresh(false), signOut, forget: () => endLocal(false),
     language, setLanguage: v => { setLanguageState(v); setPref('language', v); },
     calendar, setCalendar: v => { setCalendarState(v); setPref('calendar', v); },
     themeChoice, setTheme: v => { setThemeState(v); setPref('theme', v); },
     colors: scheme === 'dark' ? dark : light, scheme,
     warehouse, setWarehouse,
     t: (en, ne) => language === 'ne' && ne ? ne : en,
-  }), [ready, hasToken, meQuery.isPending, me, expired, signIn, register, signOut, endLocal, language, calendar, themeChoice, scheme, warehouse, setWarehouse]);
+  }), [ready, hasToken, meQuery.isPending, me, expired, signIn, register, fresh, signOut, endLocal, language, calendar, themeChoice, scheme, warehouse, setWarehouse]);
   // A start-up failure that isn't "signed out" (no connection) is shown by the root layout from meQuery.
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
