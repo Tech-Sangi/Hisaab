@@ -112,5 +112,7 @@ Nobody pushes to `main` directly. Report security problems privately as describe
 
 ## Licence
 
-This repository is private and has no open-source licence; all rights are reserved by the Tech Sangi team.
+Hisaab is **source-available, not open source**. You may read the code here, but you may not use, run, copy,
+modify or distribute it, for any purpose, paid or free, without written permission from the Tech Sangi team.
+See [LICENSE](LICENSE) for the full terms.
 The bundled Noto fonts are under the SIL Open Font License.
