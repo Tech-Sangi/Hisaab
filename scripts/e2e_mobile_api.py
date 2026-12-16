@@ -5,6 +5,7 @@ which warehouse. The emulator reaches it at http://10.0.2.2:8765.
 The counter's password comes from E2E_PASSWORD, made fresh by each CI run; nothing secret is stored here.
 Never point this at a real database.
 """
+
 import os
 import sys
 
@@ -30,7 +31,18 @@ with app.state.engine.begin() as connection:
 with app.state.session_factory.begin() as db:
     seed_demo(db)
     owner = db.scalar(select(m.User).where(m.User.email == "owner@hisaab.demo"))
-    warehouse = db.scalar(select(m.Warehouse).where(m.Warehouse.tenant_id == owner.tenant_id).order_by(m.Warehouse.name))
-    db.add(m.User(tenant_id=owner.tenant_id, name="Counter (CI)", email="counter@hisaab.demo", password_hash=password_hash(password), role="Sales", warehouse_id=warehouse.id))
+    warehouse = db.scalar(
+        select(m.Warehouse).where(m.Warehouse.tenant_id == owner.tenant_id).order_by(m.Warehouse.name)
+    )
+    db.add(
+        m.User(
+            tenant_id=owner.tenant_id,
+            name="Counter (CI)",
+            email="counter@hisaab.demo",
+            password_hash=password_hash(password),
+            role="Sales",
+            warehouse_id=warehouse.id,
+        )
+    )
     print(f"counter user works in {warehouse.name}", flush=True)
 uvicorn.run(app, host="0.0.0.0", port=8765)
