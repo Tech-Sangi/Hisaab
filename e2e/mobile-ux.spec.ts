@@ -21,6 +21,35 @@ async function addUser(request: APIRequestContext, role: string) {
   return account;
 }
 
+// A draft quotation tracked as a job ready for pickup, so the Jobs board has work even on a fresh database.
+async function jobReady(page: Page) {
+  const me = await (await page.request.get('/api/v1/me')).json();
+  const tag = crypto.randomUUID().slice(0, 6);
+  const customer = await (
+    await page.request.post('/api/v1/contacts', { data: { name: `Job buyer ${tag}`, kind: 'customer' } })
+  ).json();
+  const product = await (
+    await page.request.post('/api/v1/products', {
+      data: { name: `Job item ${tag}`, sku: `JOB-${tag}`, track_stock: false, sale_price: '500' },
+    })
+  ).json();
+  const warehouse = (await (await page.request.get('/api/v1/warehouses')).json())[0].id;
+  const draft = await page.request.post('/api/v1/documents', {
+    data: {
+      kind: 'quotation',
+      date: me.today,
+      contact_id: customer.id,
+      warehouse_id: warehouse,
+      lines: [{ product_id: product.id, quantity: '1', unit_price: '500' }],
+    },
+  });
+  expect(draft.ok(), await draft.text()).toBeTruthy();
+  const job = await page.request.put(`/api/v1/documents/${(await draft.json()).id}/job`, {
+    data: { status: 'ready', delivery_date: null },
+  });
+  expect(job.ok(), await job.text()).toBeTruthy();
+}
+
 test('phone header is one row, with display settings in More', async ({ page }) => {
   await signIn(page);
   const header = page.locator('header.topbar');
@@ -100,6 +129,7 @@ test('accounting heading buttons fit the phone', async ({ page }) => {
 
 test('jobs shows one stage at a time on phones', async ({ page }) => {
   await signIn(page);
+  await jobReady(page);
   await page.goto('/jobs');
   const tabs = page.getByRole('tablist', { name: 'Job stages' });
   await expect(tabs).toBeVisible({ timeout: 20_000 });
@@ -115,6 +145,7 @@ test('jobs shows one stage at a time on phones', async ({ page }) => {
 
 test('jobs keeps every column on a wide screen', async ({ page }) => {
   await signIn(page);
+  await jobReady(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/jobs');
   await expect(page.locator('.job-column').first()).toBeVisible({ timeout: 20_000 });
