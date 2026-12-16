@@ -6,12 +6,12 @@ import { npr } from '../../lib/format';
 import { can, kindLabel } from '../../lib/kinds';
 import { useApp, useData } from '../../lib/session';
 import { DocRow, draftTotal } from '../../ui/docs';
-import { Card, Empty, QueryView, Screen, SectionTitle, Skeleton } from '../../ui/kit';
+import { Card, Empty, QueryView, Screen, SectionTitle } from '../../ui/kit';
 import { space } from '../../ui/theme';
 import { HomeHeader } from './HomeHeader';
 import { NeedsYou, type Task } from './NeedsYou';
 import { useNotices } from './notices';
-import { HeroCard } from './parts';
+import { HeroCard, lastSevenDays } from './parts';
 import { OutboxBanner } from '../outbox/OutboxBanner';
 
 /* Sales / billing staff: the counter. Ring up a sale, take a payment, finish drafts, chase late customers. */
@@ -48,8 +48,7 @@ export function SalesHome() {
   return <>
     <HomeHeader/>
     <Screen refreshing={docs.isRefetching || aging.isRefetching} onRefresh={refresh}>
-      <OutboxBanner/>
-      <QueryView query={docs} loading={<Skeleton rows={3}/>}>{list => {
+      <QueryView query={docs} loading={<HeroCard label={t('Sold at the counter today', 'आज काउन्टरमा बिक्री')} valueText="…"/>}>{list => {
         const today = list.filter(d => d.date === me.today && d.status === 'posted');
         const sales = today.filter(d => d.kind === 'sale');
         const receipts = today.filter(d => d.kind === 'receipt');
@@ -57,12 +56,15 @@ export function SalesHome() {
         const received = receipts.reduce((s, d) => s + Number(d.total), 0);
         const detail = !sales.length && !receipts.length ? t('No bills posted today yet.', 'आज कुनै बिल प्रविष्ट भएको छैन।')
           : t(`${sales.length} ${sales.length === 1 ? 'invoice' : 'invoices'}, ${npr(received)} taken in customer payments.`, `${sales.length} बीजक, ग्राहक भुक्तानीबाट ${npr(received)}।`);
-        return <HeroCard label={t('Sold at the counter today', 'आज काउन्टरमा बिक्री')} value={sold} detail={detail} actions={actions}
+        const posted = list.filter(d => d.kind === 'sale' && d.status === 'posted');
+        const week = lastSevenDays(me.today, date => posted.filter(d => d.date === date).reduce((s, d) => s + Number(d.total), 0));
+        return <HeroCard label={t('Sold at the counter today', 'आज काउन्टरमा बिक्री')} value={sold} detail={detail} actions={actions} week={week}
           tiles={aging.data ? [
             { label: t('Owed to you', 'पाउनुपर्ने'), value: npr(Math.round(owed)), onPress: () => router.push('/bills?filter=due') },
             { label: t('Overdue', 'भाका नाघेको'), value: npr(Math.round(late)), onPress: () => router.push('/bills?filter=overdue') },
           ] : undefined}/>;
       }}</QueryView>
+      <OutboxBanner/>
 
       <NeedsYou tasks={tasks}/>
 

@@ -1,38 +1,73 @@
 import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { useApp } from '../../lib/session';
-import { npr } from '../../lib/format';
+import { addDays, npr } from '../../lib/format';
 import { StatTile, Txt } from '../../ui/kit';
-import { radius, space } from '../../ui/theme';
+import { Perforation } from '../../ui/Perforation';
+import { space } from '../../ui/theme';
 
 /*
- * The top of Home: the one figure that matters today, the two money questions under it (who owes you, what is
- * late) and the two things the counter does most, all inside one forest card so they are under the thumb.
+ * The top of Home is the forest cover of the bill book: it runs on from the header, holds the one figure that
+ * matters today, the last seven days as small bars (today in the lime stamp colour), the two money questions
+ * (who owes you, what is late) and the two things the counter does most. It ends in the perforated tear line,
+ * and the paper page with the to-do list starts under it.
  */
-export function HeroCard({ label, value, valueText, detail, tiles, actions }: {
+export function HeroCard({ label, value, valueText, detail, tiles, actions, week }: {
   label: string; value?: number; valueText?: string; detail?: string;
   tiles?: { label: string; value: string; onPress?: () => void }[];
   actions?: { title: string; icon?: ReactNode; onPress: () => void; primary?: boolean }[];
+  week?: { date: string; value: number }[];
 }) {
   const { colors } = useApp();
   const figure = valueText ?? npr(value ?? 0);
-  return <View style={{ backgroundColor: colors.forest, borderRadius: radius.lg, borderCurve: 'continuous', padding: space.lg, gap: space.md }}>
-    <View accessible accessibilityLabel={`${label}: ${figure}${detail ? `. ${detail}` : ''}`} style={{ gap: space.xs }}>
-      <Txt size="small" weight="semibold" color={colors.onForestMuted}>{label}</Txt>
-      <Txt size="hero" weight="heavy" numeric selectable color={colors.onForest}>{figure}</Txt>
-      {detail ? <Txt size="small" color={colors.onForestMuted}>{detail}</Txt> : null}
+  return <View style={{ backgroundColor: colors.forest, marginHorizontal: -space.lg, marginTop: -space.lg }}>
+    <View style={{ paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: space.xl, gap: space.lg }}>
+      <View accessible accessibilityLabel={`${label}: ${figure}${detail ? `. ${detail}` : ''}`} style={{ gap: space.xs }}>
+        <Txt size="small" weight="semibold" color={colors.onForestMuted}>{label}</Txt>
+        <Txt size="hero" weight="heavy" numeric selectable color={colors.onForest}>{figure}</Txt>
+        {detail ? <Txt size="small" color={colors.onForestMuted}>{detail}</Txt> : null}
+      </View>
+      {week && week.length > 0 && <WeekBars days={week}/>}
+      {tiles && tiles.length > 0 && <View style={{ flexDirection: 'row', gap: space.sm }}>
+        {tiles.map(x => <StatTile key={x.label} onForest label={x.label} value={x.value} onPress={x.onPress}/>)}
+      </View>}
+      {actions && actions.length > 0 && <View style={{ flexDirection: 'row', gap: space.sm }}>
+        {actions.map(a => <Pressable key={a.title} accessibilityRole="button" onPress={a.onPress}
+          style={({ pressed }) => ({ flex: 1, minHeight: 52, borderRadius: 14, borderCurve: 'continuous', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, paddingHorizontal: space.md,
+            backgroundColor: a.primary ? (pressed ? colors.mint : '#ffffff') : (pressed ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.14)') })}>
+          {a.icon}
+          <Txt weight="bold" color={a.primary ? '#0f2a1e' : colors.onForest} numberOfLines={1}>{a.title}</Txt>
+        </Pressable>)}
+      </View>}
     </View>
-    {tiles && tiles.length > 0 && <View style={{ flexDirection: 'row', gap: space.sm }}>
-      {tiles.map(x => <StatTile key={x.label} onForest label={x.label} value={x.value} onPress={x.onPress}/>)}
-    </View>}
-    {actions && actions.length > 0 && <View style={{ flexDirection: 'row', gap: space.sm }}>
-      {actions.map(a => <Pressable key={a.title} accessibilityRole="button" onPress={a.onPress}
-        style={({ pressed }) => ({ flex: 1, minHeight: 52, borderRadius: 14, borderCurve: 'continuous', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, paddingHorizontal: space.md,
-          backgroundColor: a.primary ? (pressed ? colors.mint : '#ffffff') : (pressed ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.14)') })}>
-        {a.icon}
-        <Txt weight="bold" color={a.primary ? '#0f2a1e' : colors.onForest} numberOfLines={1}>{a.title}</Txt>
-      </Pressable>)}
-    </View>}
+    <Perforation/>
+  </View>;
+}
+
+const dayLetters = { en: ['S', 'M', 'T', 'W', 'T', 'F', 'S'], ne: ['आ', 'सो', 'मं', 'बु', 'बि', 'शु', 'श'] } as const;
+
+/* The last seven days ending today, from whatever the home already loaded. Today's bar is the lime one. */
+export function lastSevenDays(today: string, valueOn: (date: string) => number) {
+  return Array.from({ length: 7 }, (_, i) => { const date = addDays(today, i - 6); return { date, value: valueOn(date) }; });
+}
+
+function WeekBars({ days }: { days: { date: string; value: number }[] }) {
+  const { colors, language, t } = useApp();
+  const max = Math.max(...days.map(d => d.value), 1);
+  const total = days.reduce((s, d) => s + d.value, 0);
+  const tall = 44;
+  return <View accessible accessibilityLabel={t(`Last 7 days: ${npr(total)} in all`, `पछिल्ला ७ दिन: जम्मा ${npr(total)}`)} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.sm }}>
+    {days.map((d, i) => {
+      const today = i === days.length - 1;
+      const h = d.value > 0 ? Math.max(6, Math.round((d.value / max) * tall)) : 3;
+      const weekday = new Date(`${d.date}T00:00:00`).getDay();
+      return <View key={d.date} style={{ flex: 1, alignItems: 'center', gap: space.xs }}>
+        <View style={{ height: tall, justifyContent: 'flex-end', alignItems: 'center', width: '100%' }}>
+          <View style={{ height: h, width: '62%', maxWidth: 22, borderRadius: 4, backgroundColor: today ? colors.stamp : 'rgba(255,255,255,0.26)' }}/>
+        </View>
+        <Txt size="tiny" weight={today ? 'bold' : 'medium'} color={today ? colors.onForest : colors.onForestMuted}>{dayLetters[language][weekday]}</Txt>
+      </View>;
+    })}
   </View>;
 }
 

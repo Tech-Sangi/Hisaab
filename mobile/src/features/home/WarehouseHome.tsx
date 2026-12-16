@@ -22,7 +22,6 @@ export function WarehouseHome() {
   return <>
     <HomeHeader/>
     <Screen refreshing={stock.isRefetching || moves.isRefetching} onRefresh={refresh}>
-      <OutboxBanner/>
       {(() => {
         const low = (stock.data ?? []).filter(r => r.low_stock);
         const out = low.filter(r => Number(r.quantity) <= 0).length;
@@ -34,6 +33,7 @@ export function WarehouseHome() {
             ...(canTransfer ? [{ title: t('Move stock', 'सामान सार्नुहोस्'), primary: !canReceive, icon: <ArrowLeftRight size={18} color={canReceive ? colors.onForest : '#0f2a1e'}/>, onPress: () => router.push('/new/transfer') }] : []),
           ]}/>;
       })()}
+      <OutboxBanner/>
 
       <SectionTitle title={t('Running low', 'कम हुँदै गएको')} action={t('Stock', 'मौज्दात')} onAction={() => router.push('/stock')}/>
       <Card>

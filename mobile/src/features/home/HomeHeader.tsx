@@ -1,15 +1,22 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bell, Check, Warehouse } from 'lucide-react-native';
 import { useApp } from '../../lib/session';
-import { Header, IconButton, Sheet, Txt, useDateLabel } from '../../ui/kit';
+import { IconButton, Sheet, Txt, useDateLabel } from '../../ui/kit';
+import { useLightStatusBar } from '../../ui/Perforation';
 import { space } from '../../ui/theme';
 import { useNotices } from './notices';
 
-/* Company name, which warehouse the figures are for (Owner/Accountant with several), and the bell. */
+/*
+ * The top of the forest cover on Home: company name, which warehouse the figures are for (Owner/Accountant with
+ * several) and today's date, the bell. The hero card below continues the same green and ends in the tear line.
+ */
 export function HomeHeader() {
   const { me, t, colors, warehouse, setWarehouse } = useApp();
+  const insets = useSafeAreaInsets();
+  useLightStatusBar();
   const notices = useNotices();
   const [picking, setPicking] = useState(false);
   const today = useDateLabel(me.today);
@@ -21,12 +28,16 @@ export function HomeHeader() {
   const bellLabel = items.length ? t(`Reminders: ${items.length} need attention`, `सूचना: ${items.length} वटामा ध्यान दिनुपर्छ`) : t('Reminders: nothing needs attention', 'सूचना: ध्यान दिनुपर्ने केही छैन');
   const options = [{ id: '', name: t('All warehouses', 'सबै गोदाम') }, ...me.warehouses];
   return <>
-    <Header back={false} large titleSize="title" title={me.company.name} subtitle={subtitle} actions={<View style={{ flexDirection: 'row' }}>
-      {canPick && <IconButton label={t(`Viewing ${viewing ?? 'all warehouses'}. Change warehouse`, `${viewing ?? 'सबै गोदाम'} हेर्दै। गोदाम बदल्नुहोस्`)} onPress={() => setPicking(true)}>
-        <Warehouse size={22} color={warehouse ? colors.link : colors.ink}/>
+    <View style={{ backgroundColor: colors.forest, paddingTop: insets.top + space.sm, paddingBottom: space.sm, paddingLeft: space.lg, paddingRight: space.sm, flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
+      <View style={{ flex: 1 }}>
+        <Txt size="title" weight="heavy" numberOfLines={1} color={colors.onForest} accessibilityRole="header">{me.company.name}</Txt>
+        <Txt size="small" numberOfLines={1} color={colors.onForestMuted}>{subtitle}</Txt>
+      </View>
+      {canPick && <IconButton onForest label={t(`Viewing ${viewing ?? 'all warehouses'}. Change warehouse`, `${viewing ?? 'सबै गोदाम'} हेर्दै। गोदाम बदल्नुहोस्`)} onPress={() => setPicking(true)}>
+        <Warehouse size={22} color={warehouse ? colors.stamp : colors.onForest}/>
       </IconButton>}
-      <IconButton label={bellLabel} badge={items.length} onPress={() => router.push('/notifications')}><Bell size={22} color={colors.ink}/></IconButton>
-    </View>}/>
+      <IconButton onForest label={bellLabel} badge={items.length} onPress={() => router.push('/notifications')}><Bell size={22} color={colors.onForest}/></IconButton>
+    </View>
     {canPick && <Sheet visible={picking} onClose={() => setPicking(false)} title={t('Show figures for', 'कुन गोदामको हिसाब हेर्ने')}>
       <View style={{ paddingBottom: space.sm }}>
         {options.map(o => <Pressable key={o.id || 'all'} accessibilityRole="button" accessibilityState={{ selected: o.id === warehouse }}

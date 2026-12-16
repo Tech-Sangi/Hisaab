@@ -11,7 +11,7 @@ import { space } from '../../ui/theme';
 import { SalesCostChart } from './chart';
 import { HomeHeader } from './HomeHeader';
 import { useNotices } from './notices';
-import { HeroCard, Line } from './parts';
+import { HeroCard, Line, lastSevenDays } from './parts';
 import { NeedsYou, type Task } from './NeedsYou';
 import { OutboxBanner } from '../outbox/OutboxBanner';
 
@@ -34,9 +34,9 @@ export function FinanceHome() {
   return <>
     <HomeHeader/>
     <Screen refreshing={now.isRefetching} onRefresh={refresh}>
-      <OutboxBanner/>
-      <QueryView query={now} loading={<Skeleton rows={5}/>}>{data => <>
+      <QueryView query={now} loading={<><HeroCard label={t("Today's takings: cash and bank received", 'आजको आम्दानी: नगद र बैंकमा प्राप्त')} valueText="…"/><Skeleton rows={4}/></>}>{data => <>
         <Today data={data}/>
+        <OutboxBanner/>
         <Tasks data={data}/>
         <Galla data={data}/>
       </>}</QueryView>
@@ -84,7 +84,9 @@ function Today({ data }: { data: Summary }) {
     ...(can(me, 'sale') ? [{ title: t('New sale', 'नयाँ बिक्री'), primary: true, icon: <Plus size={20} color="#0f2a1e"/>, onPress: () => router.push('/new/sale') }] : []),
     ...(can(me, 'receipt') ? [{ title: t('Payment in', 'रकम प्राप्त'), icon: <HandCoins size={18} color={colors.onForest}/>, onPress: () => router.push('/new/receipt') }] : []),
   ];
-  return <HeroCard label={t("Today's takings: cash and bank received", 'आजको आम्दानी: नगद र बैंकमा प्राप्त')} value={collected} detail={detail} actions={actions}
+  const byDate = new Map(data.history.map(h => [h.date, Number(h.cash_in)]));
+  const week = lastSevenDays(me.today, date => byDate.get(date) ?? 0);
+  return <HeroCard label={t("Today's takings: cash and bank received", 'आजको आम्दानी: नगद र बैंकमा प्राप्त')} value={collected} detail={detail} actions={actions} week={week}
     tiles={[
       { label: t('Owed to you', 'पाउनुपर्ने'), value: npr(Math.round(Math.max(Number(data.receivables), 0))), onPress: () => router.push('/reports/receivables') },
       { label: t('Overdue', 'भाका नाघेको'), value: npr(Math.round(Number(data.overdue))), onPress: () => router.push('/bills?filter=overdue') },

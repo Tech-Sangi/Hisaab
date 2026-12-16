@@ -81,9 +81,9 @@ export function Button({ title, onPress, variant = 'primary', busy, disabled, ic
   </Pressable>;
 }
 
-export function IconButton({ children, onPress, label, badge }: { children: ReactNode; onPress: () => void; label: string; badge?: number }) {
+export function IconButton({ children, onPress, label, badge, onForest }: { children: ReactNode; onPress: () => void; label: string; badge?: number; onForest?: boolean }) {
   const { colors } = useSession();
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={6} onPress={onPress} style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? colors.paper3 : 'transparent' })}>
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={6} onPress={onPress} style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? (onForest ? 'rgba(255,255,255,0.16)' : colors.paper3) : 'transparent' })}>
     {children}
     {!!badge && <View style={{ position: 'absolute', top: 6, right: 6, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.error, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}><Txt size="tiny" weight="bold" numeric color="#fff">{badge > 99 ? '99+' : badge}</Txt></View>}
   </Pressable>;
