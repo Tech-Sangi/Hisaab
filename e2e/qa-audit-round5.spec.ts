@@ -82,18 +82,33 @@ test('BUG-022: the drafts reminder opens the Sales list showing drafts only, wit
   page,
 }) => {
   await signIn(page);
-  // The demo company starts with no drafts, so save one here instead of relying on an earlier spec file.
-  await page.goto('/new/sale');
-  const box = page.getByRole('combobox', { name: 'Product 1', exact: true });
-  await box.click();
-  await box.fill('Basmati');
-  await page
-    .getByRole('option', { name: /Basmati/ })
-    .first()
-    .click();
-  await page.getByLabel('Quantity 1').fill('1');
-  await page.getByRole('button', { name: 'Save draft', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Post transaction', exact: true })).toBeVisible();
+  // The demo company starts with no drafts, so save one through the API instead of relying on an earlier spec file.
+  const me = await (await page.request.get('/api/v1/me')).json();
+  const customer = await (
+    await page.request.post('/api/v1/contacts', {
+      data: { name: `QA draft ${crypto.randomUUID().slice(0, 6)}`, kind: 'customer' },
+    })
+  ).json();
+  const service = await (
+    await page.request.post('/api/v1/products', {
+      data: {
+        name: `QA service ${crypto.randomUUID().slice(0, 6)}`,
+        sku: `QA-${crypto.randomUUID().slice(0, 8)}`,
+        track_stock: false,
+      },
+    })
+  ).json();
+  const warehouse = (await (await page.request.get('/api/v1/warehouses')).json())[0].id;
+  const draft = await page.request.post('/api/v1/documents', {
+    data: {
+      kind: 'sale',
+      date: me.today,
+      contact_id: customer.id,
+      warehouse_id: warehouse,
+      lines: [{ product_id: service.id, quantity: '1', unit_price: '100' }],
+    },
+  });
+  expect(draft.ok(), await draft.text()).toBeTruthy();
   await page.goto('/sales?status=draft');
   const note = page.getByRole('status').filter({ hasText: 'Showing drafts only' });
   await expect(note).toBeVisible();
