@@ -1,3 +1,4 @@
+import pytest
 from fastapi.testclient import TestClient
 
 from api.ratelimit import FailureLimiter
@@ -11,6 +12,15 @@ class Clock:
 
     def __call__(self):
         return self.now
+
+
+@pytest.fixture(autouse=True)
+def frozen_limits(request):
+    """Stop every sign-in limiter's clock, so a test's attempts never straddle a 15-minute window boundary."""
+    if "client" in request.fixturenames:
+        clock = Clock()
+        for limiter in request.getfixturevalue("client").app.state.limits.values():
+            limiter.clock = clock
 
 
 def browser(client, address="203.0.113.7"):
