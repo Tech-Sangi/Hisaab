@@ -97,3 +97,27 @@ test('accounting heading buttons fit the phone', async ({ page }) => {
     .evaluateAll(els => els.map(e => e.getBoundingClientRect().right)))
     expect(box).toBeLessThanOrEqual(375);
 });
+
+test('jobs shows one stage at a time on phones', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/jobs');
+  const tabs = page.getByRole('tablist', { name: 'Job stages' });
+  await expect(tabs).toBeVisible({ timeout: 20_000 });
+  await expect(tabs.getByRole('tab')).toHaveCount(4);
+  await expect(tabs.getByRole('tab').first()).toHaveText(/\d/);
+  await expect(page.locator('.job-column').filter({ visible: true })).toHaveCount(1);
+  await tabs.getByRole('tab', { name: /Ready for pickup/ }).click();
+  await expect(tabs.getByRole('tab', { name: /Ready for pickup/ })).toHaveAttribute('aria-selected', 'true');
+  const shown = page.locator('.job-column').filter({ visible: true });
+  await expect(shown).toHaveCount(1);
+  await expect(shown).toHaveAttribute('aria-label', 'Ready for pickup');
+});
+
+test('jobs keeps every column on a wide screen', async ({ page }) => {
+  await signIn(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/jobs');
+  await expect(page.locator('.job-column').first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('tablist', { name: 'Job stages' })).toBeHidden();
+  await expect(page.locator('.job-column').filter({ visible: true })).toHaveCount(4);
+});

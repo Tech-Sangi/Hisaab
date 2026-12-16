@@ -7841,8 +7841,7 @@ td.row-actions .icon-button:hover {
   .topbar {
     flex-wrap: nowrap;
   }
-  .topbar .display-tools,
-  .topbar-tools .warehouse-select {
+  .topbar .display-tools {
     display: none;
   }
   .mobile-warehouse {
@@ -7981,5 +7980,43 @@ td.row-actions .icon-button:hover {
     min-width: 0;
     white-space: normal;
     text-align: left;
+  }
+}
+
+/* ---- Phones: Jobs shows one stage at a time, picked from tabs that carry each stage's count -------- */
+.job-tabs {
+  display: none;
+}
+@media (max-width: 640px) {
+  .job-tabs {
+    display: flex;
+    gap: 6px;
+    margin: 0 calc(-1 * var(--space-md)) var(--space-md);
+    padding: 0 var(--space-md) 2px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .job-tabs button {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 14px;
+    border: 1px solid var(--color-rule-2);
+    border-radius: 999px;
+    background: var(--color-cotton);
+    color: var(--color-ink);
+    font: inherit;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .job-tabs button[aria-selected='true'] {
+    background: var(--color-ink);
+    border-color: var(--color-ink);
+    color: var(--color-cotton);
+  }
+  .job-board .job-column:not(.phone-current) {
+    display: none;
   }
 }
