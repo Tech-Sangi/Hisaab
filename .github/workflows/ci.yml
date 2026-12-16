@@ -13,48 +13,70 @@ concurrency:
   group: verify-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
-  verify:
-    # CI_RUNNER (a repository variable) set to self-hosted moves jobs to the team's own machine when the free
-    # Actions minutes run out; unset, they run on GitHub's ubuntu-24.04 (ubuntu-latest, 26.04, lacks the fonts Playwright installs).
+  # Two jobs that run side by side, each inside its own Docker container. A container has its own network, so its
+  # Postgres service and the API ports (8008, 8009) never clash with another job on the same machine, and several
+  # self-hosted runners on one PC can work at once.
+  #
+  # CI_RUNNER (a repository variable) set to self-hosted moves jobs to the team's own machine when the free Actions
+  # minutes run out; unset, they run on GitHub's ubuntu-24.04 (ubuntu-latest, 26.04, lacks the fonts Playwright installs).
+  python-tests:
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 30  # a hung run stops instead of burning minutes up to the 6-hour limit
+    timeout-minutes: 20  # a hung run stops instead of burning minutes up to the 6-hour limit
+    container: python:3.11-bookworm
     services:
       postgres:
         image: postgres:17-alpine
-        env:
-          POSTGRES_DB: hisaab
-          POSTGRES_USER: hisaab
-          POSTGRES_PASSWORD: ci-local-password
-        ports: ['55438:5432']
+        env: { POSTGRES_DB: hisaab, POSTGRES_USER: hisaab, POSTGRES_PASSWORD: ci-local-password }
         options: >-
           --health-cmd "pg_isready -U hisaab" --health-interval 3s
           --health-timeout 3s --health-retries 20
     env:
-      DATABASE_URL: postgresql+psycopg://hisaab:ci-local-password@127.0.0.1:55438/hisaab
-      HISAAB_TEST_DATABASE_URL: postgresql+psycopg://hisaab:ci-local-password@127.0.0.1:55438/hisaab
+      DATABASE_URL: postgresql+psycopg://hisaab:ci-local-password@postgres:5432/hisaab
+      HISAAB_TEST_DATABASE_URL: postgresql+psycopg://hisaab:ci-local-password@postgres:5432/hisaab
+    steps:
+      - uses: actions/checkout@v7
+      - run: pip install -q -r requirements.lock.txt ruff==0.17.7
+      - run: ruff format --check api tests scripts migrations
+      # Each test makes its own database (tests/conftest.py), so they run safely in parallel, one per CPU core.
+      - run: python -m pytest -q -n auto
+      - run: alembic upgrade head  # the migrations apply cleanly to an empty database
+
+  browser-tests:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 25
+    # Playwright's own image: Chromium and every library it needs are already inside, matching @playwright/test.
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
+      options: --ipc=host
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_DB: hisaab, POSTGRES_USER: hisaab, POSTGRES_PASSWORD: ci-local-password }
+        options: >-
+          --health-cmd "pg_isready -U hisaab" --health-interval 3s
+          --health-timeout 3s --health-retries 20
+    env:
+      DATABASE_URL: postgresql+psycopg://hisaab:ci-local-password@postgres:5432/hisaab
       DEMO_MODE: 'true'
       REGISTRATION_ENABLED: 'false'
       COOKIE_SECURE: 'false'
+      HOME: /root  # Playwright's image keeps its settings under /root; GitHub sets HOME to another path in containers
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with: { python-version: '3.11' }
       - uses: actions/setup-node@v7
         with: { node-version: '22', cache: npm }
-      - run: pip install -r requirements.lock.txt
+      - run: pip install -q -r requirements.lock.txt
       - run: npm ci
-      - run: pip install ruff==0.17.7
       - name: Code is formatted (run `npm run format` to fix)
-        run: npm run format:check
-      # Each test makes its own database (tests/conftest.py), so they run safely in parallel, one per CPU core.
-      - run: python -m pytest -q -n auto
+        run: npx prettier --check "web/**/*.{ts,tsx,css}" "e2e/**/*.ts" "*.ts"
       - run: alembic upgrade head
       - run: uvicorn api.main:app --host 127.0.0.1 --port 8008 > api.log 2>&1 &
       - run: python scripts/wait_ready.py
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - run: npm run api:types && git diff --exit-code -- web/generated/api.ts openapi.json
       - run: npm run build
-      # A self-hosted runner has the browser's system libraries installed once by its owner (scripts/self_hosted_runner.sh).
-      - run: npx playwright install ${{ runner.environment == 'github-hosted' && '--with-deps' || '' }} chromium
       - run: npm test
       # The API serves dist/ only if it exists at startup, so start one after the build for the contrast audit.
       - run: uvicorn api.main:app --host 127.0.0.1 --port 8009 > api-ui.log 2>&1 &
@@ -63,6 +85,7 @@ jobs:
       # The built app carries the Content-Security-Policy; check nothing on the main screens is blocked.
       - run: npx playwright test e2e/security-headers.spec.ts
         env: { HISAAB_WEB_URL: 'http://127.0.0.1:8009' }
+      # The browser tests above posted real entries; every journal they made must still balance.
       - run: python scripts/check_books.py
       - uses: actions/upload-artifact@v7
         if: failure()
