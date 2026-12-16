@@ -25,9 +25,10 @@ export function Editor() {
   const advanceId = kind === 'receipt' ? params.get('advance') || '' : '';
   const refundId = ['receipt', 'payment'].includes(kind) ? params.get('refund') || '' : '';
   const prefillWarehouse = params.get('warehouse') || '';
+  const repeatId = kind === 'sale' ? params.get('repeat') || '' : '';
   // A new sale opens product-first, with payment chosen on purpose. Editing and quote conversion keep the full form.
   const quick = kind === 'sale' && !editId && !quoteId;
-  const key = `hisaab.draft.v1.${me.tenant_id}.${me.id}.${kind}.${editId || referenceId || quoteId || advanceId || (refundId ? 'r-' + refundId : '') || (prefillProduct ? 'p-' + prefillProduct : '')}`;
+  const key = `hisaab.draft.v1.${me.tenant_id}.${me.id}.${kind}.${editId || referenceId || quoteId || advanceId || (refundId ? 'r-' + refundId : '') || (repeatId ? 'rp-' + repeatId : '') || (prefillProduct ? 'p-' + prefillProduct : '')}`;
   const initial: Draft = {
     date: me.today,
     due_date: '',
@@ -79,7 +80,7 @@ export function Editor() {
       advance_paid?: string | null;
       converted_to?: { id: string; number: string | null } | null;
     }
-  >(`/documents/${quoteId || advanceId || refundId}`, !!(quoteId || advanceId || refundId));
+  >(`/documents/${quoteId || advanceId || refundId || repeatId}`, !!(quoteId || advanceId || refundId || repeatId));
   const referenced = useData<Doc>(`/documents/${referenceId}`, !!referenceId);
   const accounts = useData<{ code: string; name: string }[]>(
     '/accounts',
@@ -152,6 +153,36 @@ export function Editor() {
         amount: d.amount !== '0' ? d.amount : '',
       }));
   }, [source.data]);
+  // Repeat as new draft: same customer, items, units and sizes at today's prices. Payments, dates, discounts, notes, number and
+  // job status stay behind, and the original sale is only read.
+  useEffect(() => {
+    const q = source.data;
+    if (!repeatId || !q || !products.data || draft.repeat_of === q.id) return;
+    const today = (x: Record<string, unknown>) => {
+      const p = products.data!.find(y => y.id === x.product_id);
+      if (!p) return String(x.unit_price ?? '0');
+      const unit = x.unit === 'pack' ? 'pack' : 'base';
+      const tier = tierPrice(p, String(x.quantity ?? '0'), unit);
+      return tier ?? String(Number(p.sale_price || 0) * (unit === 'pack' ? Number(p.pack_size || 1) : 1));
+    };
+    setDraft(d => ({
+      ...d,
+      repeat_of: q.id,
+      contact_id: q.contact_id || '',
+      warehouse_id: q.warehouse_id || d.warehouse_id,
+      lines: ((q.payload.lines || []) as Array<Record<string, unknown>>).map(x => ({
+        ...line(),
+        product_id: String(x.product_id || ''),
+        quantity: String(Number(x.quantity ?? 1)),
+        unit: x.unit === 'pack' ? 'pack' : 'base',
+        description: String(x.description || ''),
+        sizes: x.sizes as Size[] | undefined,
+        tax_rate: Number(x.tax_rate) ? '13' : '0',
+        unit_price: today(x),
+        repeat_old_price: String(x.unit_price ?? ''),
+      })),
+    }));
+  }, [source.data, products.data]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (calendar === 'bs')
       api<{ bs: string }>(`/calendar?date=${draft.date}`)
@@ -364,6 +395,15 @@ export function Editor() {
     event.preventDefault();
     setError(null);
     if (quick) {
+      if (draft.repeat_of && draft.lines.some(x => x.product_id && !productOf(x)))
+        return setError(
+          new Error(
+            t(
+              'Replace the products marked no longer sold before saving.',
+              'सुरक्षित गर्नुअघि "अब बिक्रीमा छैन" भनिएका वस्तु बदल्नुहोस्।',
+            ),
+          ),
+        );
       const choice = draft.pay_choice || '';
       const stop = (en: string, ne: string) => setError(new Error(t(en, ne)));
       if (!choice)
@@ -448,12 +488,14 @@ export function Editor() {
         vat_bill_number: kind === 'sale' && vatOn ? (draft.vat_bill_number || '').trim() : '',
         adjustment: draft.adjustment,
         lines: showLines
-          ? draft.lines.map(({ sizes, price_manual: _m, discount_mode: _dm, discount_pct: _dp, ...x }, i) => {
-              const sized = areaLine(x) ? { sizes: completeSizes(ruleOf(productOf(x)), sizes) } : {};
-              return billable
-                ? { ...x, ...sized, discount: String(calc.discounts[i]), tax_rate: String(calc.rates[i]) }
-                : { ...x, ...sized };
-            })
+          ? draft.lines.map(
+              ({ sizes, price_manual: _m, discount_mode: _dm, discount_pct: _dp, repeat_old_price: _r, ...x }, i) => {
+                const sized = areaLine(x) ? { sizes: completeSizes(ruleOf(productOf(x)), sizes) } : {};
+                return billable
+                  ? { ...x, ...sized, discount: String(calc.discounts[i]), tax_rate: String(calc.rates[i]) }
+                  : { ...x, ...sized };
+              },
+            )
           : [],
         entries: journal ? draft.entries : [],
         allocations:
@@ -1032,6 +1074,16 @@ export function Editor() {
                       });
                     }}
                   />
+                  {draft.repeat_of && item.product_id && products.isSuccess && !productOf(item) && (
+                    <p className="field-error" role="alert">
+                      {t('No longer sold. Choose a product for this line.', 'अब बिक्रीमा छैन। यो लाइनको वस्तु छान्नुहोस्।')}
+                    </p>
+                  )}
+                  {item.repeat_old_price && Number(item.repeat_old_price) !== Number(item.unit_price) && (
+                    <p className="repeat-change">
+                      {t(`was ${npr(item.repeat_old_price)}`, `पहिले ${npr(item.repeat_old_price)}`)}
+                    </p>
+                  )}
                   {areaLine(item) ? (
                     <div className="field area-total">
                       <span>{`${t('Quantity', 'परिमाण')} ${i + 1}`}</span>

@@ -118,3 +118,87 @@ test.describe('new sale', () => {
     await expect(page.getByRole('group', { name: 'Paid by' }).getByRole('radio', { checked: true })).toHaveCount(0);
   });
 });
+
+// Repeat as new draft (QE-01): a fictional customer and service, priced through the API.
+async function soldBefore(page: Page, opts: { price: string; quantity: string; area?: boolean }) {
+  const me = await (await page.request.get('/api/v1/me')).json();
+  const tag = crypto.randomUUID().slice(0, 6);
+  const customer = await (
+    await page.request.post('/api/v1/contacts', { data: { name: `Repeat buyer ${tag}`, kind: 'customer' } })
+  ).json();
+  const productData = {
+    name: `Repeat item ${tag}`,
+    sku: `RP-${tag}`,
+    track_stock: false,
+    sale_price: opts.price,
+    ...(opts.area ? { unit: 'sq ft', pricing: { method: 'area', area_unit: 'sqft' } } : {}),
+  };
+  const product = await (await page.request.post('/api/v1/products', { data: productData })).json();
+  const warehouse = (await (await page.request.get('/api/v1/warehouses')).json())[0].id;
+  const line = opts.area
+    ? {
+        product_id: product.id,
+        quantity: '72',
+        unit_price: opts.price,
+        sizes: [{ width: '4', height: '6', copies: 3 }],
+      }
+    : { product_id: product.id, quantity: opts.quantity, unit_price: opts.price };
+  const draft = await page.request.post('/api/v1/documents', {
+    data: { kind: 'sale', date: me.today, contact_id: customer.id, warehouse_id: warehouse, lines: [line] },
+  });
+  expect(draft.ok(), await draft.text()).toBeTruthy();
+  const posted = await page.request.post(`/api/v1/documents/${(await draft.json()).id}/post`, {
+    headers: { 'Idempotency-Key': crypto.randomUUID() },
+  });
+  expect(posted.ok(), await posted.text()).toBeTruthy();
+  return { customer, product, productData, sale: await posted.json() };
+}
+
+test.describe('repeat as new draft', () => {
+  test.beforeEach(async ({ page }) => {
+    await signIn(page);
+  });
+
+  test("repeat copies items at today's price and shows the change", async ({ page }) => {
+    const { product, productData, sale } = await soldBefore(page, { price: '90', quantity: '3' });
+    const moved = await page.request.put(`/api/v1/products/${product.id}`, {
+      data: { ...productData, sale_price: '100' },
+    });
+    expect(moved.ok(), await moved.text()).toBeTruthy();
+    await page.goto(`/documents/${sale.id}`);
+    await page.getByRole('link', { name: 'Repeat as new draft' }).click();
+    await expect(page).toHaveURL(new RegExp(`/new/sale\\?repeat=${sale.id}`));
+    await expect(page.getByLabel('Quantity 1')).toHaveValue('3');
+    await expect(page.getByLabel('Unit price 1')).toHaveValue('100');
+    await expect(page.getByText('was Rs. 90.00')).toBeVisible();
+    await expect(page.locator('.sticky-total')).toContainText('Rs. 300.00');
+    await expect(page.getByRole('group', { name: 'Paid by' }).getByRole('radio', { checked: true })).toHaveCount(0);
+    const source = await (await page.request.get(`/api/v1/documents/${sale.id}`)).json();
+    expect(source.total).toBe(sale.total);
+    expect(source.version).toBe(sale.version);
+  });
+
+  test('repeat keeps area sizes', async ({ page }) => {
+    const { sale } = await soldBefore(page, { price: '25', quantity: '72', area: true });
+    await page.goto(`/new/sale?repeat=${sale.id}`);
+    await expect(page.locator('.sticky-total')).toContainText('Rs. 1,800.00');
+  });
+
+  test('refresh does not duplicate repeated lines', async ({ page }) => {
+    const { sale } = await soldBefore(page, { price: '50', quantity: '2' });
+    await page.goto(`/new/sale?repeat=${sale.id}`);
+    await expect(page.getByLabel('Quantity 1')).toHaveValue('2');
+    await page.reload();
+    await expect(page.getByLabel('Quantity 1')).toHaveValue('2');
+    await expect(page.getByLabel('Quantity 2')).toHaveCount(0);
+  });
+
+  test('customer page offers repeat of the last sale', async ({ page }) => {
+    const { customer, sale } = await soldBefore(page, { price: '40', quantity: '1' });
+    await page.goto(`/contacts/${customer.id}`);
+    await expect(page.getByRole('link', { name: 'Repeat last sale' })).toHaveAttribute(
+      'href',
+      `/new/sale?repeat=${sale.id}`,
+    );
+  });
+});

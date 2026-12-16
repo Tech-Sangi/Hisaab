@@ -288,6 +288,20 @@ function ContactStatement({ id }: { id: string }) {
                       {t('Edit details', 'विवरण सम्पादन')}
                     </button>
                   )}
+                  {(() => {
+                    // The newest posted sale to this customer, repeated at today's prices.
+                    const last = data.documents
+                      .filter(d => d.kind === 'sale' && d.status === 'posted')
+                      .sort(
+                        (a, b) =>
+                          b.date.localeCompare(a.date) || (b.created_at || '').localeCompare(a.created_at || ''),
+                      )[0];
+                    return last && (me.document_kinds as string[]).includes('sale') ? (
+                      <Link className="button quiet" to={`/new/sale?repeat=${last.id}`}>
+                        {t('Repeat last sale', 'पछिल्लो बिक्री दोहोर्याउनुहोस्')}
+                      </Link>
+                    ) : null;
+                  })()}
                   <Link className="button" to={`/new/${data.contact.kind === 'supplier' ? 'payment' : 'receipt'}`}>
                     {t('Record payment', 'भुक्तानी लेख्नुहोस्')}
                   </Link>

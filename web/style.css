@@ -7825,3 +7825,9 @@ td.row-actions .icon-button:hover {
     display: none;
   }
 }
+.repeat-change {
+  margin: 4px 0 0;
+  color: var(--color-warning);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}

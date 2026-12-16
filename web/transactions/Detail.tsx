@@ -360,6 +360,11 @@ export function Detail() {
                   </button>
                 );
               })()}
+              {doc.kind === 'sale' && doc.status === 'posted' && (me.document_kinds as string[]).includes('sale') && (
+                <Link className="button quiet" to={`/new/sale?repeat=${doc.id}`}>
+                  {t('Repeat as new draft', 'नयाँ मस्यौदामा दोहोर्याउनुहोस्')}
+                </Link>
+              )}
               {['sale', 'purchase_bill'].includes(doc.kind) && Number(doc.outstanding) > 0 && (
                 <Link
                   className="button"
