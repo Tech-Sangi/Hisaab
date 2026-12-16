@@ -28,13 +28,14 @@ export function Waterfall({ steps, label, zoom = false }: { steps: Step[]; label
   const [w, setW] = useState(0);
   const font = fonts[language];
   if (!steps.length) return null;
-  let level = 0;
-  const bars = steps.map(s => {
+  // Each bar starts where the running level stands; a total bar starts from zero.
+  const bars: (typeof steps[number] & { from: number; to: number })[] = [];
+  for (const s of steps) {
+    const level = bars.length ? bars[bars.length - 1].to : 0;
     const from = s.kind === 'total' ? 0 : level;
     const to = s.kind === 'total' ? s.value : s.kind === 'up' ? level + s.value : level - s.value;
-    level = to;
-    return { ...s, from, to };
-  });
+    bars.push({ ...s, from, to });
+  }
   const h = 232, top = 24, base = h - 56;
   const levels = bars.flatMap(b => b.kind === 'total' ? [b.to] : [b.from, b.to]);
   const hi = Math.max(...levels, 1);

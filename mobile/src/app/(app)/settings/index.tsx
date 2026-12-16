@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Linking, View } from 'react-native';
+import { Linking, Platform, View } from 'react-native';
 import { router } from 'expo-router';
 import Constants from 'expo-constants';
 import { API_URL } from '../../../lib/api';
@@ -10,6 +10,7 @@ import { space } from '../../../ui/theme';
 import { ActivityLog } from '../../../features/settings/ActivityLog';
 import { Help } from '../../../features/settings/Help';
 import { confirmAction } from '../../../features/settings/shared';
+import { UpdateSettings } from '../../../features/updates/updates';
 
 export default function Settings() {
   const { t, me, colors, language, calendar, themeChoice, signOut } = useApp();
@@ -66,13 +67,15 @@ export default function Settings() {
         {linkError ? <Notice tone="error">{linkError}</Notice> : null}
       </Card>
 
+      <UpdateSettings version={version}/>
+
       <Card onPress={leave} accessibilityLabel={t('Sign out', 'साइन आउट')}>
         <Txt weight="semibold" color={colors.error}>{t('Sign out', 'साइन आउट')}</Txt>
         <Txt size="small" color={colors.muted}>{me.email}</Txt>
       </Card>
 
       <View style={{ alignItems: 'center', gap: space.xxs }}>
-        <Txt size="small" color={colors.muted}>{t(`Hisaab for Android, version ${version}`, `Hisaab एन्ड्रोइड, संस्करण ${version}`)}</Txt>
+        <Txt size="small" color={colors.muted}>{Platform.OS === 'ios' ? t(`Hisaab for iPhone, version ${version}`, `Hisaab आइफोन, संस्करण ${version}`) : t(`Hisaab for Android, version ${version}`, `Hisaab एन्ड्रोइड, संस्करण ${version}`)}</Txt>
         <Txt size="tiny" color={colors.muted}>{API_URL.replace(/^https?:\/\//, '')}</Txt>
       </View>
     </Screen>

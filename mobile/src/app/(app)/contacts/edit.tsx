@@ -48,7 +48,7 @@ function ContactEditor({ contact, start }: { contact?: Contact; start: ContactFo
   const walkIn = isWalkIn(contact);
   const salesOnly = me.role === 'Sales';
   const editing = !!contact;
-  const refs = { phone: useRef<InputRef>(null), pan: useRef<InputRef>(null), email: useRef<InputRef>(null), address: useRef<InputRef>(null), days: useRef<InputRef>(null) };
+  const phoneRef = useRef<InputRef>(null), panRef = useRef<InputRef>(null), emailRef = useRef<InputRef>(null), addressRef = useRef<InputRef>(null), daysRef = useRef<InputRef>(null);
 
   // After the first save attempt, errors follow the typing so they clear as soon as the field is right.
   const set = (key: keyof ContactForm) => (value: string) => {
@@ -86,19 +86,19 @@ function ContactEditor({ contact, start }: { contact?: Contact; start: ContactFo
     </View>}>
       {walkIn && <Notice>{t('Counter sales use this customer, so its name and type stay as they are.', 'काउन्टर बिक्रीले यो ग्राहक प्रयोग गर्छ, त्यसैले नाम र प्रकार बदलिँदैन।')}</Notice>}
       <Field label={t('Contact name', 'सम्पर्क नाम')} value={form.name} onChangeText={set('name')} error={errors.name} editable={!walkIn && !saving}
-        maxLength={180} autoCapitalize="words" autoFocus={!editing} returnKeyType="next" onSubmitEditing={() => refs.phone.current?.focus()}/>
+        maxLength={180} autoCapitalize="words" autoFocus={!editing} returnKeyType="next" onSubmitEditing={() => phoneRef.current?.focus()}/>
       <Select label={t('Contact type', 'सम्पर्क प्रकार')} value={form.kind} options={kinds} onChange={v => set('kind')(v)} disabled={walkIn || salesOnly || saving}
         hint={salesOnly ? t('Sales staff add customers only.', 'बिक्री कर्मचारीले ग्राहक मात्र थप्न सक्छन्।')
           : editing && !walkIn ? t('Once a contact has transactions, its type can only change to Customer and supplier.', 'कारोबार भइसकेको सम्पर्कको प्रकार “ग्राहक र आपूर्तिकर्ता” मा मात्र बदलिन्छ।') : undefined}/>
-      <Field ref={refs.phone} label={t('Phone (optional)', 'फोन (ऐच्छिक)')} value={form.phone} onChangeText={set('phone')} error={errors.phone} editable={!saving}
-        keyboardType="phone-pad" maxLength={40} autoComplete="off" returnKeyType="next" onSubmitEditing={() => refs.pan.current?.focus()}/>
-      <Field ref={refs.pan} label={t('PAN (optional)', 'PAN (ऐच्छिक)')} value={form.pan} onChangeText={v => set('pan')(v.replace(/\D/g, ''))} error={errors.pan} editable={!saving}
-        hint={t('9 digits, as printed on their bills.', 'उनीहरूको बीजकमा छापिएको ९ अङ्क।')} keyboardType="number-pad" maxLength={9} returnKeyType="next" onSubmitEditing={() => refs.email.current?.focus()}/>
-      <Field ref={refs.email} label={t('Email (optional)', 'इमेल (ऐच्छिक)')} value={form.email} onChangeText={set('email')} error={errors.email} editable={!saving}
-        keyboardType="email-address" autoCapitalize="none" autoCorrect={false} maxLength={254} returnKeyType="next" onSubmitEditing={() => refs.address.current?.focus()}/>
-      <Field ref={refs.address} label={t('Address (optional)', 'ठेगाना (ऐच्छिक)')} value={form.address} onChangeText={set('address')} error={errors.address} editable={!saving}
-        maxLength={300} returnKeyType="next" onSubmitEditing={() => refs.days.current?.focus()}/>
-      <Field ref={refs.days} label={t('Credit days', 'उधारो दिन')} value={form.credit_days} onChangeText={v => set('credit_days')(v.replace(/\D/g, ''))} error={errors.credit_days} editable={!saving}
+      <Field ref={phoneRef} label={t('Phone (optional)', 'फोन (ऐच्छिक)')} value={form.phone} onChangeText={set('phone')} error={errors.phone} editable={!saving}
+        keyboardType="phone-pad" maxLength={40} autoComplete="off" returnKeyType="next" onSubmitEditing={() => panRef.current?.focus()}/>
+      <Field ref={panRef} label={t('PAN (optional)', 'PAN (ऐच्छिक)')} value={form.pan} onChangeText={v => set('pan')(v.replace(/\D/g, ''))} error={errors.pan} editable={!saving}
+        hint={t('9 digits, as printed on their bills.', 'उनीहरूको बीजकमा छापिएको ९ अङ्क।')} keyboardType="number-pad" maxLength={9} returnKeyType="next" onSubmitEditing={() => emailRef.current?.focus()}/>
+      <Field ref={emailRef} label={t('Email (optional)', 'इमेल (ऐच्छिक)')} value={form.email} onChangeText={set('email')} error={errors.email} editable={!saving}
+        keyboardType="email-address" autoCapitalize="none" autoCorrect={false} maxLength={254} returnKeyType="next" onSubmitEditing={() => addressRef.current?.focus()}/>
+      <Field ref={addressRef} label={t('Address (optional)', 'ठेगाना (ऐच्छिक)')} value={form.address} onChangeText={set('address')} error={errors.address} editable={!saving}
+        maxLength={300} returnKeyType="next" onSubmitEditing={() => daysRef.current?.focus()}/>
+      <Field ref={daysRef} label={t('Credit days', 'उधारो दिन')} value={form.credit_days} onChangeText={v => set('credit_days')(v.replace(/\D/g, ''))} error={errors.credit_days} editable={!saving}
         hint={t('Days they have to pay an invoice, from 0 to 365. 0 means pay on the spot.', 'बीजक तिर्न पाउने दिन, ० देखि ३६५। ० भए तुरुन्त तिर्नुपर्छ।')} keyboardType="number-pad" maxLength={3} returnKeyType="done" onSubmitEditing={save}/>
       <ErrorNotice error={error}/>
     </Screen>

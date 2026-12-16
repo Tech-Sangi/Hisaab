@@ -13,6 +13,7 @@ import { NeedsYou, type Task } from './NeedsYou';
 import { useNotices } from './notices';
 import { HeroCard, lastSevenDays } from './parts';
 import { OutboxBanner } from '../outbox/OutboxBanner';
+import { UpdateBanner } from '../updates/updates';
 
 /* Sales / billing staff: the counter. Ring up a sale, take a payment, finish drafts, chase late customers. */
 export function SalesHome() {
@@ -65,6 +66,7 @@ export function SalesHome() {
           ] : undefined}/>;
       }}</QueryView>
       <OutboxBanner/>
+      <UpdateBanner/>
 
       <NeedsYou tasks={tasks}/>
 
