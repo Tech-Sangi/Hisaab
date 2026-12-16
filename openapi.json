@@ -1185,7 +1185,20 @@
       },
       "post": {
         "summary": "Add Document",
+        "description": "Create a draft. An optional Idempotency-Key makes a retried create return the first draft\ninstead of making a second one: the app's offline queue sends one, because a phone that loses\nits connection mid-request can't tell whether the server got the bill.",
         "operationId": "add_document_api_v1_documents_post",
+        "parameters": [
+          {
+            "name": "idempotency-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {

@@ -112,3 +112,20 @@ def test_backdated_stock_rejected_and_invoice_sequence_resets_by_fiscal_year(cli
     second = post_doc(client, "receipt", {**t,"date":"2024-07-16"}, contact_id=t["customer"], amount="100")
     assert "2080/81-00001" in first["number"]
     assert "2081/82-00001" in second["number"]
+
+
+def test_retried_create_with_the_same_key_returns_the_first_draft(client, trading):
+    # The app's offline queue retries a create when the reply was lost; it must not make a second draft.
+    t = trading
+    body = {"kind": "sale", "date": t["date"], "contact_id": t["customer"], "warehouse_id": t["warehouse"], "lines": [{"product_id": t["product"], "quantity": "1", "unit_price": "1500"}]}
+    headers = {"Idempotency-Key": "offline-create-key-1"}
+    first = client.post("/api/v1/documents", json=body, headers=headers)
+    second = client.post("/api/v1/documents", json=body, headers=headers)
+    assert first.status_code == second.status_code == 201
+    assert first.json()["id"] == second.json()["id"]
+    drafts = [d for d in client.get("/api/v1/documents?kind=sale").json() if d["status"] == "draft"]
+    assert len(drafts) == 1
+    # Without a key, creates stay independent as before; a key reused for another kind is refused.
+    assert client.post("/api/v1/documents", json=body).json()["id"] != first.json()["id"]
+    assert client.post("/api/v1/documents", json={**body, "kind": "quotation"}, headers=headers).status_code == 409
+    assert client.post("/api/v1/documents", json=body, headers={"Idempotency-Key": "short"}).status_code == 422

@@ -536,7 +536,12 @@ export interface paths {
         /** Documents */
         get: operations["documents_api_v1_documents_get"];
         put?: never;
-        /** Add Document */
+        /**
+         * Add Document
+         * @description Create a draft. An optional Idempotency-Key makes a retried create return the first draft
+         *     instead of making a second one: the app's offline queue sends one, because a phone that loses
+         *     its connection mid-request can't tell whether the server got the bill.
+         */
         post: operations["add_document_api_v1_documents_post"];
         delete?: never;
         options?: never;
@@ -2675,7 +2680,9 @@ export interface operations {
     add_document_api_v1_documents_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "idempotency-key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
