@@ -7789,9 +7789,6 @@ td.row-actions .icon-button:hover {
   border-color: var(--color-accent-2);
 }
 .sticky-actions {
-  position: sticky;
-  bottom: 0;
-  z-index: 20;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -7815,9 +7812,12 @@ td.row-actions .icon-button:hover {
   color: var(--color-ink);
   font-size: 1.125rem;
 }
+/* On tablets and phones the total and Save stay in reach above the bottom navigation; desktops have room at the end. */
 @media (max-width: 960px) {
   .sticky-actions {
+    position: sticky;
     bottom: calc(64px + env(safe-area-inset-bottom));
+    z-index: 20;
   }
 }
 @media (max-width: 420px) {

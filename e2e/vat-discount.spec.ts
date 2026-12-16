@@ -65,6 +65,7 @@ test('bill discount spreads across lines', async ({ page }) => {
   await page.getByRole('group', { name: 'Bill discount type' }).getByRole('button', { name: '%' }).click();
   await page.getByLabel('Bill discount', { exact: true }).fill('10');
   await expect(row(page, 'Discount')).toHaveText('− Rs. 400.00');
+  await page.getByRole('group', { name: 'Paid by' }).getByText('Cash', { exact: true }).click();
   await page.getByRole('button', { name: 'Save draft', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Post transaction', exact: true })).toBeVisible();
   const id = page.url().split('/').pop();
@@ -82,6 +83,7 @@ test('inclusive VAT matches the paper bill', async ({ page }) => {
   await expect(row(page, 'VAT 13%')).toHaveText('+ Rs. 130.00');
   await expect(row(page, 'Total')).toHaveText('Rs. 1,130.00');
   await page.getByLabel('Physical VAT bill no.').fill('1042');
+  await page.getByRole('group', { name: 'Paid by' }).getByText('Cash', { exact: true }).click();
   await page.getByRole('button', { name: 'Save draft', exact: true }).click();
   await page.getByRole('button', { name: 'Post transaction', exact: true }).click();
   await expect(page.getByText('Posted', { exact: true }).first()).toBeVisible();

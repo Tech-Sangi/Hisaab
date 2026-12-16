@@ -45,6 +45,7 @@ test('BUG-001: editing a VAT draft saves the change', async ({ page }) => {
     .click();
   await page.getByLabel('Unit price 1').fill('1000');
   await page.getByLabel('Add 13% VAT').check();
+  await page.getByRole('group', { name: 'Paid by' }).getByText('Cash', { exact: true }).click();
   await page.getByRole('button', { name: 'Save draft', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Post transaction', exact: true })).toBeVisible();
   await page
