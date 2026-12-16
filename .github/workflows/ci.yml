@@ -46,7 +46,8 @@ jobs:
       - run: pip install ruff==0.17.7
       - name: Code is formatted (run `npm run format` to fix)
         run: npm run format:check
-      - run: python -m pytest -q
+      # Each test makes its own database (tests/conftest.py), so they run safely in parallel, one per CPU core.
+      - run: python -m pytest -q -n auto
       - run: alembic upgrade head
       - run: uvicorn api.main:app --host 127.0.0.1 --port 8008 > api.log 2>&1 &
       - run: python scripts/wait_ready.py
