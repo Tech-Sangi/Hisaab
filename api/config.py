@@ -16,13 +16,15 @@ def normalize_database_url(url: str) -> str:
     if parts.scheme in ("postgres", "postgresql"):
         parts = parts._replace(scheme="postgresql+psycopg")
     if parts.scheme.startswith("postgresql"):
-        query = [(k, v) for k, v in parse_qsl(parts.query) if k in {"sslmode", "connect_timeout", "options", "application_name"}]
+        query = [
+            (k, v)
+            for k, v in parse_qsl(parts.query)
+            if k in {"sslmode", "connect_timeout", "options", "application_name"}
+        ]
         if parts.hostname not in ("127.0.0.1", "localhost") and not any(k == "sslmode" for k, _ in query):
             query.append(("sslmode", "require"))
         parts = parts._replace(query=urlencode(query))
     return urlunsplit(parts)
-
-
 
 
 class Settings(BaseSettings):
@@ -63,8 +65,6 @@ class Settings(BaseSettings):
     auth_challenge: bool = False
     auth_challenge_secret: str = ""
     shared_rate_limits: bool = False
-
-
 
     @field_validator("*", mode="before")
     @classmethod

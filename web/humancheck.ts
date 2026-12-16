@@ -13,7 +13,10 @@ function zeroBits(digest: ArrayBuffer): number {
   const bytes = new Uint8Array(digest);
   let bits = 0;
   for (const byte of bytes) {
-    if (byte === 0) { bits += 8; continue; }
+    if (byte === 0) {
+      bits += 8;
+      continue;
+    }
     return bits + Math.clz32(byte) - 24;
   }
   return bits;
@@ -22,7 +25,11 @@ function zeroBits(digest: ArrayBuffer): number {
 async function solve({ challenge, bits }: Challenge): Promise<string> {
   const batch = 512;
   for (let start = 0; ; start += batch) {
-    const digests = await Promise.all(Array.from({ length: batch }, (_, i) => crypto.subtle.digest('SHA-256', encoder.encode(`${challenge}:${start + i}`))));
+    const digests = await Promise.all(
+      Array.from({ length: batch }, (_, i) =>
+        crypto.subtle.digest('SHA-256', encoder.encode(`${challenge}:${start + i}`)),
+      ),
+    );
     const hit = digests.findIndex(d => zeroBits(d) >= bits);
     if (hit >= 0) return `${challenge}:${start + hit}`;
   }
@@ -33,8 +40,13 @@ let pending: Promise<{ proof: string; at: number }> | null = null;
 /** Start solving early (on page load) so the proof is usually ready before the user submits. */
 export function prepareHumanCheck() {
   if (!pending) {
-    pending = api<Challenge>('/auth/challenge').then(async c => ({ proof: c.bits ? await solve(c) : '', at: Date.now() }));
-    pending.catch(() => { pending = null; });
+    pending = api<Challenge>('/auth/challenge').then(async c => ({
+      proof: c.bits ? await solve(c) : '',
+      at: Date.now(),
+    }));
+    pending.catch(() => {
+      pending = null;
+    });
   }
   return pending;
 }

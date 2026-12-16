@@ -7,16 +7,19 @@ THIRTEEN = D("13")
 
 def test_split_exclusive_single_line():
     from api.vat import split_vat
+
     assert split_vat([D("1000")], [THIRTEEN], False) == [(D("1000.00"), D("130.00"))]
 
 
 def test_split_inclusive_single_line():
     from api.vat import split_vat
+
     assert split_vat([D("1130")], [THIRTEEN], True) == [(D("1000.00"), D("130.00"))]
 
 
 def test_split_inclusive_odd_amount_adds_up():
     from api.vat import split_vat
+
     [(net, tax)] = split_vat([D("999")], [THIRTEEN], True)
     assert net + tax == D("999.00")
     assert net == D("884.07") and tax == D("114.93")
@@ -24,6 +27,7 @@ def test_split_inclusive_odd_amount_adds_up():
 
 def test_split_shares_bill_vat_exactly():
     from api.vat import split_vat
+
     rows = split_vat([D("333.33"), D("333.33"), D("333.34")], [THIRTEEN] * 3, False)
     assert sum(tax for _, tax in rows) == D("130.00")
     assert [net for net, _ in rows] == [D("333.33"), D("333.33"), D("333.34")]
@@ -31,7 +35,11 @@ def test_split_shares_bill_vat_exactly():
 
 def test_split_exempt_line_has_no_vat():
     from api.vat import split_vat
-    assert split_vat([D("1000"), D("500")], [THIRTEEN, D("0")], False) == [(D("1000.00"), D("130.00")), (D("500.00"), D("0.00"))]
+
+    assert split_vat([D("1000"), D("500")], [THIRTEEN, D("0")], False) == [
+        (D("1000.00"), D("130.00")),
+        (D("500.00"), D("0.00")),
+    ]
 
 
 def vat_company(client, on=True):
@@ -44,8 +52,15 @@ def stock(client, t, qty="10"):
 
 
 def vat_sale(client, t, **extra):
-    return post_doc(client, "sale", t, contact_id=t["customer"], prices_include_vat=True,
-                    lines=[{"product_id": t["product"], "quantity": "2", "unit_price": "565", "tax_rate": "13"}], **extra)
+    return post_doc(
+        client,
+        "sale",
+        t,
+        contact_id=t["customer"],
+        prices_include_vat=True,
+        lines=[{"product_id": t["product"], "quantity": "2", "unit_price": "565", "tax_rate": "13"}],
+        **extra,
+    )
 
 
 def journal_for(client, doc_id):
@@ -64,22 +79,47 @@ def test_vat_sale_posts_net_and_vat(client, trading):
 
 def test_vat_rejected_when_not_registered(client, trading):
     stock(client, trading)
-    r = client.post("/api/v1/documents", json={"kind": "sale", "date": trading["date"], "contact_id": trading["customer"], "warehouse_id": trading["warehouse"],
-                                               "lines": [{"product_id": trading["product"], "quantity": "1", "unit_price": "1000", "tax_rate": "13"}]})
+    r = client.post(
+        "/api/v1/documents",
+        json={
+            "kind": "sale",
+            "date": trading["date"],
+            "contact_id": trading["customer"],
+            "warehouse_id": trading["warehouse"],
+            "lines": [{"product_id": trading["product"], "quantity": "1", "unit_price": "1000", "tax_rate": "13"}],
+        },
+    )
     assert r.status_code == 422 and "VAT registered" in r.json()["detail"]
 
 
 def test_vat_rate_must_be_13(client, trading):
     vat_company(client)
-    r = client.post("/api/v1/documents", json={"kind": "sale", "date": trading["date"], "contact_id": trading["customer"], "warehouse_id": trading["warehouse"],
-                                               "lines": [{"product_id": trading["product"], "quantity": "1", "unit_price": "1000", "tax_rate": "5"}]})
+    r = client.post(
+        "/api/v1/documents",
+        json={
+            "kind": "sale",
+            "date": trading["date"],
+            "contact_id": trading["customer"],
+            "warehouse_id": trading["warehouse"],
+            "lines": [{"product_id": trading["product"], "quantity": "1", "unit_price": "1000", "tax_rate": "5"}],
+        },
+    )
     assert r.status_code == 422 and "13%" in r.json()["detail"]
 
 
 def test_tax_invoice_still_blocked(client, trading):
     vat_company(client)
-    r = client.post("/api/v1/documents", json={"kind": "sale", "date": trading["date"], "contact_id": trading["customer"], "warehouse_id": trading["warehouse"], "tax_invoice": True,
-                                               "lines": [{"product_id": trading["product"], "quantity": "1", "unit_price": "1000", "tax_rate": "13"}]})
+    r = client.post(
+        "/api/v1/documents",
+        json={
+            "kind": "sale",
+            "date": trading["date"],
+            "contact_id": trading["customer"],
+            "warehouse_id": trading["warehouse"],
+            "tax_invoice": True,
+            "lines": [{"product_id": trading["product"], "quantity": "1", "unit_price": "1000", "tax_rate": "13"}],
+        },
+    )
     assert r.status_code == 403
 
 
@@ -87,8 +127,14 @@ def test_vat_return_refunds_vat(client, trading):
     vat_company(client)
     stock(client, trading)
     sale = vat_sale(client, trading)
-    ret = post_doc(client, "sale_return", trading, contact_id=trading["customer"], reference_id=sale["id"],
-                   lines=[{"product_id": trading["product"], "quantity": "1", "unit_price": "565", "tax_rate": "13"}])
+    ret = post_doc(
+        client,
+        "sale_return",
+        trading,
+        contact_id=trading["customer"],
+        reference_id=sale["id"],
+        lines=[{"product_id": trading["product"], "quantity": "1", "unit_price": "565", "tax_rate": "13"}],
+    )
     vat = [e for e in journal_for(client, ret["id"])["entries"] if e["account"] == "2200"]
     assert vat and D(vat[0]["debit"]) == D("65")
 

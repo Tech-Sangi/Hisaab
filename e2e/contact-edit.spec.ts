@@ -3,13 +3,15 @@ import { test, expect } from '@playwright/test';
 // A contact's page has "Edit details": the form opens filled in, and saving updates the page.
 
 test('owner edits a contact from its page and sees the new details', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/login');
   await page.getByLabel('Email address').fill('owner@hisaab.demo');
   await page.getByLabel('Password', { exact: true }).fill('Hisaab-demo-2026!');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
   const name = 'Annapurna Prints ' + crypto.randomUUID().slice(0, 6);
-  const created = await page.request.post('/api/v1/contacts', { data: { name, kind: 'customer', phone: '061-111111', address: 'Pokhara', credit_days: 30 } });
+  const created = await page.request.post('/api/v1/contacts', {
+    data: { name, kind: 'customer', phone: '061-111111', address: 'Pokhara', credit_days: 30 },
+  });
   expect(created.status()).toBe(201);
   const { id } = await created.json();
 

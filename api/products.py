@@ -1,4 +1,5 @@
 """Company rules for products: the units a company sells in, automatic SKUs and one spelling per category."""
+
 import re
 from fastapi import HTTPException
 from sqlalchemy import func, select
@@ -34,7 +35,9 @@ def clean_units(values, default):
 def units_in_use(db, tenant_id):
     """Each unit or pack unit products use, with how many products use it."""
     counts = {}
-    for unit, pack_unit in db.execute(select(m.Product.unit, m.Product.pack_unit).where(m.Product.tenant_id == tenant_id)):
+    for unit, pack_unit in db.execute(
+        select(m.Product.unit, m.Product.pack_unit).where(m.Product.tenant_id == tenant_id)
+    ):
         for value in {unit, pack_unit}:
             counts[value] = counts.get(value, 0) + 1
     return counts
@@ -71,7 +74,9 @@ def next_sku(db, tenant_id, category, taken=frozenset()):
     number = max(numbers, default=0) + 1
     while True:
         sku = f"{prefix}-{number:04d}"
-        if sku not in taken and not db.scalar(select(m.Product.id).where(m.Product.tenant_id == tenant_id, m.Product.sku == sku)):
+        if sku not in taken and not db.scalar(
+            select(m.Product.id).where(m.Product.tenant_id == tenant_id, m.Product.sku == sku)
+        ):
             return sku
         number += 1
 
@@ -80,7 +85,9 @@ def match_category(db, tenant_id, category, product_id=None):
     """The existing spelling of a category typed with different case or spacing; otherwise the trimmed text.
     The product being edited doesn't count, so its own category's spelling can be corrected."""
     typed = " ".join((category or "").split()) or "General"
-    query = select(m.Product.category).where(m.Product.tenant_id == tenant_id, func.lower(m.Product.category) == typed.lower())
+    query = select(m.Product.category).where(
+        m.Product.tenant_id == tenant_id, func.lower(m.Product.category) == typed.lower()
+    )
     if product_id:
         query = query.where(m.Product.id != product_id)
     return db.scalar(query.limit(1)) or typed

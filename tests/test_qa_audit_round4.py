@@ -4,6 +4,7 @@ Every test builds its own throwaway company (SQLite file, or a fresh PostgreSQL 
 HISAAB_TEST_DATABASE_URL is set). Tests marked xfail(strict=True) reproduce a bug listed in
 QA_REPORT.md; they start failing the run once the bug is fixed, as a cue to remove the marker.
 """
+
 import os
 from concurrent.futures import ThreadPoolExecutor
 
@@ -34,6 +35,7 @@ def set_units(client, units, default="piece"):
 
 
 # ---------------------------------------------------------------- import commit re-checks (BUG-014, BUG-018)
+
 
 def test_refused_commit_saves_nothing_and_can_be_retried_after_putting_the_unit_back(client):
     set_units(client, ["piece", "kg", "quintal", "sq ft", "sq m"])
@@ -74,6 +76,7 @@ def test_contacts_and_opening_imports_are_untouched_by_the_product_checks(client
 
 # ---------------------------------------------------------------- category spelling (BUG-015, BUG-016)
 
+
 def test_spellings_in_one_file_follow_an_existing_category_first(client):
     make(client, "products", {"name": "Grey tile", "category": "TILES"})
     batch = preview(client, "name,category\nWhite tile,Tiles\nBlack tile,tiles\n")
@@ -107,12 +110,15 @@ def test_renaming_a_product_into_another_category_spelling_still_matches(client)
 
 # ---------------------------------------------------------------- warehouse names (BUG-017)
 
+
 def test_another_company_may_use_the_same_warehouse_name(client):
     assert client.post("/api/v1/warehouses", json={"name": "Butwal warehouse", "branch": "Butwal"}).status_code == 201
     rival = second_company(client)
     r = rival.post("/api/v1/warehouses", json={"name": "butwal warehouse", "branch": "Butwal"})
     assert r.status_code == 201, r.text
-    assert "Butwal warehouse" not in str(rival.get("/api/v1/warehouses").json())  # nothing of ours leaks into the message or list
+    assert "Butwal warehouse" not in str(
+        rival.get("/api/v1/warehouses").json()
+    )  # nothing of ours leaks into the message or list
 
 
 def test_duplicate_of_the_first_warehouse_made_at_sign_up_is_refused(client):
@@ -131,7 +137,14 @@ def test_names_with_odd_whitespace_are_refused_as_duplicates(client):
 def test_viewer_cannot_probe_warehouse_names(client):
     from tests.test_team import STAFF_PASSWORD, sign_in
     from fastapi.testclient import TestClient
-    assert client.post("/api/v1/users", json={"name": "View only", "email": "v@test.np", "password": STAFF_PASSWORD, "role": "Viewer"}).status_code == 201
+
+    assert (
+        client.post(
+            "/api/v1/users",
+            json={"name": "View only", "email": "v@test.np", "password": STAFF_PASSWORD, "role": "Viewer"},
+        ).status_code
+        == 201
+    )
     viewer = TestClient(client.app)
     assert sign_in(viewer, "v@test.np", STAFF_PASSWORD).status_code == 200
     first = client.get("/api/v1/warehouses").json()[0]["name"]
@@ -142,7 +155,9 @@ def test_viewer_cannot_probe_warehouse_names(client):
 def test_two_people_adding_the_same_warehouse_name_at_once(client):
     names = ["Butwal warehouse", "butwal warehouse", "BUTWAL WAREHOUSE"]
     with ThreadPoolExecutor(max_workers=3) as pool:
-        codes = sorted(r.status_code for r in pool.map(lambda n: client.post("/api/v1/warehouses", json={"name": n}), names))
+        codes = sorted(
+            r.status_code for r in pool.map(lambda n: client.post("/api/v1/warehouses", json={"name": n}), names)
+        )
     assert codes == [201, 409, 409], codes
     assert sum(w["name"].lower() == "butwal warehouse" for w in client.get("/api/v1/warehouses").json()) == 1
 

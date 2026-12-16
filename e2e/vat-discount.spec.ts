@@ -3,20 +3,35 @@ import { test, expect, type Page } from '@playwright/test';
 async function setVat(page: Page, on: boolean) {
   const me = await (await page.request.get('/api/v1/me')).json();
   const c = me.company;
-  const r = await page.request.put('/api/v1/company', { data: { name: c.name, pan: c.pan || '', address: c.address || '', phone: c.phone || '', email: c.email || '', invoice_note: c.invoice_note || '', vat_registered: on } });
+  const r = await page.request.put('/api/v1/company', {
+    data: {
+      name: c.name,
+      pan: c.pan || '',
+      address: c.address || '',
+      phone: c.phone || '',
+      email: c.email || '',
+      invoice_note: c.invoice_note || '',
+      vat_registered: on,
+    },
+  });
   expect(r.ok()).toBeTruthy();
 }
 
 async function product(page: Page, line: number, query: string) {
   const box = page.getByRole('combobox', { name: `Product ${line}`, exact: true });
-  await box.click(); await box.fill(query);
-  await page.getByRole('option', { name: new RegExp(query, 'i') }).first().click();
+  await box.click();
+  await box.fill(query);
+  await page
+    .getByRole('option', { name: new RegExp(query, 'i') })
+    .first()
+    .click();
 }
 
-const row = (page: Page, label: string) => page.locator('.bill-breakdown div', { has: page.getByText(label, { exact: true }) }).locator('strong');
+const row = (page: Page, label: string) =>
+  page.locator('.bill-breakdown div', { has: page.getByText(label, { exact: true }) }).locator('strong');
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/login');
   await page.getByLabel('Email address').fill('owner@hisaab.demo');
   await page.getByLabel('Password', { exact: true }).fill('Hisaab-demo-2026!');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
@@ -25,7 +40,9 @@ test.beforeEach(async ({ page }) => {
   await setVat(page, true);
 });
 
-test.afterEach(async ({ page }) => { await setVat(page, false); });
+test.afterEach(async ({ page }) => {
+  await setVat(page, false);
+});
 
 test('percent discount shows rupees', async ({ page }) => {
   await page.goto('/new/sale');
@@ -48,6 +65,7 @@ test('bill discount spreads across lines', async ({ page }) => {
   await page.getByRole('group', { name: 'Bill discount type' }).getByRole('button', { name: '%' }).click();
   await page.getByLabel('Bill discount', { exact: true }).fill('10');
   await expect(row(page, 'Discount')).toHaveText('− Rs. 400.00');
+  await page.getByRole('group', { name: 'Paid by' }).getByText('Cash', { exact: true }).click();
   await page.getByRole('button', { name: 'Save draft', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Post transaction', exact: true })).toBeVisible();
   const id = page.url().split('/').pop();
@@ -65,6 +83,7 @@ test('inclusive VAT matches the paper bill', async ({ page }) => {
   await expect(row(page, 'VAT 13%')).toHaveText('+ Rs. 130.00');
   await expect(row(page, 'Total')).toHaveText('Rs. 1,130.00');
   await page.getByLabel('Physical VAT bill no.').fill('1042');
+  await page.getByRole('group', { name: 'Paid by' }).getByText('Cash', { exact: true }).click();
   await page.getByRole('button', { name: 'Save draft', exact: true }).click();
   await page.getByRole('button', { name: 'Post transaction', exact: true }).click();
   await expect(page.getByText('Posted', { exact: true }).first()).toBeVisible();

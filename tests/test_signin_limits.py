@@ -1,3 +1,4 @@
+import pytest
 from fastapi.testclient import TestClient
 
 from api.ratelimit import FailureLimiter
@@ -11,6 +12,15 @@ class Clock:
 
     def __call__(self):
         return self.now
+
+
+@pytest.fixture(autouse=True)
+def frozen_limits(request):
+    """Stop every sign-in limiter's clock, so a test's attempts never straddle a 15-minute window boundary."""
+    if "client" in request.fixturenames:
+        clock = Clock()
+        for limiter in request.getfixturevalue("client").app.state.limits.values():
+            limiter.clock = clock
 
 
 def browser(client, address="203.0.113.7"):
@@ -57,7 +67,10 @@ def test_one_account_locks_after_ten_failures_from_anywhere(client):
     for i in range(10):
         assert sign_in(browser(client, f"198.51.100.{i}"), OWNER["email"], "wrong-password-1") == 401
     assert sign_in(browser(client, "198.51.100.200"), **OWNER) == 429
-    client.post("/api/v1/users", json={"name": "Desk Staff", "email": "desk@test.np", "password": "Desk-password-2026!", "role": "Sales"})
+    client.post(
+        "/api/v1/users",
+        json={"name": "Desk Staff", "email": "desk@test.np", "password": "Desk-password-2026!", "role": "Sales"},
+    )
     assert sign_in(browser(client, "198.51.100.0"), "desk@test.np", "Desk-password-2026!") == 200
 
 
@@ -80,13 +93,30 @@ def test_one_address_locks_after_thirty_failures(client):
 
 def test_wrong_current_password_is_limited_per_user(client):
     for _ in range(10):
-        assert client.post("/api/v1/me/password", json={"current_password": "wrong-password-1", "new_password": "Brand-new-pass-2026!"}).status_code == 400
-    assert client.post("/api/v1/me/password", json={"current_password": OWNER["password"], "new_password": "Brand-new-pass-2026!"}).status_code == 429
+        assert (
+            client.post(
+                "/api/v1/me/password",
+                json={"current_password": "wrong-password-1", "new_password": "Brand-new-pass-2026!"},
+            ).status_code
+            == 400
+        )
+    assert (
+        client.post(
+            "/api/v1/me/password", json={"current_password": OWNER["password"], "new_password": "Brand-new-pass-2026!"}
+        ).status_code
+        == 429
+    )
 
 
 def test_https_origin_is_accepted_when_the_request_is_https(client):
     # Behind the proxy, uvicorn turns X-Forwarded-Proto into the request scheme.
     secure = TestClient(client.app, base_url="https://accounting.example.com")
-    assert secure.post("/api/v1/auth/login", json=OWNER, headers={"Origin": "https://accounting.example.com"}).status_code == 200
+    assert (
+        secure.post("/api/v1/auth/login", json=OWNER, headers={"Origin": "https://accounting.example.com"}).status_code
+        == 200
+    )
     plain = TestClient(client.app, base_url="http://accounting.example.com")
-    assert plain.post("/api/v1/auth/login", json=OWNER, headers={"Origin": "https://accounting.example.com"}).status_code == 403
+    assert (
+        plain.post("/api/v1/auth/login", json=OWNER, headers={"Origin": "https://accounting.example.com"}).status_code
+        == 403
+    )

@@ -8,8 +8,12 @@
     <title>Hisaab — Your business, in balance</title>
     <link rel="icon" type="image/svg+xml" href="/hisaab.svg" />
       <script>
-      // Set the theme before first paint so dark mode doesn't flash white.
-      try { var saved = localStorage.getItem('hisaab.theme'); document.documentElement.dataset.theme = saved === 'dark' || saved === 'light' ? saved : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (e) {}
+      // Set the theme before first paint: the person's own choice if they made one, otherwise dark for the
+      // signed-in app and light for the public pages.
+      var app = /(^|; )hisaab_signed_in=1/.test(document.cookie);
+      try { var saved = localStorage.getItem('hisaab.theme'); document.documentElement.dataset.theme = saved === 'dark' || saved === 'light' ? saved : saved === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : app ? 'dark' : 'light'; } catch (e) {}
+      // Signed in: "/" will open the dashboard, so hide any pre-rendered home page and show the splash.
+      if (app) document.documentElement.dataset.app = '1';
     </script>
   </head>
   <body>

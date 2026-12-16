@@ -6,7 +6,7 @@ async function setStyle(page: Page, advanced: boolean) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/login');
   await page.getByLabel('Email address').fill('owner@hisaab.demo');
   await page.getByLabel('Password', { exact: true }).fill('Hisaab-demo-2026!');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
@@ -15,7 +15,9 @@ test.beforeEach(async ({ page }) => {
   await setStyle(page, false);
 });
 
-test.afterEach(async ({ page }) => { await setStyle(page, false); });
+test.afterEach(async ({ page }) => {
+  await setStyle(page, false);
+});
 
 test('simple accounting shows money in plain words, with no accountant terms', async ({ page }) => {
   await page.goto('/accounting');
@@ -59,9 +61,15 @@ test('a sale paid by QR is counted as QR money, not cash', async ({ page }) => {
   const before = await (await page.request.get('/api/v1/reports/summary')).json();
   await page.goto('/new/sale');
   const paidBy = page.getByRole('group', { name: 'Paid by' });
-  await expect(paidBy.getByRole('radio', { name: 'Cash' })).toBeChecked();
+  // A new sale starts with no payment chosen, so nothing is counted as cash by accident.
+  await expect(paidBy.getByRole('radio', { checked: true })).toHaveCount(0);
   const box = page.getByRole('combobox', { name: 'Product 1', exact: true });
-  await box.click(); await box.fill('Basmati'); await page.getByRole('option', { name: /Basmati/ }).first().click();
+  await box.click();
+  await box.fill('Basmati');
+  await page
+    .getByRole('option', { name: /Basmati/ })
+    .first()
+    .click();
   await page.getByLabel('Quantity 1').fill('1');
   await paidBy.getByRole('radio', { name: 'QR or cheque' }).check();
   await page.reload();
@@ -82,7 +90,7 @@ test('payment forms and overview say QR, bank or cheque', async ({ page }) => {
   await page.goto('/new/receipt');
   const select = page.getByLabel('Paid with', { exact: true });
   await expect(select.locator('option')).toHaveText(['Cash', 'QR, bank or cheque']);
-  await page.goto('/');
+  await page.goto('/login');
   await expect(page.getByText('QR, bank & cheque', { exact: true })).toBeVisible();
 });
 

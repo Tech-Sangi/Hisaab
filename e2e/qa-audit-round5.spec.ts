@@ -7,7 +7,7 @@ import { test, expect, type Page } from '@playwright/test';
 const owner = { email: 'owner@hisaab.demo', password: 'Hisaab-demo-2026!' };
 
 async function signIn(page: Page) {
-  await page.goto('/');
+  await page.goto('/login');
   await page.getByLabel('Email address').fill(owner.email);
   await page.getByLabel('Password', { exact: true }).fill(owner.password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
@@ -42,8 +42,15 @@ for (const width of [1440, 360]) {
     await page.setViewportSize({ width, height: 900 });
     const scan = async (name: string) => {
       await page.addScriptTag({ path: process.env.AXE_PATH! });
-      const result = await page.evaluate(async () => (window as any).axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa'] }));
-      const found = result.violations.map((v: any) => ({ id: v.id, impact: v.impact, nodes: v.nodes.length, targets: v.nodes.slice(0, 4).map((n: any) => n.target.join(' ')) }));
+      const result = await page.evaluate(async () =>
+        (window as any).axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa'] }),
+      );
+      const found = result.violations.map((v: any) => ({
+        id: v.id,
+        impact: v.impact,
+        nodes: v.nodes.length,
+        targets: v.nodes.slice(0, 4).map((n: any) => n.target.join(' ')),
+      }));
       console.log(`AXE ${width}px ${name}:`, JSON.stringify(found));
     };
     await page.getByRole('button', { name: /^Reminders/ }).click();
@@ -55,10 +62,12 @@ for (const width of [1440, 360]) {
     await scan('sales-list-pager');
     await page.goto('/new/quotation');
     const pick = page.getByRole('combobox', { name: 'Product 1', exact: true });
-    await pick.click(); await pick.fill('Flex');
+    await pick.click();
+    await pick.fill('Flex');
     await page.getByRole('option', { name: /Flex/ }).first().click();
     await expect(page.getByLabel('Width line 1 size 1')).toBeVisible();
-    await page.getByLabel('Width line 1 size 1').fill('4'); await page.getByLabel('Height line 1 size 1').fill('4');
+    await page.getByLabel('Width line 1 size 1').fill('4');
+    await page.getByLabel('Height line 1 size 1').fill('4');
     await page.getByRole('button', { name: 'Add size to line 1' }).click();
     await scan('quotation-size-rows');
     await page.goto('/contacts');
@@ -69,8 +78,37 @@ for (const width of [1440, 360]) {
   });
 }
 
-test('BUG-022: the drafts reminder opens the Sales list showing drafts only, with a way back to everything', async ({ page }) => {
+test('BUG-022: the drafts reminder opens the Sales list showing drafts only, with a way back to everything', async ({
+  page,
+}) => {
   await signIn(page);
+  // The demo company starts with no drafts, so save one through the API instead of relying on an earlier spec file.
+  const me = await (await page.request.get('/api/v1/me')).json();
+  const customer = await (
+    await page.request.post('/api/v1/contacts', {
+      data: { name: `QA draft ${crypto.randomUUID().slice(0, 6)}`, kind: 'customer' },
+    })
+  ).json();
+  const service = await (
+    await page.request.post('/api/v1/products', {
+      data: {
+        name: `QA service ${crypto.randomUUID().slice(0, 6)}`,
+        sku: `QA-${crypto.randomUUID().slice(0, 8)}`,
+        track_stock: false,
+      },
+    })
+  ).json();
+  const warehouse = (await (await page.request.get('/api/v1/warehouses')).json())[0].id;
+  const draft = await page.request.post('/api/v1/documents', {
+    data: {
+      kind: 'sale',
+      date: me.today,
+      contact_id: customer.id,
+      warehouse_id: warehouse,
+      lines: [{ product_id: service.id, quantity: '1', unit_price: '100' }],
+    },
+  });
+  expect(draft.ok(), await draft.text()).toBeTruthy();
   await page.goto('/sales?status=draft');
   const note = page.getByRole('status').filter({ hasText: 'Showing drafts only' });
   await expect(note).toBeVisible();

@@ -1,0 +1,356 @@
+# Hisaab on AWS: one stack per environment (hisaab-staging, later hisaab-production).
+#
+#   Browser ──HTTPS──> CloudFront ──/api/*──> API Gateway (HTTP API) ──> Lambda (FastAPI)
+#                          │                                                 │
+#                          └──everything else──> S3 (built React app)        └──> PostgreSQL
+#
+# One domain for the site and the API, so sign-in cookies and the CSP work as on Vercel.
+# The database is outside AWS (Supabase now, Neon later): no VPC, NAT gateway, VPC endpoint,
+# RDS or public IPv4 address, which keeps the bill at a few dollars a month at low traffic.
+#
+# Secrets live in SSM Parameter Store under /hisaab/<env>/ and are read by the function at a cold
+# start; none are in this template or the function's settings. Deploy with scripts/aws_deploy.py,
+# which builds, migrates the database and runs `aws cloudformation package/deploy` (docs/aws.md).
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Hisaab accounting (site, API and background jobs)
+
+Parameters:
+  EnvName:
+    Type: String
+    AllowedPattern: '[a-z][a-z0-9-]{1,20}'
+    Description: staging or production; also the SSM folder /hisaab/<EnvName>/
+  OriginSecret:
+    Type: String
+    NoEcho: true
+    MinLength: 32
+    Description: Random string CloudFront sends to the API; must equal SSM /hisaab/<EnvName>/ORIGIN_SECRET
+  AppUrl:
+    Type: String
+    Default: ''
+    Description: Public address for links in emails. The deploy script sets it to the CloudFront address unless given.
+  MailBackend:
+    Type: String
+    Default: console
+    AllowedValues: [console, resend, smtp]
+  MailFrom:
+    Type: String
+    Default: 'Hisaab <no-reply@localhost>'
+  ApiConcurrency:
+    Type: Number
+    Default: 0
+    Description: Most API copies running at once (caps database connections). 0 = no reservation; new AWS accounts often cannot reserve any.
+  JobSchedule:
+    Type: String
+    Default: rate(15 minutes)
+    Description: How often queued background jobs (imports, insights, PDFs) are run.
+  AlarmEmail:
+    Type: String
+    Default: ''
+    Description: Email that gets alarm notices (AWS sends a confirmation link first). Empty = alarms only show in the console.
+
+Conditions:
+  NoAppUrl: !Equals [!Ref AppUrl, '']
+  CapConcurrency: !Not [!Equals [!Ref ApiConcurrency, 0]]
+  HasAlarmEmail: !Not [!Equals [!Ref AlarmEmail, '']]
+
+Globals:
+  Function:
+    Runtime: python3.12            # Amazon Linux 2023: takes the newer manylinux_2_28 wheels
+    Architectures: [arm64]          # cheaper per GB-second than x86 and in the same free tier
+    MemorySize: 512
+    Environment:
+      Variables:
+        HISAAB_SSM_PREFIX: !Sub /hisaab/${EnvName}/
+        SHARED_RATE_LIMITS: 'true'  # many function copies share one set of sign-in counters
+        COOKIE_SECURE: 'true'
+        AUTH_CHALLENGE: 'true'
+        MAIL_BACKEND: !Ref MailBackend
+        MAIL_FROM: !Ref MailFrom
+        # Not the distribution's own address: that would loop (function -> CloudFront -> API ->
+        # function). scripts/aws_deploy.py fills it in from the stack's SiteUrl after the first deploy.
+        APP_URL: !If [NoAppUrl, !Ref AWS::NoValue, !Ref AppUrl]
+
+Resources:
+  # ---------- API ----------
+  Api:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 50     # protects the database and the bill from floods
+        ThrottlingRateLimit: 25
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: api.lambda_handler.handler
+      CodeUri: ../../build/lambda   # per function: `aws cloudformation package` ignores Globals.CodeUri
+      Timeout: 29                    # API Gateway gives up at 30 s
+      ReservedConcurrentExecutions: !If [CapConcurrency, !Ref ApiConcurrency, !Ref AWS::NoValue]
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: ssm:GetParametersByPath
+              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/hisaab/${EnvName}/  # matches the prefix exactly, trailing slash included
+            - Effect: Allow             # SecureString parameters use the account's aws/ssm key
+              Action: kms:Decrypt
+              Resource: '*'
+              Condition: {StringEquals: {'kms:ViaService': !Sub 'ssm.${AWS::Region}.amazonaws.com'}}
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /api/{proxy+}
+            Method: ANY
+
+  ApiLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${ApiFunction}
+      RetentionInDays: 30            # logs cost money to keep; a month is enough to debug
+
+  WorkerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: api.lambda_handler.worker
+      CodeUri: ../../build/lambda   # per function: `aws cloudformation package` ignores Globals.CodeUri
+      Timeout: 300
+      ReservedConcurrentExecutions: !If [CapConcurrency, 1, !Ref AWS::NoValue]
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: ssm:GetParametersByPath
+              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/hisaab/${EnvName}/  # matches the prefix exactly, trailing slash included
+            - Effect: Allow             # SecureString parameters use the account's aws/ssm key
+              Action: kms:Decrypt
+              Resource: '*'
+              Condition: {StringEquals: {'kms:ViaService': !Sub 'ssm.${AWS::Region}.amazonaws.com'}}
+      Events:
+        Schedule:
+          Type: ScheduleV2
+          Properties:
+            Name: !Sub hisaab-${EnvName}-jobs   # a hisaab-* name, which the deploy policy allows
+            ScheduleExpression: !Ref JobSchedule
+
+  WorkerLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${WorkerFunction}
+      RetentionInDays: 30
+
+  # ---------- Site files ----------
+  SiteBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules: [{ObjectOwnership: BucketOwnerEnforced}]
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+
+  SiteBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref SiteBucket
+      PolicyDocument:
+        Statement:
+          - Sid: CloudFrontReadsTheSite
+            Effect: Allow
+            Principal: {Service: cloudfront.amazonaws.com}
+            Action: s3:GetObject
+            Resource: !Sub ${SiteBucket.Arn}/*
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${Site}
+          - Sid: HttpsOnly
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource: [!GetAtt SiteBucket.Arn, !Sub '${SiteBucket.Arn}/*']
+            Condition: {Bool: {aws:SecureTransport: 'false'}}
+
+  SiteOriginAccess:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub hisaab-${EnvName}-site
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  # Pre-rendered public pages (/pricing, /features/jobs) get their own index.html; app routes (/sales,
+  # /documents/123) get the app shell, app.html; files and /api/* are untouched.
+  # A distribution-wide 404 -> index.html error page would also swallow the API's own 404s.
+  SpaRewrite:
+    Type: AWS::CloudFront::Function
+    Properties:
+      Name: !Sub hisaab-${EnvName}-spa
+      AutoPublish: true
+      FunctionConfig: {Comment: Serve public pages and the app shell, Runtime: cloudfront-js-2.0}
+      FunctionCode: |
+        function handler(event) {
+          var request = event.request;
+          var last = request.uri.split('/').pop();
+          var pages = ['/', '/features', '/features/billing', '/features/stock', '/features/purchases', '/features/collections', '/features/jobs', '/features/reports', '/features/nepali', '/features/team', '/pricing', '/about', '/contact', '/faq', '/security', '/privacy', '/terms'];
+          var uri = request.uri.length > 1 ? request.uri.replace(/\/$/, '') : '/';
+          if (last.indexOf('.') !== -1) { return request; }
+          if (uri === '/') { request.uri = '/index.html'; }
+          else if (pages.indexOf(uri) !== -1) { request.uri = uri + '/index.html'; }
+          else { request.uri = '/app.html'; }
+          return request;
+        }
+
+  # The same headers vercel.json sets on the site's pages.
+  SiteHeaders:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub hisaab-${EnvName}-site-headers
+        SecurityHeadersConfig:
+          ContentSecurityPolicy:
+            Override: true
+            ContentSecurityPolicy: "default-src 'self'; script-src 'self' 'sha256-8ckjReJNe0XCtre8se6n4rk9kthtHeCinN141ktjTbE='; style-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+          FrameOptions: {FrameOption: DENY, Override: true}
+          ContentTypeOptions: {Override: true}
+          ReferrerPolicy: {ReferrerPolicy: same-origin, Override: true}
+          StrictTransportSecurity: {AccessControlMaxAgeSec: 31536000, IncludeSubdomains: true, Override: true}
+        CustomHeadersConfig:
+          Items:
+            - {Header: Permissions-Policy, Value: 'camera=(), microphone=(), geolocation=(), payment=()', Override: true}
+
+  # The API sends its own headers; this adds HSTS and keeps API answers out of shared caches.
+  ApiHeaders:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub hisaab-${EnvName}-api-headers
+        SecurityHeadersConfig:
+          ContentTypeOptions: {Override: true}
+          StrictTransportSecurity: {AccessControlMaxAgeSec: 31536000, IncludeSubdomains: true, Override: true}
+
+  Site:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: !Sub Hisaab ${EnvName}
+        HttpVersion: http2and3
+        PriceClass: PriceClass_200   # includes edge locations in India, close to Nepal
+        DefaultRootObject: index.html
+        Origins:
+          - Id: site
+            DomainName: !GetAtt SiteBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt SiteOriginAccess.Id
+            S3OriginConfig: {OriginAccessIdentity: ''}
+          - Id: api
+            DomainName: !Sub ${Api}.execute-api.${AWS::Region}.${AWS::URLSuffix}
+            CustomOriginConfig: {OriginProtocolPolicy: https-only, OriginSSLProtocols: [TLSv1.2]}
+            OriginCustomHeaders:
+              - {HeaderName: x-origin-verify, HeaderValue: !Ref OriginSecret}
+        DefaultCacheBehavior:
+          TargetOriginId: site
+          ViewerProtocolPolicy: redirect-to-https
+          Compress: true
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6           # Managed-CachingOptimized
+          ResponseHeadersPolicyId: !Ref SiteHeaders
+          FunctionAssociations:
+            - {EventType: viewer-request, FunctionARN: !GetAtt SpaRewrite.FunctionMetadata.FunctionARN}
+        CacheBehaviors:
+          - PathPattern: /api/*
+            TargetOriginId: api
+            ViewerProtocolPolicy: https-only
+            AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
+            Compress: true
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad         # Managed-CachingDisabled
+            # Managed-AllViewerExceptHostHeader: cookies, query, the app's headers and CloudFront's
+            # viewer-address header, but not Host, which API Gateway must see as its own name.
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+            ResponseHeadersPolicyId: !Ref ApiHeaders
+
+  # Alarms: one topic, so a single email subscription covers them all. Standard alarms are free up to 10.
+  Alarms:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub hisaab-${EnvName}-alarms
+  AlarmEmailSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlarmEmail
+    Properties:
+      TopicArn: !Ref Alarms
+      Protocol: email
+      Endpoint: !Ref AlarmEmail
+
+  ApiErrors:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub hisaab-${EnvName}-ApiErrors
+      AlarmDescription: The API Lambda failed (crash, timeout or import error) 3+ times in 5 minutes.
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref ApiFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 3
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Alarms]
+      OKActions: [!Ref Alarms]
+
+  WorkerErrors:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub hisaab-${EnvName}-WorkerErrors
+      AlarmDescription: The background job Lambda failed.
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref WorkerFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Alarms]
+      OKActions: [!Ref Alarms]
+
+  ApiServerErrors:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub hisaab-${EnvName}-ApiServerErrors
+      AlarmDescription: The API returned 5+ server errors (5xx) in 5 minutes.
+      Namespace: AWS/ApiGateway
+      MetricName: 5xx
+      Dimensions:
+        - Name: ApiId
+          Value: !Ref Api
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 5
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Alarms]
+      OKActions: [!Ref Alarms]
+
+Outputs:
+  SiteUrl:
+    Value: !Sub https://${Site.DomainName}
+  SiteBucketName:
+    Value: !Ref SiteBucket
+  DistributionId:
+    Value: !Ref Site
+  ApiFunctionName:
+    Value: !Ref ApiFunction
+  WorkerFunctionName:
+    Value: !Ref WorkerFunction

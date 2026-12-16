@@ -20,12 +20,20 @@ export function useLiveSync(tenant: string, interval = 20_000) {
         if (stopped) return;
         if (seen.current !== null && version !== seen.current) await refreshCompany(cache, tenant);
         seen.current = version;
-      } catch { /* the next tick tries again; errors already show on the screens that need the data */ }
+      } catch {
+        /* the next tick tries again; errors already show on the screens that need the data */
+      }
     }
     check();
     const timer = window.setInterval(check, interval);
-    const onVisible = () => { if (document.visibilityState === 'visible') check(); };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') check();
+    };
     document.addEventListener('visibilitychange', onVisible);
-    return () => { stopped = true; window.clearInterval(timer); document.removeEventListener('visibilitychange', onVisible); };
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [cache, tenant, interval]);
 }

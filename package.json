@@ -1,33 +1,39 @@
 {
   "name": "hisaab-web",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE",
   "version": "0.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5188",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && vite build --ssr web/site-server.tsx --outDir build/ssr && node scripts/prerender.mjs",
     "vercel-build": "node scripts/vercel-build.mjs",
     "preview": "vite preview --host 127.0.0.1 --port 4188",
     "test": "playwright test",
-    "api:types": "node scripts/generate-types.mjs"
+    "api:types": "node scripts/generate-types.mjs",
+    "format": "prettier --write \"web/**/*.{ts,tsx,css}\" \"e2e/**/*.ts\" \"*.ts\" && ruff format api tests scripts migrations",
+    "format:check": "prettier --check \"web/**/*.{ts,tsx,css}\" \"e2e/**/*.ts\" \"*.ts\" && ruff format --check api tests scripts migrations"
   },
   "dependencies": {
-    "@fontsource-variable/anek-devanagari": "^5.3.0",
+    "@fontsource-variable/anek-devanagari": "^5.3.1",
     "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
     "@tanstack/react-query": "^5.108.7",
-    "lucide-react": "^0.468.0",
+    "lucide-react": "^1.91.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-router-dom": "^7.18.7"
   },
   "devDependencies": {
-    "@playwright/test": "^1.51.0",
-    "@types/node": "^22.0.0",
-    "@types/react": "^19.0.0",
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^4.4.0",
+    "beasties": "^0.5.7",
     "openapi-typescript": "^7.8.0",
-    "typescript": "~5.8.3",
+    "prettier": "3.10.3",
+    "subset-font": "^2.10.0",
+    "typescript": "~5.9.3",
     "vite": "^6.3.0"
   }
 }

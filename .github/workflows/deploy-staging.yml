@@ -1,0 +1,54 @@
+# Deploys every merge to main to the AWS staging stack (infra/aws/template.yaml) with
+# scripts/aws_deploy.py: build, run migrations, update the stack, upload the site.
+#
+# AWS access is short-lived, through OpenID Connect: no AWS keys are stored in GitHub.
+# One-time setup (docs/aws.md, "Deploy from GitHub"):
+#   1. deploy infra/aws/github-deploy-role.yaml
+#   2. set the repository variable AWS_DEPLOY_ROLE_ARN to its RoleArn output
+# Until that variable exists, the job is skipped.
+name: Deploy staging
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'docs/**', 'shots/**', '.github/ISSUE_TEMPLATE/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write   # to request the OpenID Connect token AWS trusts
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false   # never stop a CloudFormation update half way
+jobs:
+  deploy:
+    if: ${{ vars.AWS_DEPLOY_ROLE_ARN != '' && !github.event.repository.fork }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}  # see ci.yml
+    timeout-minutes: 30
+    environment:
+      name: staging
+      url: ${{ steps.deploy.outputs.url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: '3.12', cache: pip, cache-dependency-path: requirements.lock.txt }
+      - uses: actions/setup-node@v7
+        with: { node-version: '22', cache: npm }
+      - name: Install deploy tools (alembic for migrations)
+        run: pip install -r requirements.lock.txt
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-1
+          role-session-name: hisaab-staging-${{ github.run_id }}
+      - name: Deploy
+        id: deploy
+        run: |
+          python scripts/aws_deploy.py --env staging | tee deploy.log
+          echo "url=$(grep -o 'https://[a-z0-9.]*cloudfront.net' deploy.log | tail -1)" >> "$GITHUB_OUTPUT"
+      - name: Check the deployed API
+        run: |
+          for i in 1 2 3; do
+            body=$(curl -fsS -m 40 "${{ steps.deploy.outputs.url }}/api/v1/health") && break
+            sleep 10
+          done
+          echo "$body"
+          echo "$body" | grep -q '"database":"ready"'

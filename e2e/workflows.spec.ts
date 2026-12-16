@@ -1,14 +1,20 @@
 import { test, expect } from '@playwright/test';
 
-test.afterEach(async ({page},info)=>{
-  if(info.status!==info.expectedStatus){
-    const invalid=await page.locator('.editor-form :invalid').evaluateAll(elements=>elements.map(element=>({tag:element.tagName,id:element.id,message:(element as HTMLInputElement).validationMessage})));
-    await info.attach('invalid-fields',{body:JSON.stringify(invalid),contentType:'application/json'});
+test.afterEach(async ({ page }, info) => {
+  if (info.status !== info.expectedStatus) {
+    const invalid = await page.locator('.editor-form :invalid').evaluateAll(elements =>
+      elements.map(element => ({
+        tag: element.tagName,
+        id: element.id,
+        message: (element as HTMLInputElement).validationMessage,
+      })),
+    );
+    await info.attach('invalid-fields', { body: JSON.stringify(invalid), contentType: 'application/json' });
   }
 });
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/login');
   await page.getByLabel('Email address').fill('owner@hisaab.demo');
   await page.getByLabel('Password', { exact: true }).fill('Hisaab-demo-2026!');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
@@ -21,7 +27,10 @@ async function pickProduct(page: import('@playwright/test').Page, line: number, 
   const box = page.getByRole('combobox', { name: `Product ${line}`, exact: true });
   await box.click();
   await box.fill(query);
-  await page.getByRole('option', { name: new RegExp(query, 'i') }).first().click();
+  await page
+    .getByRole('option', { name: new RegExp(query, 'i') })
+    .first()
+    .click();
 }
 
 test('owner can inspect collection evidence and create a contact', async ({ page }) => {
@@ -56,6 +65,7 @@ test('invoice draft survives a reload and posts once', async ({ page }) => {
   await page.getByLabel('Notes').fill('Browser verified draft');
   await page.reload();
   await expect(page.getByLabel('Notes')).toHaveValue('Browser verified draft');
+  await page.getByRole('group', { name: 'Paid by' }).getByText('Cash', { exact: true }).click();
   await page.getByRole('button', { name: 'Save draft', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Post transaction', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Post transaction', exact: true }).click();
@@ -95,21 +105,26 @@ test('capture desktop and mobile with no application crashes', async ({ page }, 
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.screenshot({ path: testInfo.outputPath('overview-mobile.png'), fullPage: true });
+  // On phones the language switch lives in the More drawer.
+  await page.getByRole('navigation', { name: 'Quick navigation' }).getByRole('button', { name: 'More' }).click();
   await page.getByRole('button', { name: 'नेपाली' }).click();
   await page.screenshot({ path: testInfo.outputPath('overview-nepali.png'), fullPage: true });
   expect(crashes).toEqual([]);
 });
 
-test('restored invoice waits for warehouse choices before it can be saved',async({page})=>{
+test('restored invoice waits for warehouse choices before it can be saved', async ({ page }) => {
   await page.goto('/new/sale');
-  await page.getByLabel('Customer', { exact: true }).selectOption({label:'Pokhara Mart'});
+  await page.getByLabel('Customer', { exact: true }).selectOption({ label: 'Pokhara Mart' });
   await pickProduct(page, 1, 'Basmati');
   await page.getByLabel('Notes').fill('Slow warehouse restoration');
-  await page.route('**/api/v1/warehouses*',async route=>{await new Promise(resolve=>setTimeout(resolve,2000));await route.continue();});
+  await page.route('**/api/v1/warehouses*', async route => {
+    await new Promise(resolve => setTimeout(resolve, 2000));
+    await route.continue();
+  });
   await page.reload();
   await expect(page.getByLabel('Notes')).toHaveValue('Slow warehouse restoration');
-  await expect(page.getByRole('button',{name:'Save draft',exact:true})).toBeDisabled();
-  await expect(page.getByRole('button',{name:'Save draft',exact:true})).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Save draft', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Save draft', exact: true })).toBeEnabled();
 });
 
 test('new sale defaults to walk-in and can create a made-to-order item from search', async ({ page }) => {
@@ -143,10 +158,13 @@ test('print shop flow: add stock, invoice tracked as a job, A4 print', async ({ 
 
   await page.goto('/new/sale');
   const box = page.getByRole('combobox', { name: 'Product 1', exact: true });
-  await box.click(); await box.fill(sku);
+  await box.click();
+  await box.fill(sku);
   await page.getByRole('option', { name: new RegExp(sku) }).click();
   await page.getByLabel(/Job details/).fill('Engraved plate ' + sku);
+  await page.locator('details.more-details').evaluate(d => ((d as HTMLDetailsElement).open = true));
   await page.getByLabel(/Track as a job/).check();
+  await page.getByRole('group', { name: 'Paid by' }).getByText('Cash', { exact: true }).click();
   await page.getByRole('button', { name: /Save draft/ }).click();
   await expect(page.getByRole('heading', { name: 'Job status' })).toBeVisible();
   await expect(page.getByText('Engraved plate ' + sku)).toBeVisible();
@@ -162,7 +180,12 @@ test('quotation takes an advance, converts to an invoice, and the advance is app
   await page.goto('/new/quotation');
   await page.getByLabel('Customer', { exact: true }).selectOption({ label: 'Pokhara Mart' });
   const box = page.getByRole('combobox', { name: 'Product 1', exact: true });
-  await box.click(); await box.fill('Basmati'); await page.getByRole('option', { name: /Basmati/ }).first().click();
+  await box.click();
+  await box.fill('Basmati');
+  await page
+    .getByRole('option', { name: /Basmati/ })
+    .first()
+    .click();
   await page.getByLabel('Quantity 1').fill('2');
   await page.getByRole('button', { name: /Save draft/ }).click();
   await expect(page.getByRole('button', { name: 'Post transaction' })).toBeVisible();
@@ -193,7 +216,8 @@ test('quotation takes an advance, converts to an invoice, and the advance is app
 test('quantity arrows step by whole numbers and decimals can still be typed', async ({ page }) => {
   await page.goto('/new/sale');
   const qty = page.getByLabel('Quantity 1');
-  await qty.fill('2'); await qty.press('ArrowUp');
+  await qty.fill('2');
+  await qty.press('ArrowUp');
   await expect(qty).toHaveValue('3');
   await qty.fill('2.5');
   await expect(qty).toHaveValue('2.5');
@@ -214,6 +238,7 @@ test('size-priced banner works out square feet, prints a job ticket without pric
   await expect(page.locator('.modal')).toHaveCount(0);
 
   await page.goto('/new/sale');
+  await page.locator('details.more-details').evaluate(d => ((d as HTMLDetailsElement).open = true));
   await page.getByLabel('Warehouse', { exact: true }).selectOption({ label: 'Kathmandu warehouse' });
   await pickProduct(page, 1, sku);
   await page.getByLabel('Width line 1 size 1').fill('10');
@@ -223,9 +248,12 @@ test('size-priced banner works out square feet, prints a job ticket without pric
   await expect(page.locator('.size-amount')).toContainText('Rs. 2,000');
   // Inches convert to square feet: 36 x 24 in = 6 sq ft.
   await page.getByLabel('Measured in line 1 size 1').selectOption('in');
-  await page.getByLabel('Width line 1 size 1').fill('36'); await page.getByLabel('Height line 1 size 1').fill('24'); await page.getByLabel('Copies line 1 size 1').fill('1');
+  await page.getByLabel('Width line 1 size 1').fill('36');
+  await page.getByLabel('Height line 1 size 1').fill('24');
+  await page.getByLabel('Copies line 1 size 1').fill('1');
   await expect(page.getByText('Total 6 sq ft')).toBeVisible();
   await page.getByLabel('Job details 1').fill('eyelets');
+  await page.getByRole('group', { name: 'Paid by' }).getByText('Cash', { exact: true }).click();
   await page.getByRole('button', { name: /Save draft/ }).click();
   await expect(page.getByRole('button', { name: 'Job ticket' })).toBeVisible();
   const id = page.url().split('/').pop();
@@ -243,22 +271,37 @@ test('quantity prices follow the quantity until a price is typed by hand', async
   await page.getByText('Service or made-to-order').click();
   await page.getByRole('button', { name: 'By quantity' }).click();
   await page.getByLabel(/Price each, below/).fill('3');
-  await page.getByLabel(/^From quantity .* 1$/).fill('100'); await page.getByLabel('Price each (NPR) 1').fill('2');
+  await page.getByLabel(/^From quantity .* 1$/).fill('100');
+  await page.getByLabel('Price each (NPR) 1').fill('2');
   await page.getByRole('button', { name: 'Add quantity price' }).click();
-  await page.getByLabel(/^From quantity .* 2$/).fill('500'); await page.getByLabel('Price each (NPR) 2').fill('1.6');
+  await page.getByLabel(/^From quantity .* 2$/).fill('500');
+  await page.getByLabel('Price each (NPR) 2').fill('1.6');
   await page.getByRole('button', { name: 'Save product' }).click();
   await expect(page.locator('.modal')).toHaveCount(0);
 
   await page.goto('/new/quotation');
   await pickProduct(page, 1, sku);
-  const qty = page.getByLabel('Quantity 1'), price = page.getByLabel('Unit price 1');
-  await qty.fill('50'); await expect(price).toHaveValue('3');
-  await qty.fill('100'); await expect(price).toHaveValue('2');
-  await qty.fill('1000'); await expect(price).toHaveValue('1.6');
+  const qty = page.getByLabel('Quantity 1'),
+    price = page.getByLabel('Unit price 1');
+  await qty.fill('50');
+  await expect(price).toHaveValue('3');
+  await qty.fill('100');
+  await expect(price).toHaveValue('2');
+  await qty.fill('1000');
+  await expect(price).toHaveValue('1.6');
   await price.fill('1.5');
-  await qty.fill('600'); await expect(price).toHaveValue('1.5');
+  await qty.fill('600');
+  await expect(price).toHaveValue('1.5');
   await page.getByRole('button', { name: 'Use Rs. 1.60 each' }).click();
   await expect(price).toHaveValue('1.6');
+});
+
+test('a first visit opens in the dark theme, even on a light device', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.addInitScript(() => localStorage.removeItem('hisaab.theme'));
+  await page.goto('/settings?tab=account');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.getByRole('button', { name: 'Dark', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('appearance can follow the device', async ({ page }) => {
@@ -307,5 +350,7 @@ test('units come from Settings; a new product gets a category and an SKU made fo
   // The next product in that category offers it in the list and the next code.
   await page.getByRole('button', { name: 'Add product' }).click();
   await page.getByLabel('Category').selectOption({ label: 'Cement ' + stamp });
-  await expect(page.getByLabel('SKU', { exact: true })).toHaveValue('CEM-' + String(Number(sku.slice(4)) + 1).padStart(4, '0'));
+  await expect(page.getByLabel('SKU', { exact: true })).toHaveValue(
+    'CEM-' + String(Number(sku.slice(4)) + 1).padStart(4, '0'),
+  );
 });

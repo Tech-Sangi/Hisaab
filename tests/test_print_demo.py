@@ -19,7 +19,9 @@ def db(tmp_path):
 
 
 def owner(db, demo=True):
-    user = create_company(db, Register(company="Old name", name="Demo Owner", email="demo@example.com", password="a-long-test-password"))
+    user = create_company(
+        db, Register(company="Old name", name="Demo Owner", email="demo@example.com", password="a-long-test-password")
+    )
     db.get(m.Tenant, user.tenant_id).demo = demo
     db.flush()
     return user
@@ -44,7 +46,9 @@ def test_print_demo_fills_balanced_books_with_jobs_quotes_and_advances(db):
     paid = db.scalar(select(func.sum(m.Allocation.amount)).where(m.Allocation.document_id == converted.id))
     assert Decimal(paid) == Decimal("3000")
     # Size and quantity pricing are both on show.
-    methods = {p.pricing["method"] for p in db.scalars(select(m.Product).where(m.Product.tenant_id == tenant.id)) if p.pricing}
+    methods = {
+        p.pricing["method"] for p in db.scalars(select(m.Product).where(m.Product.tenant_id == tenant.id)) if p.pricing
+    }
     assert methods == {"area", "tiers"}
 
 

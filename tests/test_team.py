@@ -5,7 +5,9 @@ STAFF_PASSWORD = "Staff-password-2026!"
 
 
 def add_member(client, role="Sales", email="staff@test.np"):
-    r = client.post("/api/v1/users", json={"name": "Staff Member", "email": email, "password": STAFF_PASSWORD, "role": role})
+    r = client.post(
+        "/api/v1/users", json={"name": "Staff Member", "email": email, "password": STAFF_PASSWORD, "role": role}
+    )
     assert r.status_code == 201, r.text
     return r.json()["id"]
 
@@ -64,7 +66,10 @@ def test_owner_cannot_change_own_access_or_other_companies(client):
     assert client.post(f"/api/v1/users/{me}/password", json={"password": "Another-pass-2026!"}).status_code == 409
 
     outsider = second_client(client)
-    outsider.post("/api/v1/auth/register", json={"company": "Elsewhere", "name": "Else Owner", "email": "else@test.np", "password": "Else-password-2026!"})
+    outsider.post(
+        "/api/v1/auth/register",
+        json={"company": "Elsewhere", "name": "Else Owner", "email": "else@test.np", "password": "Else-password-2026!"},
+    )
     assert outsider.patch(f"/api/v1/users/{me}", json={"active": False}).status_code == 404
     assert outsider.post(f"/api/v1/users/{me}/password", json={"password": "Another-pass-2026!"}).status_code == 404
 
@@ -97,11 +102,17 @@ def test_owner_resets_password_and_member_is_signed_out(client):
 def test_user_changes_own_password_and_other_sessions_end(client):
     laptop = second_client(client)
     assert sign_in(laptop, **OWNER).status_code == 200
-    bad = client.post("/api/v1/me/password", json={"current_password": "wrong-password", "new_password": "Brand-new-pass-2026!"})
+    bad = client.post(
+        "/api/v1/me/password", json={"current_password": "wrong-password", "new_password": "Brand-new-pass-2026!"}
+    )
     assert bad.status_code == 400
-    same = client.post("/api/v1/me/password", json={"current_password": OWNER["password"], "new_password": OWNER["password"]})
+    same = client.post(
+        "/api/v1/me/password", json={"current_password": OWNER["password"], "new_password": OWNER["password"]}
+    )
     assert same.status_code == 400
-    r = client.post("/api/v1/me/password", json={"current_password": OWNER["password"], "new_password": "Brand-new-pass-2026!"})
+    r = client.post(
+        "/api/v1/me/password", json={"current_password": OWNER["password"], "new_password": "Brand-new-pass-2026!"}
+    )
     assert r.status_code == 200, r.text
     assert client.get("/api/v1/me").status_code == 200  # this browser stays signed in
     assert laptop.get("/api/v1/me").status_code == 401  # the other one does not

@@ -1,0 +1,437 @@
+import React, { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { api, send, ApiError, type AuthOptions, type Me } from '../api';
+import { Button, ErrorNotice, Field, Success } from '../components';
+import { humanCheckHeaders, prepareHumanCheck } from '../humancheck';
+import { client } from './queryClient';
+
+export function Credit() {
+  return (
+    <span className="credit">
+      Built with{' '}
+      <svg className="credit-heart" viewBox="0 0 16 16" width="12" height="12" role="img" aria-label="love">
+        <path d="M8 14.2 2.3 8.6A3.4 3.4 0 0 1 7.1 3.8L8 4.7l.9-.9a3.4 3.4 0 0 1 4.8 4.8Z" fill="currentColor" />
+      </svg>{' '}
+      by{' '}
+      <a href="https://techsangi.com.np" target="_blank" rel="noopener">
+        Tech Sangi
+      </a>
+    </span>
+  );
+}
+
+export function Brand() {
+  return (
+    <Link to="/" className="brand" aria-label="Hisaab home">
+      <img src="/hisaab.svg" alt="" width="35" height="35" />
+      <span>
+        hisaab<span className="brand-period">.</span>
+      </span>
+    </Link>
+  );
+}
+
+/* Signature: the double rule an accountant draws under a total once the books balance.
+   It draws itself once per visit; moving between sign-in steps doesn't replay it. */
+let ruleDrawn = false;
+function AuthLayout({ children }: { children: ReactNode }) {
+  const [draw] = useState(() => {
+    const first = !ruleDrawn;
+    ruleDrawn = true;
+    return first;
+  });
+  return (
+    <main className="signin">
+      <header className="signin-top">
+        <Brand />
+      </header>
+      <section className="signin-story">
+        <h1>
+          Your business,
+          <br />
+          in balance.
+        </h1>
+        <span className={`balance-rule${draw ? ' draw' : ''}`} aria-hidden="true" />
+        <p>Sales, stock and ledgers for Nepal’s businesses, kept in one set of books.</p>
+        <p lang="ne" className="signin-ne">
+          हरेक कारोबारको हिसाब।
+        </p>
+      </section>
+      <section className="signin-card" aria-labelledby="signin-title">
+        {children}
+      </section>
+      <footer className="signin-foot">
+        <span>Made for the way Nepal does business.</span>
+        <Credit />
+      </footer>
+    </main>
+  );
+}
+
+/* Moves focus to the card's heading whenever the card changes, so screen readers announce the new step. */
+function useHeadingFocus(step: string) {
+  const ref = useRef<HTMLHeadingElement>(null);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    ref.current?.focus();
+  }, [step]);
+  return ref;
+}
+
+type AuthView = 'signin' | 'register' | 'forgot' | 'sent';
+type AuthState = { view?: 'forgot'; reset?: string } | null;
+
+export function SignIn({ expired }: { expired: boolean }) {
+  const options = useQuery({
+    queryKey: ['auth-options'],
+    queryFn: () => api<AuthOptions>('/auth/options'),
+    staleTime: Infinity,
+  });
+  const canRegister = options.data?.registration_enabled === true;
+  const arrival = useLocation().state as AuthState;
+  const [view, setView] = useState<AuthView>(arrival?.view === 'forgot' ? 'forgot' : 'signin');
+  const [email, setEmail] = useState(arrival?.reset ?? '');
+  const [notice, setNotice] = useState(arrival?.reset ? 'Password changed. Sign in with your new password.' : '');
+  const [minutes, setMinutes] = useState(30);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const heading = useHeadingFocus(view);
+  const register = canRegister && view === 'register';
+  const go = (next: AuthView) => {
+    setView(next);
+    setError(null);
+    setNotice('');
+  };
+  useEffect(() => {
+    prepareHumanCheck();
+  }, []);
+
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    setNotice('');
+    const data = Object.fromEntries(new FormData(e.currentTarget).entries());
+    // Honeypot: a field people never see. Only form-filling bots put anything in it.
+    const trap = data.company_url;
+    delete data.company_url;
+    if (trap) {
+      setBusy(false);
+      setError(new Error('Email or password is incorrect'));
+      return;
+    }
+    // The invisible bot check; one automatic retry if its proof expired.
+    const guarded = async <T,>(path: string, body: unknown) => {
+      try {
+        return await send<T>(path, body, await humanCheckHeaders());
+      } catch (failure) {
+        if (failure instanceof ApiError && failure.status === 428)
+          return send<T>(path, body, await humanCheckHeaders());
+        throw failure;
+      }
+    };
+    try {
+      if (view === 'forgot') {
+        const sent = await guarded<{ minutes: number }>('/auth/password-reset', { email });
+        setMinutes(sent.minutes);
+        setView('sent');
+        return;
+      }
+      const me = await guarded<Me>(register ? '/auth/register' : '/auth/login', data);
+      client.removeQueries({ predicate: query => query.queryKey[0] !== 'me' });
+      client.setQueryData(['me'], me);
+      window.dispatchEvent(new Event('hisaab:signed-in'));
+    } catch (error) {
+      setError(error);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const emailField = (
+    <Field
+      label="Email address"
+      name="email"
+      type="email"
+      autoComplete="username"
+      inputMode="email"
+      spellCheck={false}
+      required
+      value={email}
+      onChange={e => setEmail(e.target.value)}
+    />
+  );
+
+  if (view === 'sent')
+    return (
+      <AuthLayout>
+        <h2 id="signin-title" ref={heading} tabIndex={-1}>
+          Check your email
+        </h2>
+        <p className="signin-lede">
+          If an account uses <strong>{email}</strong>, we’ve sent it a link to choose a new password. The link works
+          once, for {minutes} minutes.
+        </p>
+        <p className="signin-help">
+          Nothing after a few minutes? Check your spam folder. Staff without access to that inbox can ask their
+          company’s Owner to reset the password.
+        </p>
+        <Button type="button" className="button" onClick={() => go('signin')}>
+          Back to sign in
+        </Button>
+        <p className="signin-switch">
+          Wrong address?{' '}
+          <button type="button" className="text-button" onClick={() => go('forgot')}>
+            Use a different email
+          </button>
+        </p>
+      </AuthLayout>
+    );
+
+  if (view === 'forgot')
+    return (
+      <AuthLayout>
+        <h2 id="signin-title" ref={heading} tabIndex={-1}>
+          Reset your password
+        </h2>
+        <p className="signin-lede">
+          Enter the email address you sign in with. We’ll send you a link to choose a new password.
+        </p>
+        <form onSubmit={submit}>
+          <input
+            className="hp-field"
+            type="text"
+            name="company_url"
+            tabIndex={-1}
+            autoComplete="off"
+            aria-hidden="true"
+          />
+          {emailField}
+          <ErrorNotice error={error} />
+          <Button type="submit" busy={busy}>
+            {busy ? 'Sending link…' : 'Send reset link'}
+          </Button>
+        </form>
+        <p className="signin-switch">
+          Remembered it?{' '}
+          <button type="button" className="text-button" onClick={() => go('signin')}>
+            Back to sign in
+          </button>
+        </p>
+      </AuthLayout>
+    );
+
+  return (
+    <AuthLayout>
+      <h2 id="signin-title" ref={heading} tabIndex={-1}>
+        {register ? 'Create your workspace' : 'Sign in'}
+      </h2>
+      {register && <p className="signin-lede">An independent workspace for your company.</p>}
+      {expired && (
+        <div className="notice warning" role="status">
+          Your session ended. Sign in again to recover your drafts.
+        </div>
+      )}
+      {notice && <Success>{notice}</Success>}
+      <form onSubmit={submit}>
+        <input
+          className="hp-field"
+          type="text"
+          name="company_url"
+          tabIndex={-1}
+          autoComplete="off"
+          aria-hidden="true"
+        />
+        {register && (
+          <>
+            <Field label="Company name" name="company" autoComplete="organization" required minLength={2} />
+            <Field label="Your name" name="name" autoComplete="name" required minLength={2} />
+          </>
+        )}
+        {emailField}
+        <PasswordField
+          id="signin-password"
+          label="Password"
+          autoComplete={register ? 'new-password' : 'current-password'}
+          minLength={register ? 12 : undefined}
+          hint={register ? 'Use at least 12 characters.' : undefined}
+        />
+        {!register && (
+          <p className="signin-forgot">
+            <button type="button" className="text-button" onClick={() => go('forgot')}>
+              Forgot password?
+            </button>
+          </p>
+        )}
+        <ErrorNotice error={error} />
+        <Button type="submit" busy={busy}>
+          {busy ? (register ? 'Creating workspace…' : 'Signing in…') : register ? 'Create workspace' : 'Sign in'}
+        </Button>
+      </form>
+      {canRegister && (
+        <p className="signin-switch">
+          {register ? 'Already have a workspace?' : 'New to Hisaab?'}{' '}
+          <button type="button" className="text-button" onClick={() => go(register ? 'signin' : 'register')}>
+            {register ? 'Sign in' : 'Create a workspace'}
+          </button>
+        </p>
+      )}
+    </AuthLayout>
+  );
+}
+
+/* Opened from the reset email. The token arrives in the URL fragment and is removed from the address bar at once. */
+export function ResetPassword() {
+  const navigate = useNavigate();
+  const [token] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('token') ?? '');
+  useEffect(() => {
+    if (window.location.hash) navigate('/reset-password', { replace: true });
+  }, [navigate]);
+  const check = useQuery({
+    queryKey: ['reset-check', token],
+    queryFn: () => send<{ email: string }>('/auth/password-reset/check', { token }),
+    enabled: token.length >= 20,
+    retry: false,
+    staleTime: Infinity,
+    gcTime: 0,
+  });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const status = token.length < 20 || check.isError ? 'invalid' : check.isPending ? 'checking' : 'ready';
+  const heading = useHeadingFocus(status);
+  const requestNew = (
+    <Button
+      type="button"
+      className="button"
+      onClick={() => navigate('/', { replace: true, state: { view: 'forgot' } })}
+    >
+      Request a new link
+    </Button>
+  );
+
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    const password = String(new FormData(e.currentTarget).get('password') ?? '');
+    try {
+      const done = await send<{ email: string }>('/auth/password-reset/confirm', { token, password });
+      // Every session ended, including one in this browser: start over from a signed-out state.
+      client.removeQueries({ predicate: query => query.queryKey[0] !== 'me' });
+      navigate('/', { replace: true, state: { reset: done.email } });
+      await client.resetQueries({ queryKey: ['me'] });
+    } catch (error) {
+      setError(error);
+      setBusy(false);
+    }
+  }
+
+  if (status === 'checking')
+    return (
+      <AuthLayout>
+        <h2 id="signin-title" ref={heading} tabIndex={-1}>
+          Choose a new password
+        </h2>
+        <p className="signin-lede" role="status">
+          Checking your reset link…
+        </p>
+      </AuthLayout>
+    );
+  if (status === 'invalid')
+    return (
+      <AuthLayout>
+        <h2 id="signin-title" ref={heading} tabIndex={-1}>
+          This link can’t be used
+        </h2>
+        <p className="signin-lede">
+          {check.error instanceof ApiError && check.error.status === 429
+            ? check.error.message
+            : 'Reset links work once, for a limited time. This one has expired, was already used, or was copied incompletely.'}
+        </p>
+        {requestNew}
+        <p className="signin-switch">
+          <Link className="text-button" to="/" replace>
+            Back to sign in
+          </Link>
+        </p>
+      </AuthLayout>
+    );
+  const expiredLink = error instanceof ApiError && error.status === 400;
+  return (
+    <AuthLayout>
+      <h2 id="signin-title" ref={heading} tabIndex={-1}>
+        Choose a new password
+      </h2>
+      <p className="signin-lede">
+        For <strong>{check.data?.email}</strong>. You’ll be signed out on every device and can then sign in with the new
+        password.
+      </p>
+      <form onSubmit={submit}>
+        <input type="email" name="username" autoComplete="username" value={check.data?.email ?? ''} readOnly hidden />
+        <PasswordField
+          id="reset-password"
+          label="New password"
+          autoComplete="new-password"
+          minLength={12}
+          hint="Use at least 12 characters."
+        />
+        <ErrorNotice error={error} />
+        {expiredLink ? (
+          requestNew
+        ) : (
+          <Button type="submit" busy={busy}>
+            {busy ? 'Saving…' : 'Save new password'}
+          </Button>
+        )}
+      </form>
+    </AuthLayout>
+  );
+}
+
+function PasswordField({
+  id,
+  label,
+  autoComplete,
+  minLength,
+  hint,
+}: {
+  id: string;
+  label: string;
+  autoComplete: string;
+  minLength?: number;
+  hint?: string;
+}) {
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="field password-field">
+      <label htmlFor={id}>{label}</label>
+      <div className="password-input">
+        <input
+          id={id}
+          name="password"
+          type={shown ? 'text' : 'password'}
+          autoComplete={autoComplete}
+          required
+          minLength={minLength}
+          aria-describedby={hint ? `${id}-hint` : undefined}
+        />
+        <button
+          type="button"
+          className="text-button"
+          aria-controls={id}
+          aria-label={shown ? 'Hide password' : 'Show password'}
+          aria-pressed={shown}
+          onClick={() => setShown(!shown)}
+        >
+          {shown ? 'Hide' : 'Show'}
+        </button>
+      </div>
+      {hint && <small id={`${id}-hint`}>{hint}</small>}
+    </div>
+  );
+}

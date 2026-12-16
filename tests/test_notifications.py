@@ -1,4 +1,5 @@
 """The bell: things that need attention right now. Each one goes away once it has been dealt with."""
+
 import uuid
 from datetime import date, timedelta
 from fastapi.testclient import TestClient
@@ -13,7 +14,13 @@ def kinds(client):
 
 def staff(client, role):
     email = f"{role.lower()}-{uuid.uuid4().hex[:6]}@test.np"
-    assert client.post("/api/v1/users", json={"name": f"{role} staff", "email": email, "password": "Role-password-2026!", "role": role}).status_code == 201
+    assert (
+        client.post(
+            "/api/v1/users",
+            json={"name": f"{role} staff", "email": email, "password": "Role-password-2026!", "role": role},
+        ).status_code
+        == 201
+    )
     other = TestClient(client.app)
     assert other.post("/api/v1/auth/login", json={"email": email, "password": "Role-password-2026!"}).status_code == 200
     return other
@@ -22,15 +29,45 @@ def staff(client, role):
 def busy_company(client, t):
     """An overdue invoice, a supplier bill due, a product below its reorder level, a draft and a late job."""
     old = (date.today() - timedelta(days=45)).isoformat()
-    post_doc(client, "opening_stock", {**t, "date": old}, lines=[{"product_id": t["product"], "quantity": "8", "unit_price": "1000"}])
-    sale = post_doc(client, "sale", {**t, "date": old}, contact_id=t["customer"], lines=[{"product_id": t["product"], "quantity": "4", "unit_price": "1500"}])
-    receipt = post_doc(client, "goods_receipt", {**t, "date": old}, contact_id=t["supplier"], lines=[{"product_id": t["product"], "quantity": "1", "unit_price": "1000"}])
+    post_doc(
+        client,
+        "opening_stock",
+        {**t, "date": old},
+        lines=[{"product_id": t["product"], "quantity": "8", "unit_price": "1000"}],
+    )
+    sale = post_doc(
+        client,
+        "sale",
+        {**t, "date": old},
+        contact_id=t["customer"],
+        lines=[{"product_id": t["product"], "quantity": "4", "unit_price": "1500"}],
+    )
+    receipt = post_doc(
+        client,
+        "goods_receipt",
+        {**t, "date": old},
+        contact_id=t["supplier"],
+        lines=[{"product_id": t["product"], "quantity": "1", "unit_price": "1000"}],
+    )
     post_doc(client, "purchase_bill", {**t, "date": old}, contact_id=t["supplier"], reference_id=receipt["id"])
-    r = client.post("/api/v1/documents", json={"kind": "sale", "date": t["date"], "warehouse_id": t["warehouse"], "contact_id": t["customer"],
-                                               "lines": [{"product_id": t["product"], "quantity": "1", "unit_price": "1500"}]})
+    r = client.post(
+        "/api/v1/documents",
+        json={
+            "kind": "sale",
+            "date": t["date"],
+            "warehouse_id": t["warehouse"],
+            "contact_id": t["customer"],
+            "lines": [{"product_id": t["product"], "quantity": "1", "unit_price": "1500"}],
+        },
+    )
     assert r.status_code == 201, r.text
     late = (date.today() - timedelta(days=1)).isoformat()
-    assert client.put(f"/api/v1/documents/{sale['id']}/job", json={"status": "printing", "delivery_date": late}).status_code == 200
+    assert (
+        client.put(
+            f"/api/v1/documents/{sale['id']}/job", json={"status": "printing", "delivery_date": late}
+        ).status_code
+        == 200
+    )
     return sale
 
 
@@ -50,12 +87,24 @@ def test_owner_sees_everything_that_needs_attention(client, trading):
 
 def test_a_reminder_goes_away_once_dealt_with(client, trading):
     sale = busy_company(client, trading)
-    post_doc(client, "receipt", trading, contact_id=trading["customer"], amount="6000", allocations=[{"document_id": sale["id"], "amount": "6000"}])
+    post_doc(
+        client,
+        "receipt",
+        trading,
+        contact_id=trading["customer"],
+        amount="6000",
+        allocations=[{"document_id": sale["id"], "amount": "6000"}],
+    )
     assert "overdue_receivables" not in kinds(client)
 
 
 def test_nothing_to_do_means_an_empty_bell(client, trading):
-    post_doc(client, "opening_stock", trading, lines=[{"product_id": trading["product"], "quantity": "20", "unit_price": "1000"}])
+    post_doc(
+        client,
+        "opening_stock",
+        trading,
+        lines=[{"product_id": trading["product"], "quantity": "20", "unit_price": "1000"}],
+    )
     assert kinds(client) == {}
 
 
@@ -72,9 +121,27 @@ def test_each_role_sees_only_its_own_work(client, trading):
 
 
 def test_quotation_waiting_a_week_is_a_reminder_until_converted(client, trading):
-    post_doc(client, "opening_stock", trading, lines=[{"product_id": trading["product"], "quantity": "20", "unit_price": "1000"}])
+    post_doc(
+        client,
+        "opening_stock",
+        trading,
+        lines=[{"product_id": trading["product"], "quantity": "20", "unit_price": "1000"}],
+    )
     old = (date.today() - timedelta(days=8)).isoformat()
-    quote = post_doc(client, "quotation", {**trading, "date": old}, contact_id=trading["customer"], lines=[{"product_id": trading["product"], "quantity": "2", "unit_price": "1500"}])
+    quote = post_doc(
+        client,
+        "quotation",
+        {**trading, "date": old},
+        contact_id=trading["customer"],
+        lines=[{"product_id": trading["product"], "quantity": "2", "unit_price": "1500"}],
+    )
     assert kinds(client)["open_quotations"]["count"] == 1
-    post_doc(client, "sale", trading, contact_id=trading["customer"], reference_id=quote["id"], lines=[{"product_id": trading["product"], "quantity": "2", "unit_price": "1500"}])
+    post_doc(
+        client,
+        "sale",
+        trading,
+        contact_id=trading["customer"],
+        reference_id=quote["id"],
+        lines=[{"product_id": trading["product"], "quantity": "2", "unit_price": "1500"}],
+    )
     assert "open_quotations" not in kinds(client)

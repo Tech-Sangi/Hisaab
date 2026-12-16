@@ -21,7 +21,7 @@ const page = await desktop.newPage();
 const pins = {};
 
 async function signIn(p) {
-  await p.goto(BASE + '/');
+  await p.goto(BASE + '/login');
   await p.getByLabel('Email address').fill('owner@hisaab.demo');
   await p.getByLabel('Password', { exact: true }).fill('Hisaab-demo-2026!');
   await Promise.all([p.waitForResponse(r => r.url().endsWith('/api/v1/auth/login') && r.ok()), p.getByRole('button', { name: 'Sign in', exact: true }).click()]);

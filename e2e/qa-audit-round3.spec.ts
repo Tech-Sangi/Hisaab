@@ -6,14 +6,16 @@ import { test, expect, type Page } from '@playwright/test';
 const owner = { email: 'owner@hisaab.demo', password: 'Hisaab-demo-2026!' };
 
 async function signIn(page: Page) {
-  await page.goto('/');
+  await page.goto('/login');
   await page.getByLabel('Email address').fill(owner.email);
   await page.getByLabel('Password', { exact: true }).fill(owner.password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
 }
 
-test('BUG-013: while the product list is still loading, the picker offers no choice to create a product that may exist', async ({ page }) => {
+test('BUG-013: while the product list is still loading, the picker offers no choice to create a product that may exist', async ({
+  page,
+}) => {
   await signIn(page);
   // A slow connection: the product list takes 4 seconds to arrive.
   await page.route('**/api/v1/products', async route => {

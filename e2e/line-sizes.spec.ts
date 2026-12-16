@@ -4,7 +4,7 @@ import { test, expect, type Page } from '@playwright/test';
 // the line's quantity is the total area, and the bill shows a row per size.
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/login');
   await page.getByLabel('Email address').fill('owner@hisaab.demo');
   await page.getByLabel('Password', { exact: true }).fill('Hisaab-demo-2026!');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
@@ -13,7 +13,16 @@ test.beforeEach(async ({ page }) => {
 
 async function sizedProduct(page: Page) {
   const sku = 'FLX-' + Date.now().toString(36);
-  const r = await page.request.post('/api/v1/products', { data: { name: 'Flex with sticker ' + sku, sku, unit: 'sq ft', sale_price: '60', track_stock: false, pricing: { method: 'area', area_unit: 'sqft' } } });
+  const r = await page.request.post('/api/v1/products', {
+    data: {
+      name: 'Flex with sticker ' + sku,
+      sku,
+      unit: 'sq ft',
+      sale_price: '60',
+      track_stock: false,
+      pricing: { method: 'area', area_unit: 'sqft' },
+    },
+  });
   expect(r.status()).toBe(201);
   return sku;
 }
@@ -32,8 +41,12 @@ for (const width of [1440, 360]) {
     await page.goto('/new/sale');
     await page.getByLabel('Warehouse', { exact: true }).selectOption({ label: 'Kathmandu warehouse' });
     const box = page.getByRole('combobox', { name: 'Product 1', exact: true });
-    await box.click(); await box.fill(sku);
-    await page.getByRole('option', { name: new RegExp(sku) }).first().click();
+    await box.click();
+    await box.fill(sku);
+    await page
+      .getByRole('option', { name: new RegExp(sku) })
+      .first()
+      .click();
 
     // The quantity comes from the sizes, so there is no box to type it in.
     await expect(page.getByLabel('Quantity 1', { exact: true })).toHaveCount(0);
@@ -53,6 +66,7 @@ for (const width of [1440, 360]) {
     await fillSize(page, 3, '8', '3', '1');
     await expect(page.getByText('Total 236 sq ft')).toBeVisible();
 
+    await page.getByRole('group', { name: 'Paid by' }).getByText('Cash', { exact: true }).click();
     await page.getByRole('button', { name: /Save draft/ }).click();
     await expect(page.getByRole('button', { name: 'Print draft (A4)' })).toBeVisible();
     const id = page.url().split('/').pop();

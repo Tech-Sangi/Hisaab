@@ -1,12 +1,48 @@
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from uuid import uuid4
-from sqlalchemy import false, true, Boolean, Date, DateTime, ForeignKey, Integer, JSON, Numeric, String, Text, UniqueConstraint, CheckConstraint, create_engine, event
+from sqlalchemy import (
+    false,
+    true,
+    Boolean,
+    Date,
+    DateTime,
+    ForeignKey,
+    Integer,
+    JSON,
+    Numeric,
+    String,
+    Text,
+    UniqueConstraint,
+    CheckConstraint,
+    create_engine,
+    event,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 # The units a new company starts with. Kept here so the Tenant default and api/products.py share one list.
-DEFAULT_UNITS = ["piece", "kg", "gram", "litre", "ml", "metre", "bottle", "box", "bag", "packet", "pack",
-                 "carton", "dozen", "set", "pair", "roll", "sheet", "sq ft", "sq m", "job"]
+DEFAULT_UNITS = [
+    "piece",
+    "kg",
+    "gram",
+    "litre",
+    "ml",
+    "metre",
+    "bottle",
+    "box",
+    "bag",
+    "packet",
+    "pack",
+    "carton",
+    "dozen",
+    "set",
+    "pair",
+    "roll",
+    "sheet",
+    "sq ft",
+    "sq m",
+    "job",
+]
 
 
 def uid():
@@ -67,6 +103,7 @@ class AuthSession(Base):
 
 class AuthThrottle(Base):
     """Sign-in counters and spent bot-check challenges, shared by every API instance."""
+
     __tablename__ = "auth_throttle"
     key: Mapped[str] = mapped_column(String(160), primary_key=True)
     bucket: Mapped[int] = mapped_column(Integer)
@@ -75,6 +112,7 @@ class AuthThrottle(Base):
 
 class PasswordResetToken(Base):
     """One-time reset link. Only the SHA-256 of the token is stored."""
+
     __tablename__ = "password_reset_tokens"
     token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
@@ -151,7 +189,11 @@ class Document(Base):
 
 class Stock(Base):
     __tablename__ = "stock"
-    __table_args__ = (UniqueConstraint("tenant_id", "product_id", "warehouse_id"), CheckConstraint("quantity >= 0"), CheckConstraint("value >= 0"))
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "product_id", "warehouse_id"),
+        CheckConstraint("quantity >= 0"),
+        CheckConstraint("value >= 0"),
+    )
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
     tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), index=True)
     product_id: Mapped[str] = mapped_column(ForeignKey("products.id"))
@@ -279,11 +321,13 @@ def database(url, statement_timeout_seconds=25):
     elif ":6543/" in url:
         # Supabase transaction pooler: no server-side prepared statements, no client pool in serverless.
         from sqlalchemy.pool import NullPool
+
         options = {"connect_args": {"prepare_threshold": None}, "poolclass": NullPool}
     else:
         options = {}
     engine = create_engine(url, pool_pre_ping=True, **options)
     if url.startswith("sqlite"):
+
         @event.listens_for(engine, "connect")
         def sqlite_foreign_keys(connection, record):
             connection.execute("PRAGMA foreign_keys=ON")
@@ -293,4 +337,5 @@ def database(url, statement_timeout_seconds=25):
         @event.listens_for(engine, "begin")
         def time_limit(connection):
             connection.exec_driver_sql(f"SET LOCAL statement_timeout = '{int(statement_timeout_seconds)}s'")
+
     return engine, sessionmaker(engine, expire_on_commit=False)

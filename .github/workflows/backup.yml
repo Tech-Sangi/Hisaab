@@ -12,10 +12,14 @@
 #
 # The backup is restored into a throwaway PostgreSQL server on the runner and checked: checksum,
 # record counts, balanced books and stock against the ledger. Only then is it kept, as an encrypted
-# workflow artifact for 30 days. This repository is public, so any signed-in GitHub user can
-# download the artifact. It is unreadable without the key, but a private repository or a private
-# storage bucket is the better home for it. The steps print nothing about the data to the log,
-# which is also public.
+# workflow artifact for 30 days. The repository is private, but the artifact stays encrypted so a
+# leaked download or a wrongly added collaborator still can't read it.
+#
+# The same run measures database space (scripts/db_usage.py): total size against the plan's limit,
+# size and growth per company, and when the 70% warning level will be reached. The report goes in
+# the run summary, the numbers are kept 90 days as an artifact for trends, and an issue labelled
+# "database-space" opens at 70% and closes itself once usage is back under. Set the repository
+# variable DB_SIZE_LIMIT_MB after a plan change (default 500, Supabase Free).
 name: Back up the live database
 on:
   schedule:
@@ -23,10 +27,11 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  issues: write  # the database-space warning issue
 concurrency: { group: production-backup, cancel-in-progress: false }
 jobs:
   backup:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}  # see ci.yml
     timeout-minutes: 30
     services:
       postgres:
@@ -69,6 +74,41 @@ jobs:
           python scripts/backup.py create --output "backups/$name" > /dev/null
           echo "BACKUP_FILE=backups/$name" >> "$GITHUB_ENV"
           echo "Backed up $(stat -c %s "backups/$name") encrypted bytes."
+      - name: Measure database space
+        id: usage
+        if: env.HAS_SECRETS == 'true'
+        continue-on-error: true  # a failed measurement must not stop the restore drill
+        env:
+          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+          DB_SIZE_LIMIT_MB: ${{ vars.DB_SIZE_LIMIT_MB || '500' }}
+        run: python scripts/db_usage.py --json db-usage.json >> "$GITHUB_STEP_SUMMARY"
+      - if: env.HAS_SECRETS == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: db-usage-${{ github.run_id }}
+          path: db-usage.json
+          retention-days: 90
+          if-no-files-found: warn
+      - name: Open or close the database-space warning
+        if: env.HAS_SECRETS == 'true' && steps.usage.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          WARN: ${{ steps.usage.outputs.warn }}
+          USED: ${{ steps.usage.outputs.used_percent }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create database-space --repo "$REPO" --color D93F0B --description "The database is near its plan's size limit" 2>/dev/null || true
+          open_issue=$(gh issue list --repo "$REPO" --label database-space --state open --json number --jq '.[0].number // empty')
+          echo "Database is at ${USED}% of its limit."
+          if [ "$WARN" = "true" ] && [ -z "$open_issue" ]; then
+            gh issue create --repo "$REPO" --label database-space --title "Database is at ${USED}% of its size limit" \
+              --body "The nightly check found the database at ${USED}% of the plan's limit. See the report in $RUN_URL for size and growth per company and how long until it is full.
+
+          Options: archive closed financial years, remove data that is no longer needed, or move to a plan with more space (then set the DB_SIZE_LIMIT_MB variable). This issue closes itself once usage is back under the warning level."
+          elif [ "$WARN" != "true" ] && [ -n "$open_issue" ]; then
+            gh issue close "$open_issue" --repo "$REPO" --comment "Back under the warning level (${USED}%) on $(date -u '+%Y-%m-%d')."
+          fi
       - name: Restore it into a throwaway server and check it
         if: env.HAS_SECRETS == 'true'
         env:
