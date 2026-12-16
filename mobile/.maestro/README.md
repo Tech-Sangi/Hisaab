@@ -15,5 +15,7 @@ maestro test .maestro/ -e EMAIL=you@example.test -e PASSWORD='…'
 | `cash_sale.yaml` | A cash sale with one product posts and shows the PAID stamp |
 | `offline_sale.yaml` | With the network off, a sale waits under "Waiting to send" and goes through once it's back on |
 
-These are not run in CI yet: GitHub's Linux runners need an Android emulator step (for example
-`reactivecircus/android-emulator-runner`) and a build of the app, which takes 15+ minutes per run.
+In CI (`.github/workflows/mobile.yml`, job `e2e`) they run on an Android emulator against a throwaway
+API (`scripts/e2e_mobile_api.py`: demo company plus a counter user tied to one warehouse, with a password
+made fresh each run). Locally, sign in as any user who works in a single warehouse; an owner with several
+warehouses is asked to pick one, which these flows don't do.

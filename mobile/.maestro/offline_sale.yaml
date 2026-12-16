@@ -5,15 +5,11 @@ name: Offline sale waits and then sends
 - setAirplaneMode: enabled
 - tapOn: "New sale"
 - tapOn: "Add the first item"
-- tapOn:
-    text: "Product name or code"
-- inputText: "a"
-- tapOn:
-    index: 0
-    text: ".*Rs\\..*"
+- inputText: "Basmati"
+- tapOn: "Basmati rice.*"
 - tapOn: "Post when online"
 - assertVisible: "Waiting to send"
 - setAirplaneMode: disabled
 - extendedWaitUntil:
     visible: "Everything has been sent"
-    timeout: 60000
+    timeout: 90000

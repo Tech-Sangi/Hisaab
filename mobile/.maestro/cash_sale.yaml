@@ -4,13 +4,9 @@ name: Cash sale posts
 - runFlow: sign_in.yaml
 - tapOn: "New sale"
 - tapOn: "Add the first item"
-- tapOn:
-    text: "Product name or code"
-- inputText: "a"
-- tapOn:
-    index: 0
-    text: ".*Rs\\..*"
+- inputText: "Basmati"
+- tapOn: "Basmati rice.*"
 - tapOn: "Post sale"
 - extendedWaitUntil:
     visible: "PAID"
-    timeout: 20000
+    timeout: 30000

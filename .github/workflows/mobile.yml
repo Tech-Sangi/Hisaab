@@ -1,0 +1,79 @@
+name: Mobile app
+# Runs only when the app (or the API it talks to) changes. The website's checks stay in ci.yml.
+on:
+  push:
+    paths: ['mobile/**', 'api/**', 'scripts/e2e_mobile_api.py', '.github/workflows/mobile.yml']
+  pull_request:
+    paths: ['mobile/**', 'api/**', 'scripts/e2e_mobile_api.py', '.github/workflows/mobile.yml']
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    defaults: { run: { working-directory: mobile } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: '24', cache: npm, cache-dependency-path: mobile/package-lock.json }
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm run lint
+      - run: npm test
+      - run: npx expo-doctor
+
+  # Builds a release APK and taps through sign-in, a cash sale and an offline sale on an emulator
+  # (mobile/.maestro). Slow (about 25 minutes), so it waits for the quick checks to pass first.
+  e2e:
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      SENTRY_DISABLE_AUTO_UPLOAD: 'true'
+      EXPO_PUBLIC_API_URL: http://10.0.2.2:8765   # the emulator's name for this runner
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: '3.11' }
+      - uses: actions/setup-node@v7
+        with: { node-version: '24', cache: npm, cache-dependency-path: mobile/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - run: pip install -r requirements.lock.txt
+      - name: Make a one-run password for the test counter user
+        run: echo "E2E_PASSWORD=ci-$(openssl rand -hex 12)" >> "$GITHUB_ENV"
+      - name: Start the throwaway API
+        run: |
+          python scripts/e2e_mobile_api.py > e2e-api.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8765/api/v1/health > /dev/null && break; sleep 2; done
+          curl -sf http://127.0.0.1:8765/api/v1/health
+      - name: Build the release APK
+        working-directory: mobile
+        run: |
+          npm ci
+          npx expo prebuild --platform android --no-install
+          # CI only: the throwaway API is plain HTTP on the runner. Release builds for the store stay HTTPS-only.
+          sed -i 's/<application /<application android:usesCleartextTraffic="true" /' android/app/src/main/AndroidManifest.xml
+          cd android && ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
+      - name: Install Maestro
+        run: curl -fsSL "https://get.maestro.mobile.dev" | bash
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run the flows on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: bash mobile/.maestro/ci-run.sh
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: maestro-results
+          path: |
+            maestro-report.xml
+            maestro-debug/
+            e2e-api.log
+          if-no-files-found: ignore

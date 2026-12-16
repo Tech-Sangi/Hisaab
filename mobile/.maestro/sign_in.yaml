@@ -3,12 +3,15 @@ name: Sign in reaches Home
 ---
 - launchApp:
     clearState: true
-- tapOn: "Email"
+- tapOn:
+    id: "sign-in-email"
 - inputText: ${EMAIL}
-- tapOn: "Password"
+- tapOn:
+    id: "sign-in-password"
 - inputText: ${PASSWORD}
 - tapOn: "Sign in"
+# The app does a short invisible bot check (a few seconds of hashing) before signing in.
 - extendedWaitUntil:
     visible: "Needs you"
-    timeout: 20000
+    timeout: 60000
 - assertVisible: "New sale"
