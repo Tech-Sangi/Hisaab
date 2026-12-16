@@ -3,10 +3,10 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Plus, Save, Trash2 } from 'lucide-react';
 import { api, send, npr, num, type Doc, type Kind, type Contact, type Product, type Warehouse } from '../api';
-import { useApp, useData, refreshCompany } from '../context';
+import { DateText, useApp, useData, refreshCompany } from '../context';
 import { breakdown, lineDiscount, spreadBillDiscount, VAT_RATE } from '../vat';
 import { LinePricing, tierPrice, ruleOf, areaLabel, completeSizes, type Size } from '../pricing';
-import { ContactPicker, ProductPicker, QuickProduct } from '../quickadd';
+import { ContactPicker, ProductPicker, QuickProduct, WALK_IN } from '../quickadd';
 import { Button, Empty, ErrorNotice, Field, kindLabel, PageHeading, Select } from '../components';
 import { CashTransfer, Draft, Entry, Line, entry, line, stockKinds } from './shared';
 import { BillSummary } from './BillSummary';
@@ -25,7 +25,10 @@ export function Editor() {
   const advanceId = kind === 'receipt' ? params.get('advance') || '' : '';
   const refundId = ['receipt', 'payment'].includes(kind) ? params.get('refund') || '' : '';
   const prefillWarehouse = params.get('warehouse') || '';
-  const key = `hisaab.draft.v1.${me.tenant_id}.${me.id}.${kind}.${editId || referenceId || quoteId || advanceId || (refundId ? 'r-' + refundId : '') || (prefillProduct ? 'p-' + prefillProduct : '')}`;
+  const repeatId = kind === 'sale' ? params.get('repeat') || '' : '';
+  // A new sale opens product-first, with payment chosen on purpose. Editing and quote conversion keep the full form.
+  const quick = kind === 'sale' && !editId && !quoteId;
+  const key = `hisaab.draft.v1.${me.tenant_id}.${me.id}.${kind}.${editId || referenceId || quoteId || advanceId || (refundId ? 'r-' + refundId : '') || (repeatId ? 'rp-' + repeatId : '') || (prefillProduct ? 'p-' + prefillProduct : '')}`;
   const initial: Draft = {
     date: me.today,
     due_date: '',
@@ -45,6 +48,7 @@ export function Editor() {
     entries: [entry(), { ...entry(), account: '3000' }],
     allocation_id: '',
     allocation_amount: '0',
+    ...(quick ? { pay_choice: '' as const, paid_now: '' } : {}),
   };
   const [draft, setDraft] = useState<Draft>(() => {
     try {
@@ -76,7 +80,7 @@ export function Editor() {
       advance_paid?: string | null;
       converted_to?: { id: string; number: string | null } | null;
     }
-  >(`/documents/${quoteId || advanceId || refundId}`, !!(quoteId || advanceId || refundId));
+  >(`/documents/${quoteId || advanceId || refundId || repeatId}`, !!(quoteId || advanceId || refundId || repeatId));
   const referenced = useData<Doc>(`/documents/${referenceId}`, !!referenceId);
   const accounts = useData<{ code: string; name: string }[]>(
     '/accounts',
@@ -149,6 +153,36 @@ export function Editor() {
         amount: d.amount !== '0' ? d.amount : '',
       }));
   }, [source.data]);
+  // Repeat as new draft: same customer, items, units and sizes at today's prices. Payments, dates, discounts, notes, number and
+  // job status stay behind, and the original sale is only read.
+  useEffect(() => {
+    const q = source.data;
+    if (!repeatId || !q || !products.data || draft.repeat_of === q.id) return;
+    const today = (x: Record<string, unknown>) => {
+      const p = products.data!.find(y => y.id === x.product_id);
+      if (!p) return String(x.unit_price ?? '0');
+      const unit = x.unit === 'pack' ? 'pack' : 'base';
+      const tier = tierPrice(p, String(x.quantity ?? '0'), unit);
+      return tier ?? String(Number(p.sale_price || 0) * (unit === 'pack' ? Number(p.pack_size || 1) : 1));
+    };
+    setDraft(d => ({
+      ...d,
+      repeat_of: q.id,
+      contact_id: q.contact_id || '',
+      warehouse_id: q.warehouse_id || d.warehouse_id,
+      lines: ((q.payload.lines || []) as Array<Record<string, unknown>>).map(x => ({
+        ...line(),
+        product_id: String(x.product_id || ''),
+        quantity: String(Number(x.quantity ?? 1)),
+        unit: x.unit === 'pack' ? 'pack' : 'base',
+        description: String(x.description || ''),
+        sizes: x.sizes as Size[] | undefined,
+        tax_rate: Number(x.tax_rate) ? '13' : '0',
+        unit_price: today(x),
+        repeat_old_price: String(x.unit_price ?? ''),
+      })),
+    }));
+  }, [source.data, products.data]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (calendar === 'bs')
       api<{ bs: string }>(`/calendar?date=${draft.date}`)
@@ -192,7 +226,12 @@ export function Editor() {
           }
         : {}),
       ...(['receipt', 'payment'].includes(kind)
-        ? { allocation_id: doc.id, allocation_amount: doc.outstanding, amount: doc.outstanding }
+        ? (() => {
+            // A part-paid sale passes what was handed over; otherwise collect everything still owed.
+            const asked = Number(params.get('amount') || 0);
+            const amount = asked > 0 && asked < Number(doc.outstanding) ? String(asked) : doc.outstanding;
+            return { allocation_id: doc.id, allocation_amount: amount, amount };
+          })()
         : {}),
       ...(kind === 'journal'
         ? { entries: ((doc.payload.entries || []) as Entry[]).map(x => ({ ...x, debit: x.credit, credit: x.debit })) }
@@ -243,6 +282,8 @@ export function Editor() {
   const selectedWarehouse =
     me.warehouse_id || draft.warehouse_id || viewing || (manyWarehouses ? '' : me.warehouses[0]?.id || '');
   const warehouseMissing = showWarehouse && !settlesDocument && !selectedWarehouse;
+  // With several warehouses and none chosen, the folded details start open: the warehouse is the one thing a sale cannot guess.
+  const [detailsOpen] = useState(warehouseMissing);
   const missingText =
     kind === 'transfer'
       ? t('Choose the warehouse the goods leave from', 'सामान पठाउने गोदाम छान्नुहोस्')
@@ -314,6 +355,25 @@ export function Editor() {
   // "Add line" sits under the last line; the new line's product box takes the cursor, so a long bill needs no scrolling back up.
   const lineList = useRef<HTMLDivElement>(null);
   const [focusNewLine, setFocusNewLine] = useState(false);
+  // Up to six products from the newest posted sales, for one-tap entry on a new sale.
+  const recent = (() => {
+    if (!quick) return [];
+    const seen: Product[] = [];
+    for (const doc of docs.data || []) {
+      if (doc.kind !== 'sale' || doc.status !== 'posted') continue;
+      for (const x of (doc.payload.lines || []) as Array<{ product_id?: string }>) {
+        const p = products.data?.find(q => q.id === x.product_id);
+        if (p && !seen.includes(p)) seen.push(p);
+        if (seen.length === 6) return seen;
+      }
+    }
+    return seen;
+  })();
+  function addRecent(productId: string) {
+    const blank = draft.lines.findIndex(x => !x.product_id);
+    if (blank >= 0) updateLine(blank, { product_id: productId, quantity: draft.lines[blank].quantity || '1' });
+    else set('lines', [...draft.lines, priced({ ...line(), product_id: productId, tax_rate: vatOn ? '13' : '0' })]);
+  }
   function addLine() {
     set('lines', [...draft.lines, { ...line(), tax_rate: vatOn ? '13' : '0' }]);
     setFocusNewLine(true);
@@ -334,8 +394,39 @@ export function Editor() {
   async function save(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
+    if (quick) {
+      if (draft.repeat_of && draft.lines.some(x => x.product_id && !productOf(x)))
+        return setError(
+          new Error(
+            t(
+              'Replace the products marked no longer sold before saving.',
+              'सुरक्षित गर्नुअघि "अब बिक्रीमा छैन" भनिएका वस्तु बदल्नुहोस्।',
+            ),
+          ),
+        );
+      const choice = draft.pay_choice || '';
+      const stop = (en: string, ne: string) => setError(new Error(t(en, ne)));
+      if (!choice)
+        return stop(
+          'Choose how this sale was paid: cash, QR or cheque, part paid, or not paid yet.',
+          'यो बिक्री कसरी तिरियो छान्नुहोस्: नगद, QR वा चेक, आंशिक, वा अझै तिरेको छैन।',
+        );
+      const named = contacts.data?.find(c => c.id === draft.contact_id && c.name !== WALK_IN);
+      if ((choice === 'part' || choice === 'later') && !named)
+        return stop(
+          'Pick the customer who owes this. A sale on credit needs a named customer.',
+          'बाँकी तिर्ने ग्राहक छान्नुहोस्। उधारो बिक्रीमा ग्राहकको नाम चाहिन्छ।',
+        );
+      const now = Number(draft.paid_now || 0);
+      if (choice === 'part' && !(now > 0 && now < calc.total))
+        return stop(
+          'Paid now must be more than zero and less than the total.',
+          'अहिले तिरेको रकम शून्यभन्दा बढी र जम्माभन्दा कम हुनुपर्छ।',
+        );
+    }
     if (warehouseMissing) {
       setTriedSave(true);
+      document.querySelector<HTMLDetailsElement>('details.more-details')?.setAttribute('open', '');
       document.querySelector<HTMLSelectElement>('[data-warehouse]')?.focus();
       return;
     }
@@ -397,12 +488,14 @@ export function Editor() {
         vat_bill_number: kind === 'sale' && vatOn ? (draft.vat_bill_number || '').trim() : '',
         adjustment: draft.adjustment,
         lines: showLines
-          ? draft.lines.map(({ sizes, price_manual: _m, discount_mode: _dm, discount_pct: _dp, ...x }, i) => {
-              const sized = areaLine(x) ? { sizes: completeSizes(ruleOf(productOf(x)), sizes) } : {};
-              return billable
-                ? { ...x, ...sized, discount: String(calc.discounts[i]), tax_rate: String(calc.rates[i]) }
-                : { ...x, ...sized };
-            })
+          ? draft.lines.map(
+              ({ sizes, price_manual: _m, discount_mode: _dm, discount_pct: _dp, repeat_old_price: _r, ...x }, i) => {
+                const sized = areaLine(x) ? { sizes: completeSizes(ruleOf(productOf(x)), sizes) } : {};
+                return billable
+                  ? { ...x, ...sized, discount: String(calc.discounts[i]), tax_rate: String(calc.rates[i]) }
+                  : { ...x, ...sized };
+              },
+            )
           : [],
         entries: journal ? draft.entries : [],
         allocations:
@@ -434,7 +527,11 @@ export function Editor() {
       localStorage.removeItem(key);
       localStorage.removeItem(key + '.edited');
       refreshCompany(cache, me.tenant_id);
-      navigate(`/documents/${saved.id}`);
+      navigate(
+        quick && draft.pay_choice === 'part'
+          ? `/documents/${saved.id}?paid_now=${encodeURIComponent(draft.paid_now || '')}`
+          : `/documents/${saved.id}`,
+      );
     } catch (err) {
       setError(err);
     } finally {
@@ -454,6 +551,369 @@ export function Editor() {
   }
   if (!kindLabel[kind])
     return <Empty title="Unknown transaction" description="Choose a transaction type from the navigation." />;
+  const DetailsWrap = quick ? 'details' : 'section';
+  const warehouseName = warehouses.data?.find(w => w.id === selectedWarehouse)?.name || '';
+  const contactField = showContact && (
+    <ContactPicker
+      label={customer ? t('Customer', 'ग्राहक') : t('Supplier', 'आपूर्तिकर्ता')}
+      customer={customer}
+      walkIn={['sale', 'quotation'].includes(kind) && !editId && !referenceId && !quoteId && contacts.isSuccess}
+      contacts={filteredContacts}
+      value={draft.contact_id}
+      onChange={id => {
+        set('contact_id', id);
+        set('allocation_id', '');
+        if (['receipt', 'payment'].includes(kind) && draft.allocation_id) set('warehouse_id', '');
+      }}
+    />
+  );
+  const payField =
+    kind === 'sale' &&
+    (() => {
+      const paid =
+        draft.pay_choice !== undefined
+          ? draft.pay_choice
+          : !draft.cash_sale
+            ? 'later'
+            : draft.account === '1010'
+              ? 'qr'
+              : 'cash';
+      return (
+        <fieldset className="pay-choice">
+          <legend>{t('Paid by', 'भुक्तानी')}</legend>
+          <div className="segmented pay-segmented">
+            {(
+              [
+                ['cash', 'Cash', 'नगद'],
+                ['qr', 'QR or cheque', 'QR वा चेक'],
+                ['part', 'Part paid', 'आंशिक तिरेको'],
+                ['later', 'Not paid yet', 'अझै तिरेको छैन (उधारो)'],
+              ] as const
+            )
+              .filter(([value]) => quick || value !== 'part')
+              .map(([value, en, ne]) => (
+                <label key={value} className={paid === value ? 'selected' : ''}>
+                  <input
+                    type="radio"
+                    name="paid-by"
+                    checked={paid === value}
+                    onChange={() => {
+                      if (quick) set('pay_choice', value);
+                      set('cash_sale', value === 'cash' || value === 'qr');
+                      if (value !== 'later') set('account', value === 'qr' ? '1010' : '1000');
+                    }}
+                  />
+                  {t(en, ne)}
+                </label>
+              ))}
+          </div>
+        </fieldset>
+      );
+    })();
+  const owedNow = Math.max(calc.total - Number(draft.paid_now || 0), 0);
+  const paymentPanel = (
+    <section className="panel form-panel quick-payment">
+      <div className="section-heading">
+        <h2>{t('Payment', 'भुक्तानी')}</h2>
+        <span className="draft-marker">{t('Draft saved on this device', 'यस उपकरणमा मस्यौदा सुरक्षित')}</span>
+      </div>
+      {payField}
+      <div className="form-grid">
+        {contactField}
+        {draft.pay_choice === 'part' && (
+          <Field
+            label={t('Paid now (NPR)', 'अहिले तिरेको (रु.)')}
+            type="number"
+            min="0"
+            step="0.01"
+            inputMode="decimal"
+            value={draft.paid_now || ''}
+            onChange={e => set('paid_now', e.target.value)}
+            hint={t(`Still owed after this: ${npr(owedNow)}`, `यसपछि बाँकी: ${npr(owedNow)}`)}
+          />
+        )}
+      </div>
+    </section>
+  );
+  const actions = (
+    <div className="form-actions">
+      <Link className="button quiet" to={backTo}>
+        {t('Cancel', 'रद्द')}
+      </Link>
+      <Button
+        type="submit"
+        busy={busy}
+        disabled={
+          !navigator.onLine ||
+          (showContact && contacts.isPending) ||
+          (showLines && products.isPending) ||
+          (showWarehouse && warehouses.isPending) ||
+          (!!editId && editing.isPending) ||
+          (!!referenceId && referenced.isPending) ||
+          calc.invalid
+        }
+      >
+        <Save size={16} />
+        {editId ? t('Save changes', 'परिवर्तन राख्नुहोस्') : t('Save draft', 'मस्यौदा राख्नुहोस्')}
+      </Button>
+    </div>
+  );
+  const detailsPanel = (
+    <DetailsWrap
+      className={quick ? 'panel form-panel more-details' : 'panel form-panel'}
+      open={quick && detailsOpen ? true : undefined}
+    >
+      {quick ? (
+        <summary>
+          <span>
+            <strong>{t('Date and warehouse', 'मिति र गोदाम')}</strong>
+            <small>
+              <DateText value={draft.date} />
+              {warehouseName ? `, ${warehouseName}` : ''}
+            </small>
+            {warehouseMissing && <small className="field-error">{missingText}</small>}
+          </span>
+          <span className="more-change">{t('Change', 'बदल्नुहोस्')}</span>
+        </summary>
+      ) : (
+        <div className="section-heading">
+          <h2>{t('Transaction details', 'कारोबार विवरण')}</h2>
+          <span className="draft-marker">{t('Draft saved on this device', 'यस उपकरणमा मस्यौदा सुरक्षित')}</span>
+        </div>
+      )}
+      <div className="form-grid">
+        {!quick && contactField}
+        {calendar === 'ad' ? (
+          <Field
+            label={t('Transaction date (AD)', 'कारोबार मिति (AD)')}
+            type="date"
+            required
+            value={draft.date}
+            max={me.today}
+            onChange={e => set('date', e.target.value)}
+          />
+        ) : (
+          <Field
+            label={t('Transaction date (BS)', 'कारोबार मिति (BS)')}
+            required
+            value={bsDate}
+            placeholder="2083-08-07"
+            onChange={e => setBsDate(e.target.value)}
+            onBlur={async () => {
+              try {
+                const x = await api<{ ad: string }>(`/calendar?date=${encodeURIComponent(bsDate)}&calendar=bs`);
+                set('date', x.ad);
+                setError(null);
+              } catch (err) {
+                setError(err);
+              }
+            }}
+            hint={`AD ${draft.date}`}
+          />
+        )}
+        {['sale', 'purchase_bill'].includes(kind) && (
+          <Field
+            label={t('Due date (AD)', 'भुक्तानी मिति (AD)')}
+            type="date"
+            min={draft.date}
+            value={draft.due_date}
+            onChange={e => set('due_date', e.target.value)}
+            hint={t('Leave blank to use contact credit terms.', 'खाली राख्दा सम्पर्कको उधारो अवधि प्रयोग हुन्छ।')}
+          />
+        )}
+        {showWarehouse && (
+          <Select
+            data-warehouse=""
+            label={
+              ['transfer', 'cash_transfer'].includes(kind)
+                ? t('From warehouse', 'पठाउने गोदाम')
+                : t('Warehouse', 'गोदाम')
+            }
+            value={selectedWarehouse}
+            disabled={!!me.warehouse_id || settlesDocument}
+            error={triedSave && warehouseMissing ? missingText : undefined}
+            hint={
+              settlesDocument
+                ? t('Taken from the document this settles.', 'यो मिलान गरिएको कागजातबाट लिइएको।')
+                : ['receipt', 'payment'].includes(kind)
+                  ? t('Used when this does not settle an invoice or bill.', 'बीजक वा बिलमा मिलान नगरिएमा प्रयोग हुन्छ।')
+                  : undefined
+            }
+            onChange={e => set('warehouse_id', e.target.value)}
+          >
+            {!settlesDocument && <option value="">{t('Choose a warehouse', 'गोदाम छान्नुहोस्')}</option>}
+            {warehouses.data?.map(w => (
+              <option key={w.id} value={w.id}>
+                {w.name}
+              </option>
+            ))}
+          </Select>
+        )}
+        {kind === 'cash_transfer' && (
+          <>
+            <Select
+              label={t('From account', 'पठाउने खाता')}
+              value={draft.from_account}
+              onChange={e => set('from_account', e.target.value as Draft['from_account'])}
+            >
+              <option value="1000">{t('Cash in hand', 'हातमा नगद')}</option>
+              <option value="1010">{t('Bank account', 'बैंक खाता')}</option>
+            </Select>
+            <Select
+              label={t('To warehouse', 'प्राप्त गर्ने गोदाम')}
+              required
+              value={draft.destination_id}
+              onChange={e => set('destination_id', e.target.value)}
+            >
+              <option value="">{t('Choose a warehouse', 'गोदाम छान्नुहोस्')}</option>
+              {warehouses.data?.map(w => (
+                <option key={w.id} value={w.id}>
+                  {w.name}
+                </option>
+              ))}
+            </Select>
+            <Select
+              label={t('To account', 'प्राप्त गर्ने खाता')}
+              value={draft.to_account}
+              onChange={e => set('to_account', e.target.value as Draft['to_account'])}
+            >
+              <option value="1000">{t('Cash in hand', 'हातमा नगद')}</option>
+              <option value="1010">{t('Bank account', 'बैंक खाता')}</option>
+            </Select>
+          </>
+        )}
+        {kind === 'transfer' && (
+          <Select
+            label={t('To warehouse', 'प्राप्त गर्ने गोदाम')}
+            required
+            value={draft.destination_id}
+            onChange={e => set('destination_id', e.target.value)}
+          >
+            <option value="">{t('Choose a different warehouse', 'अर्को गोदाम छान्नुहोस्')}</option>
+            {warehouses.data
+              ?.filter(w => w.id !== selectedWarehouse)
+              .map(w => (
+                <option key={w.id} value={w.id}>
+                  {w.name}
+                </option>
+              ))}
+          </Select>
+        )}
+        {referenceKind && (
+          <Select
+            label={t('Original document', 'मूल कागजात')}
+            required
+            value={draft.reference_id}
+            onChange={e => {
+              const doc = docs.data?.find(x => x.id === e.target.value);
+              if (doc) applyReference(doc);
+              else set('reference_id', '');
+            }}
+          >
+            <option value="">{t('Select posted original', 'मूल प्रविष्ट कागजात छान्नुहोस्')}</option>
+            {docs.data
+              ?.filter(
+                x =>
+                  x.kind === referenceKind &&
+                  x.status === 'posted' &&
+                  (!draft.contact_id || x.contact_id === draft.contact_id),
+              )
+              .map(x => (
+                <option key={x.id} value={x.id}>
+                  {x.number} · {x.contact_name || kindLabel[x.kind][0]}
+                </option>
+              ))}
+          </Select>
+        )}
+        {showAmount && (
+          <>
+            <Field
+              label={t('Amount (NPR)', 'रकम (रु.)')}
+              type="number"
+              inputMode="decimal"
+              min="0.01"
+              step="any"
+              required
+              value={draft.amount}
+              onChange={e => set('amount', e.target.value)}
+            />
+            {kind !== 'cash_transfer' && (
+              <Select
+                label={kind === 'receipt' ? t('Paid with', 'भुक्तानी माध्यम') : t('Paid from', 'भुक्तानी स्रोत')}
+                value={draft.account}
+                onChange={e => set('account', e.target.value as Draft['account'])}
+              >
+                <option value="1000">{t('Cash', 'नगद')}</option>
+                <option value="1010">{t('QR, bank or cheque', 'QR, बैंक वा चेक')}</option>
+              </Select>
+            )}
+          </>
+        )}
+        {kind === 'expense' && (
+          <Select
+            label={t('Expense category', 'खर्चको प्रकार')}
+            value={draft.expense_account}
+            onChange={e => set('expense_account', e.target.value as Draft['expense_account'])}
+          >
+            <option value="6000">{t('Operating expenses', 'सञ्चालन खर्च')}</option>
+            <option value="6100">{t('Rent and utilities', 'भाडा र उपयोगिता')}</option>
+            <option value="6200">{t('Transport and delivery', 'ढुवानी')}</option>
+          </Select>
+        )}
+        {kind === 'stock_adjustment' && (
+          <Select
+            label={t('Adjustment type', 'समायोजन प्रकार')}
+            value={draft.adjustment}
+            onChange={e => set('adjustment', e.target.value as Draft['adjustment'])}
+          >
+            <option value="increase">{t('Increase stock', 'मौज्दात बढाउने')}</option>
+            <option value="decrease">{t('Decrease stock', 'मौज्दात घटाउने')}</option>
+          </Select>
+        )}
+      </div>
+      {['sale', 'quotation'].includes(kind) && !editId && (
+        <div className="job-inline">
+          <label className="checkbox-field">
+            <input
+              type="checkbox"
+              checked={job.track}
+              onChange={e => setJob(j => ({ ...j, track: e.target.checked }))}
+            />
+            {t('Track as a job (design, production, delivery)', 'कामको रूपमा ट्र्याक गर्नुहोस्')}
+          </label>
+          {job.track && (
+            <div className="field">
+              <label htmlFor="job-delivery">{t('Promised delivery date', 'दिने मिति')}</label>
+              <input
+                id="job-delivery"
+                type="date"
+                min={draft.date}
+                value={job.date}
+                onChange={e => setJob(j => ({ ...j, date: e.target.value }))}
+              />
+            </div>
+          )}
+        </div>
+      )}
+      {!quick && payField}
+      {kind === 'purchase_bill' && (
+        <div className="notice info">
+          {t(
+            'This bill settles the full goods receipt. It records the supplier payable without receiving stock again.',
+            'यो बीजकले प्राप्त सामानको पूरा तिर्नुपर्ने रकम लेख्छ; मौज्दात दोहोरिँदैन।',
+          )}
+        </div>
+      )}
+      {returnKind && (
+        <p className="muted">
+          {t(
+            'Returns use the original selling/purchase amount. Sales returns restore the original cost.',
+            'फिर्तामा मूल मूल्य र बिक्री फिर्तामा मूल लागत प्रयोग हुन्छ।',
+          )}
+        </p>
+      )}
+    </DetailsWrap>
+  );
   return (
     <>
       <Link className="back-link" to={backTo}>
@@ -515,297 +975,32 @@ export function Editor() {
           )}
         </div>
       )}
-      <form onSubmit={save} className="editor-form">
-        <section className="panel form-panel">
-          <div className="section-heading">
-            <h2>{t('Transaction details', 'कारोबार विवरण')}</h2>
-            <span className="draft-marker">{t('Draft saved on this device', 'यस उपकरणमा मस्यौदा सुरक्षित')}</span>
-          </div>
-          <div className="form-grid">
-            {showContact && (
-              <ContactPicker
-                label={customer ? t('Customer', 'ग्राहक') : t('Supplier', 'आपूर्तिकर्ता')}
-                customer={customer}
-                walkIn={
-                  ['sale', 'quotation'].includes(kind) && !editId && !referenceId && !quoteId && contacts.isSuccess
-                }
-                contacts={filteredContacts}
-                value={draft.contact_id}
-                onChange={id => {
-                  set('contact_id', id);
-                  set('allocation_id', '');
-                  if (['receipt', 'payment'].includes(kind) && draft.allocation_id) set('warehouse_id', '');
-                }}
-              />
-            )}
-            {calendar === 'ad' ? (
-              <Field
-                label={t('Transaction date (AD)', 'कारोबार मिति (AD)')}
-                type="date"
-                required
-                value={draft.date}
-                max={me.today}
-                onChange={e => set('date', e.target.value)}
-              />
-            ) : (
-              <Field
-                label={t('Transaction date (BS)', 'कारोबार मिति (BS)')}
-                required
-                value={bsDate}
-                placeholder="2083-08-07"
-                onChange={e => setBsDate(e.target.value)}
-                onBlur={async () => {
-                  try {
-                    const x = await api<{ ad: string }>(`/calendar?date=${encodeURIComponent(bsDate)}&calendar=bs`);
-                    set('date', x.ad);
-                    setError(null);
-                  } catch (err) {
-                    setError(err);
-                  }
-                }}
-                hint={`AD ${draft.date}`}
-              />
-            )}
-            {['sale', 'purchase_bill'].includes(kind) && (
-              <Field
-                label={t('Due date (AD)', 'भुक्तानी मिति (AD)')}
-                type="date"
-                min={draft.date}
-                value={draft.due_date}
-                onChange={e => set('due_date', e.target.value)}
-                hint={t('Leave blank to use contact credit terms.', 'खाली राख्दा सम्पर्कको उधारो अवधि प्रयोग हुन्छ।')}
-              />
-            )}
-            {showWarehouse && (
-              <Select
-                data-warehouse=""
-                label={
-                  ['transfer', 'cash_transfer'].includes(kind)
-                    ? t('From warehouse', 'पठाउने गोदाम')
-                    : t('Warehouse', 'गोदाम')
-                }
-                value={selectedWarehouse}
-                disabled={!!me.warehouse_id || settlesDocument}
-                error={triedSave && warehouseMissing ? missingText : undefined}
-                hint={
-                  settlesDocument
-                    ? t('Taken from the document this settles.', 'यो मिलान गरिएको कागजातबाट लिइएको।')
-                    : ['receipt', 'payment'].includes(kind)
-                      ? t(
-                          'Used when this does not settle an invoice or bill.',
-                          'बीजक वा बिलमा मिलान नगरिएमा प्रयोग हुन्छ।',
-                        )
-                      : undefined
-                }
-                onChange={e => set('warehouse_id', e.target.value)}
-              >
-                {!settlesDocument && <option value="">{t('Choose a warehouse', 'गोदाम छान्नुहोस्')}</option>}
-                {warehouses.data?.map(w => (
-                  <option key={w.id} value={w.id}>
-                    {w.name}
-                  </option>
-                ))}
-              </Select>
-            )}
-            {kind === 'cash_transfer' && (
-              <>
-                <Select
-                  label={t('From account', 'पठाउने खाता')}
-                  value={draft.from_account}
-                  onChange={e => set('from_account', e.target.value as Draft['from_account'])}
-                >
-                  <option value="1000">{t('Cash in hand', 'हातमा नगद')}</option>
-                  <option value="1010">{t('Bank account', 'बैंक खाता')}</option>
-                </Select>
-                <Select
-                  label={t('To warehouse', 'प्राप्त गर्ने गोदाम')}
-                  required
-                  value={draft.destination_id}
-                  onChange={e => set('destination_id', e.target.value)}
-                >
-                  <option value="">{t('Choose a warehouse', 'गोदाम छान्नुहोस्')}</option>
-                  {warehouses.data?.map(w => (
-                    <option key={w.id} value={w.id}>
-                      {w.name}
-                    </option>
-                  ))}
-                </Select>
-                <Select
-                  label={t('To account', 'प्राप्त गर्ने खाता')}
-                  value={draft.to_account}
-                  onChange={e => set('to_account', e.target.value as Draft['to_account'])}
-                >
-                  <option value="1000">{t('Cash in hand', 'हातमा नगद')}</option>
-                  <option value="1010">{t('Bank account', 'बैंक खाता')}</option>
-                </Select>
-              </>
-            )}
-            {kind === 'transfer' && (
-              <Select
-                label={t('To warehouse', 'प्राप्त गर्ने गोदाम')}
-                required
-                value={draft.destination_id}
-                onChange={e => set('destination_id', e.target.value)}
-              >
-                <option value="">{t('Choose a different warehouse', 'अर्को गोदाम छान्नुहोस्')}</option>
-                {warehouses.data
-                  ?.filter(w => w.id !== selectedWarehouse)
-                  .map(w => (
-                    <option key={w.id} value={w.id}>
-                      {w.name}
-                    </option>
-                  ))}
-              </Select>
-            )}
-            {referenceKind && (
-              <Select
-                label={t('Original document', 'मूल कागजात')}
-                required
-                value={draft.reference_id}
-                onChange={e => {
-                  const doc = docs.data?.find(x => x.id === e.target.value);
-                  if (doc) applyReference(doc);
-                  else set('reference_id', '');
-                }}
-              >
-                <option value="">{t('Select posted original', 'मूल प्रविष्ट कागजात छान्नुहोस्')}</option>
-                {docs.data
-                  ?.filter(
-                    x =>
-                      x.kind === referenceKind &&
-                      x.status === 'posted' &&
-                      (!draft.contact_id || x.contact_id === draft.contact_id),
-                  )
-                  .map(x => (
-                    <option key={x.id} value={x.id}>
-                      {x.number} · {x.contact_name || kindLabel[x.kind][0]}
-                    </option>
-                  ))}
-              </Select>
-            )}
-            {showAmount && (
-              <>
-                <Field
-                  label={t('Amount (NPR)', 'रकम (रु.)')}
-                  type="number"
-                  inputMode="decimal"
-                  min="0.01"
-                  step="any"
-                  required
-                  value={draft.amount}
-                  onChange={e => set('amount', e.target.value)}
-                />
-                {kind !== 'cash_transfer' && (
-                  <Select
-                    label={kind === 'receipt' ? t('Paid with', 'भुक्तानी माध्यम') : t('Paid from', 'भुक्तानी स्रोत')}
-                    value={draft.account}
-                    onChange={e => set('account', e.target.value as Draft['account'])}
-                  >
-                    <option value="1000">{t('Cash', 'नगद')}</option>
-                    <option value="1010">{t('QR, bank or cheque', 'QR, बैंक वा चेक')}</option>
-                  </Select>
-                )}
-              </>
-            )}
-            {kind === 'expense' && (
-              <Select
-                label={t('Expense category', 'खर्चको प्रकार')}
-                value={draft.expense_account}
-                onChange={e => set('expense_account', e.target.value as Draft['expense_account'])}
-              >
-                <option value="6000">{t('Operating expenses', 'सञ्चालन खर्च')}</option>
-                <option value="6100">{t('Rent and utilities', 'भाडा र उपयोगिता')}</option>
-                <option value="6200">{t('Transport and delivery', 'ढुवानी')}</option>
-              </Select>
-            )}
-            {kind === 'stock_adjustment' && (
-              <Select
-                label={t('Adjustment type', 'समायोजन प्रकार')}
-                value={draft.adjustment}
-                onChange={e => set('adjustment', e.target.value as Draft['adjustment'])}
-              >
-                <option value="increase">{t('Increase stock', 'मौज्दात बढाउने')}</option>
-                <option value="decrease">{t('Decrease stock', 'मौज्दात घटाउने')}</option>
-              </Select>
-            )}
-          </div>
-          {['sale', 'quotation'].includes(kind) && !editId && (
-            <div className="job-inline">
-              <label className="checkbox-field">
-                <input
-                  type="checkbox"
-                  checked={job.track}
-                  onChange={e => setJob(j => ({ ...j, track: e.target.checked }))}
-                />
-                {t('Track as a job (design, production, delivery)', 'कामको रूपमा ट्र्याक गर्नुहोस्')}
-              </label>
-              {job.track && (
-                <div className="field">
-                  <label htmlFor="job-delivery">{t('Promised delivery date', 'दिने मिति')}</label>
-                  <input
-                    id="job-delivery"
-                    type="date"
-                    min={draft.date}
-                    value={job.date}
-                    onChange={e => setJob(j => ({ ...j, date: e.target.value }))}
-                  />
-                </div>
-              )}
-            </div>
-          )}
-          {kind === 'sale' &&
-            (() => {
-              const paid = !draft.cash_sale ? 'later' : draft.account === '1010' ? 'qr' : 'cash';
-              return (
-                <fieldset className="pay-choice">
-                  <legend>{t('Paid by', 'भुक्तानी')}</legend>
-                  <div className="segmented pay-segmented">
-                    {(
-                      [
-                        ['cash', 'Cash', 'नगद'],
-                        ['qr', 'QR or cheque', 'QR वा चेक'],
-                        ['later', 'Not paid yet', 'अझै तिरेको छैन (उधारो)'],
-                      ] as const
-                    ).map(([value, en, ne]) => (
-                      <label key={value} className={paid === value ? 'selected' : ''}>
-                        <input
-                          type="radio"
-                          name="paid-by"
-                          checked={paid === value}
-                          onChange={() => {
-                            set('cash_sale', value !== 'later');
-                            if (value !== 'later') set('account', value === 'qr' ? '1010' : '1000');
-                          }}
-                        />
-                        {t(en, ne)}
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
-              );
-            })()}
-          {kind === 'purchase_bill' && (
-            <div className="notice info">
-              {t(
-                'This bill settles the full goods receipt. It records the supplier payable without receiving stock again.',
-                'यो बीजकले प्राप्त सामानको पूरा तिर्नुपर्ने रकम लेख्छ; मौज्दात दोहोरिँदैन।',
-              )}
-            </div>
-          )}
-          {returnKind && (
-            <p className="muted">
-              {t(
-                'Returns use the original selling/purchase amount. Sales returns restore the original cost.',
-                'फिर्तामा मूल मूल्य र बिक्री फिर्तामा मूल लागत प्रयोग हुन्छ।',
-              )}
-            </p>
-          )}
-        </section>
+      <form
+        onSubmit={save}
+        className={quick ? 'editor-form quick-sale' : 'editor-form'}
+        // A required field inside the folded "Date and warehouse" section would block saving out of sight: open it first.
+        onInvalidCapture={e => {
+          const folded = (e.target as HTMLElement).closest('details');
+          if (folded && !folded.open) folded.open = true;
+        }}
+      >
+        {!quick && detailsPanel}
         {showLines && (
           <section className="panel form-panel">
             <div className="section-heading">
               <h2>{t('Products', 'वस्तुहरू')}</h2>
             </div>
+            {recent.length > 0 && (
+              <div className="recent-products" role="group" aria-label={t('Recent products', 'भर्खरका वस्तु')}>
+                <span>{t('Recent', 'भर्खरका')}</span>
+                {recent.map(p => (
+                  <button key={p.id} type="button" className="chip" onClick={() => addRecent(p.id)}>
+                    <Plus size={14} aria-hidden />
+                    {p.name}
+                  </button>
+                ))}
+              </div>
+            )}
             {lineNotice && (
               <div className="notice success" role="status">
                 {lineNotice}
@@ -879,6 +1074,16 @@ export function Editor() {
                       });
                     }}
                   />
+                  {draft.repeat_of && item.product_id && products.isSuccess && !productOf(item) && (
+                    <p className="field-error" role="alert">
+                      {t('No longer sold. Choose a product for this line.', 'अब बिक्रीमा छैन। यो लाइनको वस्तु छान्नुहोस्।')}
+                    </p>
+                  )}
+                  {item.repeat_old_price && Number(item.repeat_old_price) !== Number(item.unit_price) && (
+                    <p className="repeat-change">
+                      {t(`was ${npr(item.repeat_old_price)}`, `पहिले ${npr(item.repeat_old_price)}`)}
+                    </p>
+                  )}
                   {areaLine(item) ? (
                     <div className="field area-total">
                       <span>{`${t('Quantity', 'परिमाण')} ${i + 1}`}</span>
@@ -1054,6 +1259,8 @@ export function Editor() {
             )}
           </section>
         )}
+        {quick && paymentPanel}
+        {quick && detailsPanel}
         {journal && (
           <section className="panel form-panel">
             <div className="section-heading">
@@ -1220,28 +1427,16 @@ export function Editor() {
             )}
           </div>
           <ErrorNotice error={error || contacts.error || products.error || warehouses.error || editing.error} />
-          <div className="form-actions">
-            <Link className="button quiet" to={backTo}>
-              {t('Cancel', 'रद्द')}
-            </Link>
-            <Button
-              type="submit"
-              busy={busy}
-              disabled={
-                !navigator.onLine ||
-                (showContact && contacts.isPending) ||
-                (showLines && products.isPending) ||
-                (showWarehouse && warehouses.isPending) ||
-                (!!editId && editing.isPending) ||
-                (!!referenceId && referenced.isPending) ||
-                calc.invalid
-              }
-            >
-              <Save size={16} />
-              {editId ? t('Save changes', 'परिवर्तन राख्नुहोस्') : t('Save draft', 'मस्यौदा राख्नुहोस्')}
-            </Button>
-          </div>
+          {!quick && actions}
         </section>
+        {quick && (
+          <div className="sticky-actions">
+            <span className="sticky-total">
+              {t('Total', 'जम्मा')} <strong className="numeric">{npr(calc.total)}</strong>
+            </span>
+            {actions}
+          </div>
+        )}
       </form>
     </>
   );

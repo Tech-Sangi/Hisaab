@@ -61,7 +61,8 @@ test('a sale paid by QR is counted as QR money, not cash', async ({ page }) => {
   const before = await (await page.request.get('/api/v1/reports/summary')).json();
   await page.goto('/new/sale');
   const paidBy = page.getByRole('group', { name: 'Paid by' });
-  await expect(paidBy.getByRole('radio', { name: 'Cash' })).toBeChecked();
+  // A new sale starts with no payment chosen, so nothing is counted as cash by accident.
+  await expect(paidBy.getByRole('radio', { checked: true })).toHaveCount(0);
   const box = page.getByRole('combobox', { name: 'Product 1', exact: true });
   await box.click();
   await box.fill('Basmati');

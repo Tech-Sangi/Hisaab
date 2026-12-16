@@ -18,10 +18,17 @@ export type Line = {
   discount_pct?: string;
   sizes?: Size[];
   price_manual?: boolean;
+  // Repeat as new draft: the price on the sale being repeated, shown beside today's price. Never sent.
+  repeat_old_price?: string;
 };
 export type Entry = { account: string; debit: string; credit: string; contact_id: string | null };
 export type Draft = {
   refund?: boolean;
+  // New sales only: how it was paid. '' means not chosen yet, which blocks saving.
+  pay_choice?: '' | 'cash' | 'qr' | 'part' | 'later';
+  paid_now?: string;
+  // The sale this draft repeats. Kept on this device only; the new sale has no link to it.
+  repeat_of?: string;
   date: string;
   due_date: string;
   contact_id: string;
