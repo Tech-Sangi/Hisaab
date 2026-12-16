@@ -33,3 +33,31 @@ test('phone header is one row, with display settings in More', async ({ page }) 
   await expect(drawer.getByRole('button', { name: /Switch to (dark|light) mode/ })).toBeVisible();
   await expect(drawer.getByRole('button', { name: 'नेपाली' })).toBeVisible();
 });
+
+test('New opens the start sheet', async ({ page }) => {
+  await signIn(page);
+  const bar = page.getByRole('navigation', { name: 'Quick navigation' });
+  await bar.getByRole('button', { name: 'New', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Start something new' });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole('link')).toHaveCount(4);
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(bar.getByRole('button', { name: 'New', exact: true })).toBeFocused();
+});
+
+test('sheet link starts a sale and closes the sheet', async ({ page }) => {
+  await signIn(page);
+  await page.getByRole('navigation', { name: 'Quick navigation' }).getByRole('button', { name: 'New', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Start something new' }).getByRole('link', { name: /New sale/ }).click();
+  await expect(page).toHaveURL(/\/new\/sale$/);
+  await expect(page.getByRole('dialog', { name: 'Start something new' })).toBeHidden();
+});
+
+test('viewer has no New button', async ({ page, request }) => {
+  const viewer = await addUser(request, 'Viewer');
+  await signIn(page, viewer);
+  await expect(
+    page.getByRole('navigation', { name: 'Quick navigation' }).getByRole('button', { name: 'New', exact: true }),
+  ).toHaveCount(0);
+});

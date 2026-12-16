@@ -28,6 +28,7 @@ import { Button, ErrorNotice } from '../components';
 import { PageSkeleton, TopProgress } from '../progress';
 import { Overview } from '../overview';
 import { NotificationBell } from '../bell';
+import { NewButton } from '../quick-actions';
 import {
   Accounting,
   Contacts,
@@ -318,7 +319,8 @@ export function Shell() {
       </aside>
       {!mobile && (
         <nav className="tab-bar" aria-label={t('Quick navigation', 'छिटो नेभिगेसन')}>
-          {tabs.map(([path, en, ne, Icon]) => (
+          {tabs.map(([path, en, ne, Icon], i) => [
+            i === 2 && <NewButton key="new" />,
             <NavLink
               key={path}
               to={path}
@@ -329,8 +331,8 @@ export function Shell() {
             >
               <Icon size={21} strokeWidth={1.7} />
               <span>{t(en, ne)}</span>
-            </NavLink>
-          ))}
+            </NavLink>,
+          ])}
           <button ref={moreRef} type="button" aria-haspopup="dialog" onClick={() => setMobile(true)}>
             <Menu size={21} strokeWidth={1.7} />
             <span>{t('More', 'थप')}</span>
