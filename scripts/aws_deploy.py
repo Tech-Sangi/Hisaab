@@ -279,7 +279,9 @@ def upload_site(region, out):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--env", default="staging")
-    parser.add_argument("--region", help="AWS region; defaults to the one next to that environment's database (REGIONS)")
+    parser.add_argument(
+        "--region", help="AWS region; defaults to the one next to that environment's database (REGIONS)"
+    )
     parser.add_argument("--plan", action="store_true", help="build and list the changes; deploy nothing")
     parser.add_argument("--skip-build", action="store_true")
     parser.add_argument(
