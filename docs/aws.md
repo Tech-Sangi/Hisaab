@@ -45,22 +45,25 @@ stays outside AWS and is reached over TLS.
 
 ## One-time setup
 
-1. **AWS CLI** signed in (`aws sts get-caller-identity`). Use **us-east-1**, the same region as
-   the Supabase databases, so each query is a short hop.
+1. **AWS CLI** signed in (`aws sts get-caller-identity`). Each environment runs in **the region of its
+   database**, so each query is a short hop: staging in **ap-south-1** (Mumbai, next to the Supabase dev
+   database), production in **us-east-1** (next to the live database). `scripts/aws_deploy.py` picks the
+   region from `REGIONS`. A stack far from its database pays a round trip across the world per query:
+   staging in us-east-1 with its Mumbai database took 16–18 s per sign-in.
 2. **A budget alert**, so a mistake can't run up a bill: AWS Console → Billing → Budgets →
    create a monthly cost budget of $10 with an email alert. The first two budgets are free.
 3. **Secrets**, typed by you, never pasted into chats or files. In PowerShell:
 
    ```powershell
-   $p = "/hisaab/staging"
+   $p = "/hisaab/staging"; $region = "ap-south-1"   # us-east-1 for production
    # Supabase dev database, Connect > Transaction pooler (port 6543): what the API uses
-   aws ssm put-parameter --region us-east-1 --type SecureString --name "$p/DATABASE_URL" --value (Read-Host "Transaction pooler URL")
+   aws ssm put-parameter --region $region --type SecureString --name "$p/DATABASE_URL" --value (Read-Host "Transaction pooler URL")
    # Same database, Connect > Session pooler (port 5432): what migrations use
-   aws ssm put-parameter --region us-east-1 --type SecureString --name "$p/MIGRATION_DATABASE_URL" --value (Read-Host "Session pooler URL")
+   aws ssm put-parameter --region $region --type SecureString --name "$p/MIGRATION_DATABASE_URL" --value (Read-Host "Session pooler URL")
    # Random values the deploy and the app need
    $r = { -join ((1..48) | % { [char](Get-Random -InputObject ([char[]]'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789')) }) }
-   aws ssm put-parameter --region us-east-1 --type SecureString --name "$p/ORIGIN_SECRET" --value (& $r)
-   aws ssm put-parameter --region us-east-1 --type SecureString --name "$p/AUTH_CHALLENGE_SECRET" --value (& $r)
+   aws ssm put-parameter --region $region --type SecureString --name "$p/ORIGIN_SECRET" --value (& $r)
+   aws ssm put-parameter --region $region --type SecureString --name "$p/AUTH_CHALLENGE_SECRET" --value (& $r)
    ```
 
    Optional, as on Vercel: `RESEND_API_KEY` (then deploy with `--set MailBackend=resend
@@ -88,7 +91,9 @@ It prints the site's address at the end (`https://<id>.cloudfront.net`).
 - `https://<address>/api/v1/health` shows `"database":"ready"`.
 - The API Gateway address itself answers `403` (requests must come through CloudFront).
 - Sign in, post an invoice, print a PDF, reload a deep link such as `/sales`.
-- Logs: `aws logs tail /aws/lambda/<ApiFunctionName> --region us-east-1 --since 10m`.
+- Logs: `aws logs tail /aws/lambda/<ApiFunctionName> --region ap-south-1 --since 10m` (staging).
+- The `HisaabDeploy` IAM policy must cover the environment's region (stacks, APIs, schedules, logs and
+  `/hisaab/*` parameters are listed per region).
 - The first request after a quiet spell is slower (a Lambda cold start, about 1–3 s).
 
 ## Deploy from GitHub
@@ -130,7 +135,7 @@ Also set an [AWS Budget](https://console.aws.amazon.com/billing/home#/budgets) (
 - A migration is not undone by redeploying old code. Migrations are written to work with the
   previous release, and the database is backed up nightly.
 - Remove staging completely: empty the site bucket, then
-  `aws cloudformation delete-stack --stack-name hisaab-staging --region us-east-1`.
+  `aws cloudformation delete-stack --stack-name hisaab-staging --region ap-south-1`.
 
 ## Cost at low traffic
 

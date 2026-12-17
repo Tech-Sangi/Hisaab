@@ -78,7 +78,8 @@ Resources:
                 Resource: '*'
                 Condition:
                   StringEquals:
-                    kms:ViaService: !Sub ssm.${AWS::Region}.amazonaws.com
+                    # Staging runs in ap-south-1 (next to its database), production in us-east-1.
+                    kms:ViaService: [ssm.ap-south-1.amazonaws.com, ssm.us-east-1.amazonaws.com]
 
 Outputs:
   RoleArn:
