@@ -20,7 +20,7 @@ async function addUser(request: APIRequestContext, role: string) {
 
 const actions = [
   ['New sale', '/new/sale'],
-  ['Collect payment', '/new/receipt'],
+  ['Record receipt', '/new/receipt'],
   ['Buy stock', '/new/goods_receipt'],
   ['Record expense', '/new/expense'],
 ] as const;
@@ -80,7 +80,7 @@ test.describe('new sale', () => {
     await expect(page.getByRole('alert')).toContainText('Pick the customer who owes this');
   });
 
-  test('part-paid opens a receipt for the paid amount', async ({ page }) => {
+  test('part-paid keeps the paid amount as a linked payment draft', async ({ page }) => {
     await page.goto('/new/sale');
     await pickProduct(page, 1, 'Basmati');
     await page.getByLabel('Quantity 1').fill('1');
@@ -89,14 +89,24 @@ test.describe('new sale', () => {
     await page.getByText('Part paid', { exact: true }).click();
     await page.locator('details.more-details').evaluate(d => ((d as HTMLDetailsElement).open = true));
     await page.locator('[data-warehouse]').selectOption({ index: 1 });
-    await page.getByLabel('Paid now (NPR)').fill('100');
+    await page.getByLabel('Paid now (NPR)').fill('1e2');
     await page.getByRole('button', { name: 'Save draft', exact: true }).click();
-    await expect(page).toHaveURL(/\/documents\/.+\?paid_now=100/);
+    await expect(page.getByRole('alert')).toContainText('Paid now must be more than zero');
+    await page.getByLabel('Paid now (NPR)').fill('100');
+    await page.getByLabel('Paid now by').selectOption('1010');
+    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+    await expect(page).toHaveURL(/\/documents\/[^?]+$/);
+    // Stored with the books, not in the address: still there after a reload.
+    await page.reload();
     await expect(page.getByRole('status').filter({ hasText: 'paid Rs. 100.00 now' })).toBeVisible();
     await page.getByRole('button', { name: 'Post transaction', exact: true }).click();
     await page.getByRole('link', { name: 'Record payment', exact: true }).click();
-    await expect(page).toHaveURL(/\/new\/receipt\?reference=.+&amount=100/);
-    await expect(page.getByLabel('Amount (NPR)')).toHaveValue('100');
+    await expect(page).toHaveURL(/\/documents\/[^?]+$/);
+    await expect(page.getByRole('heading', { name: 'Draft transaction' })).toBeVisible();
+    const receipt = await (await page.request.get(`/api/v1${new URL(page.url()).pathname}`)).json();
+    expect(receipt.kind).toBe('receipt');
+    expect(Number(receipt.total)).toBe(100);
+    expect(receipt.payload.account).toBe('1010');
   });
 
   test('old saved draft without a payment choice still opens', async ({ page }) => {

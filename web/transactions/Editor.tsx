@@ -163,7 +163,8 @@ export function Editor() {
       if (!p) return String(x.unit_price ?? '0');
       const unit = x.unit === 'pack' ? 'pack' : 'base';
       const tier = tierPrice(p, String(x.quantity ?? '0'), unit);
-      return tier ?? String(Number(p.sale_price || 0) * (unit === 'pack' ? Number(p.pack_size || 1) : 1));
+      // The same price a hand-picked line gets: the list price, or its quantity price.
+      return tier ?? String(p.sale_price || '0');
     };
     setDraft(d => ({
       ...d,
@@ -177,7 +178,7 @@ export function Editor() {
         unit: x.unit === 'pack' ? 'pack' : 'base',
         description: String(x.description || ''),
         sizes: x.sizes as Size[] | undefined,
-        tax_rate: Number(x.tax_rate) ? '13' : '0',
+        tax_rate: vatOn ? '13' : '0',
         unit_price: today(x),
         repeat_old_price: String(x.unit_price ?? ''),
       })),
@@ -411,14 +412,17 @@ export function Editor() {
           'Choose how this sale was paid: cash, QR or cheque, part paid, or not paid yet.',
           'यो बिक्री कसरी तिरियो छान्नुहोस्: नगद, QR वा चेक, आंशिक, वा अझै तिरेको छैन।',
         );
-      const named = contacts.data?.find(c => c.id === draft.contact_id && c.name !== WALK_IN);
+      // Any chosen customer except the walk-in one, even before the contacts list has loaded.
+      const named = !!draft.contact_id && contacts.data?.find(c => c.id === draft.contact_id)?.name !== WALK_IN;
       if ((choice === 'part' || choice === 'later') && !named)
         return stop(
           'Pick the customer who owes this. A sale on credit needs a named customer.',
           'बाँकी तिर्ने ग्राहक छान्नुहोस्। उधारो बिक्रीमा ग्राहकको नाम चाहिन्छ।',
         );
+      // Plain amounts only (no "1e3"), up to two decimal places.
+      const written = /^\d+(\.\d{1,2})?$/.test((draft.paid_now || '').trim());
       const now = Number(draft.paid_now || 0);
-      if (choice === 'part' && !(now > 0 && now < calc.total))
+      if (choice === 'part' && !(written && now > 0 && now < calc.total))
         return stop(
           'Paid now must be more than zero and less than the total.',
           'अहिले तिरेको रकम शून्यभन्दा बढी र जम्माभन्दा कम हुनुपर्छ।',
@@ -526,12 +530,26 @@ export function Editor() {
         }).catch(() => undefined);
       localStorage.removeItem(key);
       localStorage.removeItem(key + '.edited');
+      // Part paid: keep the money handed over as a payment draft linked to the sale, so it is
+      // stored with the books (not only in this page's address) and is there on any device.
+      if (quick && !editId && draft.pay_choice === 'part')
+        await send<Doc>('/documents', {
+          kind: 'receipt',
+          date: canonicalDate,
+          due_date: null,
+          contact_id: draft.contact_id,
+          warehouse_id: null,
+          destination_id: null,
+          reference_id: saved.id,
+          notes: '',
+          amount: (draft.paid_now || '').trim(),
+          account: draft.paid_account || '1000',
+          lines: [],
+          entries: [],
+          allocations: [],
+        });
       refreshCompany(cache, me.tenant_id);
-      navigate(
-        quick && draft.pay_choice === 'part'
-          ? `/documents/${saved.id}?paid_now=${encodeURIComponent(draft.paid_now || '')}`
-          : `/documents/${saved.id}`,
-      );
+      navigate(`/documents/${saved.id}`);
     } catch (err) {
       setError(err);
     } finally {
@@ -631,6 +649,16 @@ export function Editor() {
             onChange={e => set('paid_now', e.target.value)}
             hint={t(`Still owed after this: ${npr(owedNow)}`, `यसपछि बाँकी: ${npr(owedNow)}`)}
           />
+        )}
+        {draft.pay_choice === 'part' && (
+          <Select
+            label={t('Paid now by', 'अहिले तिरेको तरिका')}
+            value={draft.paid_account || '1000'}
+            onChange={e => set('paid_account', e.target.value as '1000' | '1010')}
+          >
+            <option value="1000">{t('Cash', 'नगद')}</option>
+            <option value="1010">{t('QR, bank or cheque', 'QR, बैंक वा चेक')}</option>
+          </Select>
         )}
       </div>
     </section>

@@ -206,6 +206,9 @@ def post_document(db, user, doc_id, key, tax_enabled=False):
         # An advance against a quotation, or a payment against an invoice.
         if reference.kind not in {"quotation", "sale"} or reference.contact_id != doc.contact_id:
             raise HTTPException(422, "Link a payment only to a quotation or invoice for the same customer")
+        if reference.kind == "sale" and reference.status != "posted":
+            # A part-paid sale's payment draft waits for its sale, so the money settles that sale.
+            raise HTTPException(409, "Post the sale first, then post this payment")
     if doc.kind in {"sale_return", "purchase_return", "purchase_bill"}:
         expected = {"sale_return": "sale", "purchase_return": "goods_receipt", "purchase_bill": "goods_receipt"}[
             doc.kind

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, CheckCheck, Download } from 'lucide-react';
 import { send, npr, num, type Doc } from '../api';
@@ -11,10 +11,13 @@ import { Entry, draftTotal, sets } from './shared';
 export function Detail() {
   const { id } = useParams();
   const { t, me } = useApp();
-  // Set by a part-paid new sale: the amount the customer handed over, recorded as a receipt once the sale is posted.
-  const paidNow = Number(useSearchParams()[0].get('paid_now') || 0) || 0;
   const cache = useQueryClient();
   const query = useData<Doc>(`/documents/${id}`);
+  // A part-paid sale keeps the money paid now as a payment draft linked to it (made when the sale was saved).
+  const sale = query.data?.kind === 'sale' ? query.data : undefined;
+  const linked = useData<Doc[]>(`/documents?kind=receipt&contact_id=${sale?.contact_id || ''}`, !!sale?.contact_id);
+  const paidNowDraft = linked.data?.find(d => d.reference_id === id && d.status === 'draft');
+  const paidNow = Number(paidNowDraft?.total || 0);
   const post = useMutation({
     mutationFn: () => {
       const key = `hisaab.post.${me.tenant_id}.${id}`;
@@ -124,7 +127,13 @@ export function Detail() {
                     `The customer paid ${npr(paidNow)} now. Post this sale, then record that payment.`,
                     `ग्राहकले अहिले ${npr(paidNow)} तिर्नुभयो। बिक्री प्रविष्ट गरेपछि त्यो भुक्तानी लेख्नुहोस्।`,
                   )
-                : t(`Record the ${npr(paidNow)} the customer paid now.`, `ग्राहकले अहिले तिरेको ${npr(paidNow)} लेख्नुहोस्।`)}
+                : t(
+                    `Record the ${npr(paidNow)} the customer paid now.`,
+                    `ग्राहकले अहिले तिरेको ${npr(paidNow)} लेख्नुहोस्।`,
+                  )}{' '}
+              {doc.status === 'posted' && paidNowDraft && (
+                <Link to={`/documents/${paidNowDraft.id}`}>{t('Open that payment', 'त्यो भुक्तानी खोल्नुहोस्')}</Link>
+              )}
             </div>
           )}
           {doc.status === 'posted' && (
@@ -368,7 +377,11 @@ export function Detail() {
               {['sale', 'purchase_bill'].includes(doc.kind) && Number(doc.outstanding) > 0 && (
                 <Link
                   className="button"
-                  to={`/new/${doc.kind === 'sale' ? 'receipt' : 'payment'}?reference=${doc.id}${doc.kind === 'sale' && paidNow > 0 ? `&amount=${paidNow}` : ''}`}
+                  to={
+                    paidNowDraft
+                      ? `/documents/${paidNowDraft.id}`
+                      : `/new/${doc.kind === 'sale' ? 'receipt' : 'payment'}?reference=${doc.id}`
+                  }
                 >
                   {t('Record payment', 'भुक्तानी लेख्नुहोस्')}
                 </Link>
