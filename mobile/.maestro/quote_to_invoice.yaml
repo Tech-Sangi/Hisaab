@@ -11,18 +11,29 @@ name: A quotation turns into an invoice with its customer and items
 - tapOn: "Basmati rice.*"
 - tapOn: "Save draft"
 - extendedWaitUntil:
-    visible: "Turn into an invoice"
+    visible: "DRAFT"
     timeout: 30000
+# The next steps sit under the draft card; on a small phone they start below the fold.
+- scrollUntilVisible:
+    element: "Turn into an invoice"
+    direction: DOWN
+    timeout: 20000
 - takeScreenshot: 07_quotation_saved
 - tapOn: "Turn into an invoice"
 - extendedWaitUntil:
     visible: "Converting.*"
     timeout: 30000
 - assertVisible: "Everest Retail"
-- assertVisible: "Basmati rice.*"
+- scrollUntilVisible:
+    element: "Basmati rice.*"
+    direction: DOWN
+    timeout: 10000
 - tapOn: "Post sale"
 - extendedWaitUntil:
     visible: "Still due"
     timeout: 30000
-- assertVisible: "View the original document"
+- scrollUntilVisible:
+    element: "View the original document"
+    direction: DOWN
+    timeout: 10000
 - takeScreenshot: 08_invoice_from_quote
