@@ -11,7 +11,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://d3kf2ld4ld43ck.cloudfront.net",
+        "EXPO_PUBLIC_API_URL": "https://d16gynxtm9sagh.cloudfront.net",
         "SENTRY_DISABLE_AUTO_UPLOAD": "true"
       }
     },

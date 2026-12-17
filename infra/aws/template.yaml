@@ -84,6 +84,9 @@ Resources:
     Type: AWS::Serverless::Function
     Properties:
       Handler: api.lambda_handler.handler
+      # One full vCPU (Lambda gives CPU in proportion to memory). The first request on a new instance imports
+      # the whole app: measured on staging, 12.8 s at 512 MB and 4.3 s at 1769 MB. Warm requests are the same.
+      MemorySize: 1769
       CodeUri: ../../build/lambda   # per function: `aws cloudformation package` ignores Globals.CodeUri
       Timeout: 29                    # API Gateway gives up at 30 s
       ReservedConcurrentExecutions: !If [CapConcurrency, !Ref ApiConcurrency, !Ref AWS::NoValue]
@@ -179,7 +182,9 @@ Resources:
     Type: AWS::CloudFront::OriginAccessControl
     Properties:
       OriginAccessControlConfig:
-        Name: !Sub hisaab-${EnvName}-site
+        # CloudFront names are global to the account: the region keeps two stacks of one environment apart
+        # (as during the move of staging from us-east-1 to ap-south-1).
+        Name: !Sub hisaab-${EnvName}-${AWS::Region}-site
         OriginAccessControlOriginType: s3
         SigningBehavior: always
         SigningProtocol: sigv4
@@ -190,7 +195,7 @@ Resources:
   SpaRewrite:
     Type: AWS::CloudFront::Function
     Properties:
-      Name: !Sub hisaab-${EnvName}-spa
+      Name: !Sub hisaab-${EnvName}-${AWS::Region}-spa
       AutoPublish: true
       FunctionConfig: {Comment: Serve public pages and the app shell, Runtime: cloudfront-js-2.0}
       FunctionCode: |
@@ -211,7 +216,7 @@ Resources:
     Type: AWS::CloudFront::ResponseHeadersPolicy
     Properties:
       ResponseHeadersPolicyConfig:
-        Name: !Sub hisaab-${EnvName}-site-headers
+        Name: !Sub hisaab-${EnvName}-${AWS::Region}-site-headers
         SecurityHeadersConfig:
           ContentSecurityPolicy:
             Override: true
@@ -229,7 +234,7 @@ Resources:
     Type: AWS::CloudFront::ResponseHeadersPolicy
     Properties:
       ResponseHeadersPolicyConfig:
-        Name: !Sub hisaab-${EnvName}-api-headers
+        Name: !Sub hisaab-${EnvName}-${AWS::Region}-api-headers
         SecurityHeadersConfig:
           ContentTypeOptions: {Override: true}
           StrictTransportSecurity: {AccessControlMaxAgeSec: 31536000, IncludeSubdomains: true, Override: true}
