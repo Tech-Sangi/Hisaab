@@ -46,6 +46,16 @@ def run(*cmd, env=None, capture=False):
 # database pays a cross-world round trip per query: staging in us-east-1 with its Mumbai database took
 # 16-18 s per sign-in. The live database is in us-east-1; the staging/dev one is in ap-south-1 (Mumbai).
 REGIONS = {"staging": "ap-south-1", "production": "us-east-1"}
+# Template parameters each environment always deploys with (a --set of the same name wins). Kept here so the
+# GitHub deploy, which passes no --set, can't reset them. Staging sends real reset emails through SES as
+# Hisaab's own domain, verified in us-east-1; the sender name says it's staging.
+STACK_SETTINGS = {
+    "staging": [
+        "MailBackend=ses",
+        "MailDomain=techsangi.com.np",
+        "MailFrom=Hisaab staging <no-reply@techsangi.com.np>",
+    ],
+}
 
 
 def aws(region, *args, capture=True):
@@ -338,6 +348,8 @@ def main(argv=None):
         # Migrations need a direct or session connection; the API uses the transaction pooler.
         migrate(params.get("MIGRATION_DATABASE_URL") or params["DATABASE_URL"])
     overrides = list(args.set)
+    given = {o.split("=", 1)[0] for o in overrides}
+    overrides += [s for s in STACK_SETTINGS.get(args.env, []) if s.split("=", 1)[0] not in given]
     current = stack_outputs(args.region, stack)
     if current and not any(o.startswith("AppUrl=") for o in overrides):
         overrides.append(f"AppUrl={current['SiteUrl']}")  # links in emails point at the site
