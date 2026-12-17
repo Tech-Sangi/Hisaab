@@ -105,7 +105,7 @@ test.describe('new sale', () => {
     await expect(page.getByRole('heading', { name: 'Draft transaction' })).toBeVisible();
     const receipt = await (await page.request.get(`/api/v1${new URL(page.url()).pathname}`)).json();
     expect(receipt.kind).toBe('receipt');
-    expect(Number(receipt.total)).toBe(100);
+    expect(Number(receipt.payload.amount)).toBe(100);
     expect(receipt.payload.account).toBe('1010');
   });
 
@@ -179,7 +179,7 @@ test.describe('repeat as new draft', () => {
     await page.getByRole('link', { name: 'Repeat as new draft' }).click();
     await expect(page).toHaveURL(new RegExp(`/new/sale\\?repeat=${sale.id}`));
     await expect(page.getByLabel('Quantity 1')).toHaveValue('3');
-    await expect(page.getByLabel('Unit price 1')).toHaveValue('100');
+    await expect(page.getByLabel('Unit price 1')).toHaveValue('100.00');
     await expect(page.getByText('was Rs. 90.00')).toBeVisible();
     await expect(page.locator('.sticky-total')).toContainText('Rs. 300.00');
     await expect(page.getByRole('group', { name: 'Paid by' }).getByRole('radio', { checked: true })).toHaveCount(0);

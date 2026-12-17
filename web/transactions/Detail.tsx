@@ -17,7 +17,8 @@ export function Detail() {
   const sale = query.data?.kind === 'sale' ? query.data : undefined;
   const linked = useData<Doc[]>(`/documents?kind=receipt&contact_id=${sale?.contact_id || ''}`, !!sale?.contact_id);
   const paidNowDraft = linked.data?.find(d => d.reference_id === id && d.status === 'draft');
-  const paidNow = Number(paidNowDraft?.total || 0);
+  // A draft's total is set when it is posted; until then its amount is in the payload.
+  const paidNow = Number(paidNowDraft?.payload.amount ?? 0) || 0;
   const post = useMutation({
     mutationFn: () => {
       const key = `hisaab.post.${me.tenant_id}.${id}`;
