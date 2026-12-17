@@ -1,0 +1,32 @@
+appId: np.com.techsangi.hisaab
+name: A sale on credit is cleared by the customer's payment
+---
+- runFlow: sign_in.yaml
+- tapOn: "New sale"
+- tapOn: "Not paid yet"
+- tapOn: "Walk-in customer.*"
+- tapOn: "Bhaktapur Fresh"
+- tapOn: "Add the first item"
+- inputText: "Basmati"
+- tapOn: "Basmati rice.*"
+- tapOn: "Post sale"
+- extendedWaitUntil:
+    visible: "Record payment received"
+    timeout: 30000
+- assertVisible: "Still due"
+- takeScreenshot: 05_credit_sale_due
+# The payment form opens filled in: this customer, the amount owed, set against this invoice.
+- tapOn: "Record payment received"
+- extendedWaitUntil:
+    visible: "Save and post"
+    timeout: 30000
+- tapOn: "Save and post"
+- extendedWaitUntil:
+    visible: "View the original document"
+    timeout: 30000
+- tapOn: "View the original document"
+- extendedWaitUntil:
+    visible: "PAID"
+    timeout: 30000
+- assertNotVisible: "Record payment received"
+- takeScreenshot: 06_credit_sale_paid

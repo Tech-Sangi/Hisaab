@@ -1,0 +1,39 @@
+appId: np.com.techsangi.hisaab
+name: A quotation turns into an invoice with its customer and items
+---
+- runFlow: sign_in.yaml
+- tapOn: "New entry.*"
+- tapOn: "Quotation"
+- tapOn: "Walk-in customer.*"
+- tapOn: "Everest Retail"
+- tapOn: "Add the first item"
+- inputText: "Basmati"
+- tapOn: "Basmati rice.*"
+- tapOn: "Save draft"
+- extendedWaitUntil:
+    visible: "DRAFT"
+    timeout: 30000
+# The next steps sit under the draft card; on a small phone they start below the fold.
+- scrollUntilVisible:
+    element: "Turn into an invoice"
+    direction: DOWN
+    timeout: 20000
+- takeScreenshot: 07_quotation_saved
+- tapOn: "Turn into an invoice"
+- extendedWaitUntil:
+    visible: "Converting.*"
+    timeout: 30000
+- assertVisible: "Everest Retail"
+- scrollUntilVisible:
+    element: "Basmati rice.*"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "Post sale"
+- extendedWaitUntil:
+    visible: "Still due"
+    timeout: 30000
+- scrollUntilVisible:
+    element: "View the original document"
+    direction: DOWN
+    timeout: 10000
+- takeScreenshot: 08_invoice_from_quote

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
@@ -65,7 +65,9 @@ export function RangePicker({ value, onChange }: { value: RangeValue; onChange: 
   const { t, me, colors } = useApp();
   const [start, setStart] = useState(value.start);
   const [end, setEnd] = useState(value.end);
-  useEffect(() => { setStart(value.start); setEnd(value.end); }, [value.start, value.end]);
+  // A new period from outside (a preset chip) replaces what was typed; adjusted during render.
+  const [shown, setShown] = useState(value);
+  if (shown.start !== value.start || shown.end !== value.end) { setShown(value); setStart(value.start); setEnd(value.end); }
   const presets: [Preset, string, string][] = [
     ['month', 'This month', 'यो महिना'], ['last', 'Last month', 'गत महिना'], ['fy', 'This fiscal year', 'यो आर्थिक वर्ष'], ['custom', 'Custom', 'आफैं छान्नुहोस्'],
   ];

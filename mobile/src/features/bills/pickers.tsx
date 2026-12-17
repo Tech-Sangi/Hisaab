@@ -46,6 +46,7 @@ export function ContactPicker({ value, onChange, contacts, customer, walkIn, lab
     if (walkIn && !value && !defaulted.current) {
       defaulted.current = true;
       const known = contacts.find(c => c.name === WALK_IN);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- picks or creates (a network call) the walk-in contact once the list has loaded
       if (known) onChange(known.id); else create('/contacts/walk-in', undefined, true);
     }
   }, [walkIn, value]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -127,7 +128,12 @@ export function ProductSheet({ visible, onClose, products, stock, onSelect, canC
   const [creating, setCreating] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [unknownCode, setUnknownCode] = useState('');
-  useEffect(() => { if (visible) { setQ(''); setCreating(false); setUnknownCode(''); } }, [visible]);
+  // Each time the sheet opens it starts clean (adjusted during render, so it never flashes the last search).
+  const [wasVisible, setWasVisible] = useState(visible);
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
+    if (visible) { setQ(''); setCreating(false); setUnknownCode(''); }
+  }
   function scanned(code: string) {
     setScanning(false);
     const hit = matchCode(products, code);

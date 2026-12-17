@@ -68,6 +68,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     await forgetSavedData();
   }, [cache]);
   useEffect(() => { onSessionExpired(() => { endLocal(true); }); return () => onSessionExpired(null); }, [endLocal]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- a 401 ends the session: clears the cache and saved data, not just state
   useEffect(() => { if (meQuery.error instanceof ApiError && meQuery.error.status === 401) endLocal(true); }, [meQuery.error, endLocal]);
 
   // Warehouse being viewed. Staff are held to their own by the server, so they never choose.

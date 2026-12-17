@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { Children, useEffect, useMemo, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import {
   AccessibilityInfo, ActivityIndicator, Animated, Easing, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet,
   Switch as RNSwitch, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { router, Stack } from 'expo-router';
+import { router, Stack, useCanGoBack } from 'expo-router';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { AlertTriangle, Check, ChevronDown, ChevronLeft, ChevronRight, Info, Search, X } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
@@ -49,7 +49,8 @@ export function Screen({ children, refreshing, onRefresh, padded = true, footer,
  */
 export function Header({ title, subtitle, back = true, actions, large }: { title: string; subtitle?: string; back?: boolean; actions?: ReactNode; large?: boolean; titleSize?: Size }) {
   const { colors, t } = useSession();
-  const orphan = back && !router.canGoBack();
+  const canGoBack = useCanGoBack();
+  const orphan = back && !canGoBack;
   return <Stack.Screen options={{
     title,
     headerLargeTitle: !!large,
@@ -263,7 +264,9 @@ export function Notice({ children, tone = 'info' }: { children: ReactNode; tone?
   const Icon = tone === 'success' ? Check : tone === 'info' ? Info : AlertTriangle;
   return <View accessibilityRole={tone === 'error' ? 'alert' : undefined} style={{ flexDirection: 'row', gap: space.sm, backgroundColor: bg, borderRadius: radius.md, borderCurve: 'continuous', padding: space.md, alignItems: 'flex-start' }}>
     <Icon size={18} color={fg} style={{ marginTop: 2 }}/>
-    <View style={{ flex: 1 }}>{typeof children === 'string' ? <Txt size="small" color={tone === 'info' ? colors.ink2 : fg}>{children}</Txt> : children}</View>
+    {/* Text, or several text pieces (`{a}{cond ? b : ''}`), goes inside Txt: bare strings in a View crash on a phone. */}
+    <View style={{ flex: 1 }}>{Children.toArray(children).every(c => typeof c === 'string' || typeof c === 'number')
+      ? <Txt size="small" color={tone === 'info' ? colors.ink2 : fg}>{children}</Txt> : children}</View>
   </View>;
 }
 
