@@ -140,6 +140,10 @@ test.describe('forms and states', () => {
 
 test('keyboard: sign-in can be done with Tab and Enter only, focus is visible', async ({ page }) => {
   await page.goto('/login');
+  // The form is rendered by script after load. Tabbing before it exists only moves focus
+  // around <body>, which made this test flaky, so wait until both fields are on screen.
+  await expect(page.getByLabel('Email address')).toBeVisible();
+  await expect(page.getByLabel('Password', { exact: true })).toBeVisible();
   const order: string[] = [];
   for (let i = 0; i < 6; i++) {
     await page.keyboard.press('Tab');
