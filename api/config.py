@@ -57,6 +57,8 @@ class Settings(BaseSettings):
     smtp_username: str = ""
     smtp_password: str = ""
     smtp_starttls: bool = True
+    # Amazon SES region for MAIL_BACKEND=ses: where the sending domain is verified (techsangi.com.np: us-east-1).
+    ses_region: str = "us-east-1"
     password_reset_minutes: int = 30
     # Bot protection. AUTH_CHALLENGE turns on the proof-of-work check for sign-in, sign-up and
     # reset requests; AUTH_CHALLENGE_SECRET signs the puzzles (any long random string, the same

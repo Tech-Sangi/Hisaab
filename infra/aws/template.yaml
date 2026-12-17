@@ -32,10 +32,18 @@ Parameters:
   MailBackend:
     Type: String
     Default: console
-    AllowedValues: [console, resend, smtp]
+    AllowedValues: [console, resend, smtp, ses]
   MailFrom:
     Type: String
     Default: 'Hisaab <no-reply@localhost>'
+  MailDomain:
+    Type: String
+    Default: ''
+    Description: With MailBackend=ses, the SES-verified domain MailFrom uses; the API may send only as an address on it.
+  SesRegion:
+    Type: String
+    Default: us-east-1
+    Description: Region where MailDomain is verified in SES (techsangi.com.np is verified in us-east-1).
   ApiConcurrency:
     Type: Number
     Default: 0
@@ -51,6 +59,7 @@ Parameters:
 
 Conditions:
   NoAppUrl: !Equals [!Ref AppUrl, '']
+  UseSes: !Equals [!Ref MailBackend, ses]
   CapConcurrency: !Not [!Equals [!Ref ApiConcurrency, 0]]
   HasAlarmEmail: !Not [!Equals [!Ref AlarmEmail, '']]
 
@@ -67,6 +76,7 @@ Globals:
         AUTH_CHALLENGE: 'true'
         MAIL_BACKEND: !Ref MailBackend
         MAIL_FROM: !Ref MailFrom
+        SES_REGION: !Ref SesRegion
         # Not the distribution's own address: that would loop (function -> CloudFront -> API ->
         # function). scripts/aws_deploy.py fills it in from the stack's SiteUrl after the first deploy.
         APP_URL: !If [NoAppUrl, !Ref AWS::NoValue, !Ref AppUrl]
@@ -99,6 +109,17 @@ Resources:
               Action: kms:Decrypt
               Resource: '*'
               Condition: {StringEquals: {'kms:ViaService': !Sub 'ssm.${AWS::Region}.amazonaws.com'}}
+            # Account emails (password reset) through SES, only as an address on MailDomain. Sending through the
+            # domain's identity also uses its default configuration set, hence configuration-set/*.
+            - !If
+              - UseSes
+              - Effect: Allow
+                Action: ses:SendEmail
+                Resource:
+                  - !Sub arn:${AWS::Partition}:ses:${SesRegion}:${AWS::AccountId}:identity/${MailDomain}
+                  - !Sub arn:${AWS::Partition}:ses:${SesRegion}:${AWS::AccountId}:configuration-set/*
+                Condition: {StringLike: {'ses:FromAddress': !Sub '*@${MailDomain}'}}
+              - !Ref AWS::NoValue
       Events:
         Api:
           Type: HttpApi

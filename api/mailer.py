@@ -4,6 +4,8 @@ MAIL_BACKEND chooses how messages leave:
   console  writes the message to the API log; development only, nothing is sent.
   resend   sends through Resend's HTTP API (RESEND_API_KEY). The production choice.
   smtp     sends through any provider's SMTP relay, using STARTTLS on port 587 by default.
+  ses      sends through Amazon SES (SES_REGION) with the AWS role the API already runs as, so no
+           key or password is stored anywhere. Used on AWS (infra/aws/template.yaml, docs/aws.md).
 Tests pass an outbox list instead, and every message is appended to it.
 
 Sending runs after the HTTP response (a background task), so a slow or failing provider
@@ -76,6 +78,34 @@ def send_smtp(to: str, subject: str, body: str) -> None:
         smtp.send_message(message)
 
 
+_ses_client = None
+
+
+def send_ses(to: str, subject: str, body: str, client=None) -> None:
+    global _ses_client
+    if client is None:
+        if _ses_client is None:
+            import boto3  # part of the Lambda Python runtime; only this backend needs it
+            from botocore.config import Config
+
+            # Standard retries cover throttling and SES 5xx; short timeouts keep a stuck call from holding the request.
+            config = Config(retries={"mode": "standard", "max_attempts": 3}, connect_timeout=5, read_timeout=15)
+            _ses_client = boto3.client("sesv2", region_name=settings.ses_region, config=config)
+        client = _ses_client
+    text = {"Data": body, "Charset": "UTF-8"}
+    reply = client.send_email(
+        FromEmailAddress=settings.mail_from,
+        Destination={"ToAddresses": [to]},
+        Content={
+            "Simple": {
+                "Subject": {"Data": subject, "Charset": "UTF-8"},
+                "Body": {"Text": text, "Html": {"Data": as_html(body), "Charset": "UTF-8"}},
+            }
+        },
+    )
+    logger.info("email_sent provider=ses id=%s subject=%r", reply.get("MessageId"), subject)
+
+
 def send_email(to: str, subject: str, body: str, outbox: list | None = None) -> None:
     if outbox is not None:
         message = EmailMessage()
@@ -88,6 +118,8 @@ def send_email(to: str, subject: str, body: str, outbox: list | None = None) -> 
             send_resend(to, subject, body)
         elif settings.mail_backend == "smtp":
             send_smtp(to, subject, body)
+        elif settings.mail_backend == "ses":
+            send_ses(to, subject, body)
         else:
             logger.warning("email (console backend, not sent)\nTo: %s\nSubject: %s\n\n%s", to, subject, body)
     except Exception:
@@ -97,8 +129,8 @@ def send_email(to: str, subject: str, body: str, outbox: list | None = None) -> 
 def check_mail_settings() -> None:
     """Refuse to start with a mail backend that can't work, instead of failing silently later."""
     backend = settings.mail_backend
-    if backend not in {"console", "resend", "smtp"}:
-        raise RuntimeError(f"MAIL_BACKEND must be console, resend or smtp, not {backend!r}")
+    if backend not in {"console", "resend", "smtp", "ses"}:
+        raise RuntimeError(f"MAIL_BACKEND must be console, resend, smtp or ses, not {backend!r}")
     if backend == "resend" and not settings.resend_api_key.startswith("re_"):
         raise RuntimeError("MAIL_BACKEND=resend needs RESEND_API_KEY (it starts with re_)")
     if backend == "smtp" and not settings.smtp_host:

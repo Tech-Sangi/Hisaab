@@ -78,7 +78,8 @@ def test_html_version_escapes_content():
         ("resend", "", "Hisaab <a@mail.example.com>", "RESEND_API_KEY"),
         ("resend", "re_x", "Hisaab <no-reply@localhost>", "MAIL_FROM"),
         ("smtp", "", "Hisaab <a@mail.example.com>", "SMTP_HOST"),
-        ("sendgrid", "", "x", "console, resend or smtp"),
+        ("sendgrid", "", "x", "console, resend, smtp or ses"),
+        ("ses", "", "Hisaab <no-reply@localhost>", "MAIL_FROM"),
     ],
 )
 def test_startup_refuses_incomplete_mail_settings(monkeypatch, backend, key, sender, message):
@@ -91,4 +92,50 @@ def test_startup_refuses_incomplete_mail_settings(monkeypatch, backend, key, sen
 
 
 def test_complete_resend_settings_pass(resend):
+    mailer.check_mail_settings()
+
+
+class FakeSes:
+    def __init__(self):
+        self.calls = []
+
+    def send_email(self, **kwargs):
+        self.calls.append(kwargs)
+        return {"MessageId": "ses-1"}
+
+
+def test_ses_request_shape(monkeypatch, caplog):
+    monkeypatch.setattr(settings, "mail_from", "Hisaab staging <no-reply@mail.example.com>")
+    ses = FakeSes()
+    with caplog.at_level("INFO", logger="hisaab.mail"):
+        mailer.send_ses("asha@example.com", "Reset your Hisaab password", "Hello\n\nhttps://x.test/r#t=1", client=ses)
+    (call,) = ses.calls
+    assert call["FromEmailAddress"] == "Hisaab staging <no-reply@mail.example.com>"
+    assert call["Destination"] == {"ToAddresses": ["asha@example.com"]}
+    simple = call["Content"]["Simple"]
+    assert simple["Subject"]["Data"] == "Reset your Hisaab password"
+    assert simple["Body"]["Text"]["Data"] == "Hello\n\nhttps://x.test/r#t=1"
+    assert '<a href="https://x.test/r#t=1"' in simple["Body"]["Html"]["Data"]
+    assert "ses-1" in caplog.text
+
+
+def test_send_email_routes_to_ses_and_logs_failures(monkeypatch, caplog):
+    monkeypatch.setattr(settings, "mail_backend", "ses")
+    sent = []
+    monkeypatch.setattr(mailer, "send_ses", lambda to, subject, body: sent.append(to))
+    mailer.send_email("asha@example.com", "s", "b")
+    assert sent == ["asha@example.com"]
+
+    def refuse(*_):
+        raise RuntimeError("MessageRejected")
+
+    monkeypatch.setattr(mailer, "send_ses", refuse)
+    with caplog.at_level("ERROR", logger="hisaab.mail"):
+        mailer.send_email("asha@example.com", "s", "b")  # must not raise: the request already answered
+    assert "email_failed backend=ses" in caplog.text
+
+
+def test_complete_ses_settings_pass(monkeypatch):
+    monkeypatch.setattr(settings, "mail_backend", "ses")
+    monkeypatch.setattr(settings, "mail_from", "Hisaab staging <no-reply@mail.example.com>")
     mailer.check_mail_settings()
