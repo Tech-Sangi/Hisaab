@@ -27,6 +27,8 @@ export type Draft = {
   // New sales only: how it was paid. '' means not chosen yet, which blocks saving.
   pay_choice?: '' | 'cash' | 'qr' | 'part' | 'later';
   paid_now?: string;
+  // Part paid: where the money paid now went, 1000 cash or 1010 bank/QR. Booked on the linked payment draft.
+  paid_account?: '1000' | '1010';
   // The sale this draft repeats. Kept on this device only; the new sale has no link to it.
   repeat_of?: string;
   date: string;
