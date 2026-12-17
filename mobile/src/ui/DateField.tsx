@@ -19,8 +19,10 @@ export function DateField({ label, value, onChange, max, min, optional, hint, qu
   const [error, setError] = useState('');
   const shown = useDateLabel(value || null);
 
+  // The box follows the saved value; a BS date has to be fetched, so this stays an effect.
   useEffect(() => {
     let live = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- same effect as the async BS lookup below
     if (!value) { setText(''); return; }
     if (calendar === 'ad') setText(value);
     else api<{ bs: string }>(`/calendar?date=${value}`).then(x => { if (live) setText(x.bs); }).catch(() => undefined);

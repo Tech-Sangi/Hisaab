@@ -52,3 +52,37 @@ npx eas-cli@latest update --channel preview --message "What changed"
 - Undo a bad update with `npx eas-cli@latest update:rollback`.
 - Don't set `EXPO_PUBLIC_API_URL` in your shell when you publish: it would be baked into the update and
   override the channel's server.
+
+## Releasing to Google Play
+
+Do these in order. Steps 1 and 2 block everything after them.
+
+1. **Ship the backend to the live site first.** Production builds talk to `hisaab.techsangi.com.np`.
+   Until that server has the mobile API (`/api/v1/changes`, mobile sign-in), a store build can't sign
+   anyone in. Check with `curl -s -o /dev/null -w "%{http_code}" https://hisaab.techsangi.com.np/api/v1/changes`:
+   anything but 404 means the mobile API is there.
+2. **EAS setup** from "One-time setup" above, committed.
+3. **Build the bundle:** `npx eas-cli@latest build --profile production --platform android`.
+   The production profile makes an app bundle (`.aab`), and `autoIncrement` with `appVersionSource:
+   remote` raises the version code on EAS each time, so the `versionCode` in `app.json` is not used.
+   On the first build EAS offers to create the Android upload key and keep it on Expo's servers
+   ([managed credentials](https://docs.expo.dev/app-signing/managed-credentials/)). Accept, then run
+   `npx eas-cli@latest credentials --platform android` and download a backup of the keystore to somewhere
+   safe outside this repository. Never commit it.
+4. **Play Console:** create the app with package `np.com.techsangi.hisaab`, and fill in the listing,
+   graphics and Data safety form from [`mobile/store/listing.md`](../mobile/store/listing.md). Leave Play App
+   Signing on (the default), so Google holds the app signing key and the EAS key is only the upload key.
+5. **A Google service account key for uploads**, set up as in Expo's
+   [guide](https://expo.fyi/creating-google-service-account): enable the Google Play Android Developer
+   API, invite the service account in Play Console under *Users and permissions*, and upload its JSON key
+   to EAS (`npx eas-cli@latest credentials --platform android`, *Google Service Account*). Don't put the
+   key file in this repository.
+6. **Submit:** `npx eas-cli@latest submit --profile production --platform android --latest`. The
+   `submit.production` profile in `eas.json` sends it to the **internal** testing track as a **draft**, so
+   nothing reaches users until you roll it out in Play Console. Expo's docs say the first submission can go
+   this way too; uploading the first `.aab` by hand in Play Console also works.
+7. Test the internal release on real phones (sign in, a cash sale, a credit sale and its payment, offline
+   sale, barcode scan, print), then promote it in Play Console.
+
+After that, JavaScript-only fixes go out as updates on the `production` channel (see "Sending an update");
+native changes need steps 3, 6 and 7 again.
