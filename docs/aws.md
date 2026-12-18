@@ -50,8 +50,19 @@ stays outside AWS and is reached over TLS.
    database), production in **us-east-1** (next to the live database). `scripts/aws_deploy.py` picks the
    region from `REGIONS`. A stack far from its database pays a round trip across the world per query:
    staging in us-east-1 with its Mumbai database took 16–18 s per sign-in.
-2. **A budget alert**, so a mistake can't run up a bill: AWS Console → Billing → Budgets →
-   create a monthly cost budget of $10 with an email alert. The first two budgets are free.
+2. **The account stack** (`infra/aws/account.yaml`), once per AWS account, by an administrator. It creates
+   the `hisaab-deployer` policy (everything a deploy needs, limited to `hisaab-*` names), two monthly cost
+   budgets with email warnings (the first two budgets in an account are free) and, if asked, the email domain:
+
+   ```powershell
+   aws cloudformation deploy --region us-east-1 --stack-name hisaab-account `
+     --template-file infra/aws/account.yaml --capabilities CAPABILITY_NAMED_IAM `
+     --parameter-overrides AlertEmail=<you@example.com> DeployUserName=<your IAM user> MailDomain=<your-domain>
+   ```
+
+   Leave `MailDomain` out if the account already has that SES identity (as the current account does for
+   `techsangi.com.np`, which other projects share). Don't add stack-wide `--tags`: they would need tag
+   permissions on the budgets. To change a budget amount, deploy again with `BudgetWarnUsd=` / `BudgetCeilingUsd=`.
 3. **Secrets**, typed by you, never pasted into chats or files. In PowerShell:
 
    ```powershell
@@ -92,8 +103,8 @@ It prints the site's address at the end (`https://<id>.cloudfront.net`).
 - The API Gateway address itself answers `403` (requests must come through CloudFront).
 - Sign in, post an invoice, print a PDF, reload a deep link such as `/sales`.
 - Logs: `aws logs tail /aws/lambda/<ApiFunctionName> --region ap-south-1 --since 10m` (staging).
-- The `HisaabDeploy` IAM policy must cover the environment's region (stacks, APIs, schedules, logs and
-  `/hisaab/*` parameters are listed per region).
+- The `hisaab-deployer` policy covers the two regions given to the account stack (`StagingRegion`,
+  `ProductionRegion`). To run an environment elsewhere, deploy the account stack again with the new region.
 - The first request after a quiet spell is slower (a Lambda cold start, about 1–3 s).
 
 ## Deploy from GitHub
@@ -107,7 +118,7 @@ One-time setup, by an account admin:
 ```sh
 aws cloudformation deploy --region us-east-1 --stack-name hisaab-github-deploy \
   --template-file infra/aws/github-deploy-role.yaml --capabilities CAPABILITY_NAMED_IAM \
-  --parameter-overrides DeployPolicyArn=arn:aws:iam::<account-id>:policy/HisaabDeploy  # add CreateProvider=false if the GitHub OIDC provider already exists
+  --parameter-overrides DeployPolicyArn=arn:aws:iam::<account-id>:policy/hisaab-deployer  # add CreateProvider=false if the GitHub OIDC provider already exists
 aws cloudformation describe-stacks --region us-east-1 --stack-name hisaab-github-deploy \
   --query "Stacks[0].Outputs[?OutputKey=='RoleArn'].OutputValue" --output text
 gh variable set AWS_DEPLOY_ROLE_ARN --repo Tech-Sangi/Hisaab --body <RoleArn>
@@ -126,7 +137,7 @@ The stack creates three CloudWatch alarms on one SNS topic, `hisaab-<env>-alarms
 | `ApiServerErrors` | API Gateway returns 5+ server errors in 5 minutes |
 
 To get emails, deploy with `--set AlarmEmail=you@example.com`, then click the confirmation link AWS sends.
-Also set an [AWS Budget](https://console.aws.amazon.com/billing/home#/budgets) (for example $5/month) so a mistake can't cost money unnoticed.
+Cost warnings come from the two budgets in the account stack (`hisaab-cost-<amount>-usd`).
 
 ## Roll back or remove
 
@@ -142,6 +153,32 @@ Also set an [AWS Budget](https://console.aws.amazon.com/billing/home#/budgets) (
 About $1–3 a month for 20–100 users: API Gateway requests and logs; Lambda, CloudFront and S3
 stay inside the free allowances. The database is billed by its own provider (Supabase Free: $0).
 Check the AWS bill after the first week.
+
+## Move to another AWS account
+
+Everything on AWS is code, so a new account is a list of commands, not console work. What can't be code is
+marked **by hand**. Do it in this order and check each step before the next. The old account keeps running
+until the last step, so there is no downtime for staging beyond the app update.
+
+| # | Step | How |
+|---|---|---|
+| 1 | Sign in to the new account as an admin | `aws sts get-caller-identity` shows the new account id |
+| 2 | Account stack | "One-time setup" step 2, with `MailDomain=<domain>` if the new account will send the emails |
+| 3 | **By hand:** SES production access | New accounts can only email verified addresses. Console → SES → Account dashboard → Request production access (transactional, password resets). AWS usually answers within a day |
+| 4 | **By hand:** DNS for email | Add the `DkimRecords` (3 CNAMEs) and `MailFromRecords` (MX + TXT) outputs of the account stack at the DNS host (Cloudflare today, "DNS only", not proxied). Then `aws sesv2 get-email-identity --region us-east-1 --email-identity <domain>` shows `"DkimAttributes": {"Status": "SUCCESS"...}` |
+| 5 | **By hand:** secrets | "One-time setup" step 3, typed into the new account. Generate new `ORIGIN_SECRET` and `AUTH_CHALLENGE_SECRET`; never copy secrets through files or chats |
+| 6 | GitHub deploy role | "Deploy from GitHub": `CreateProvider=true` unless the new account already has the GitHub provider, and the new `DeployPolicyArn`. Then set `AWS_DEPLOY_ROLE_ARN` to the new role |
+| 7 | Deploy | `python scripts/aws_deploy.py --env staging`. It creates the deploy bucket, migrates and prints the new site address |
+| 8 | Check | "Check it" above, plus Forgot password on the new site: the email arrives and its link opens the new address |
+| 9 | Point the app at it | Set the new address in `mobile/app.json` (`extra.stagingApiUrl`) and `mobile/eas.json` (preview `EXPO_PUBLIC_API_URL`), merge, and build a new APK. Apps already installed keep calling the old address until they update, so keep the old stack up until then |
+| 10 | Remove the old account's copy | Empty the old site bucket, delete `hisaab-staging`, `hisaab-github-deploy` and `hisaab-account`, and delete the old `/hisaab/*` parameters |
+
+The database isn't on AWS, so a move between AWS accounts doesn't touch it. To move the database too,
+restore the newest nightly backup (`.github/workflows/backup.yml`) into the new database before step 5, and
+put the new connection strings in step 5.
+
+Outside AWS, and not part of a move: Cloudflare DNS (step 4), Supabase, Expo (EAS builds and updates), Sentry
+and the GitHub repository settings.
 
 ## A custom domain (later)
 
