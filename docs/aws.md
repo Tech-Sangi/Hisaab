@@ -136,8 +136,13 @@ whole truth and a move to another account stays a list of commands.
   "AWS differs from infra/aws" warning on the run, naming the resource and setting. Then either put the
   change in the template or deploy again to undo it. Run it by hand the same way:
   `bash scripts/aws_drift.sh ap-south-1:hisaab-staging us-east-1:hisaab-account us-east-1:hisaab-github-deploy`.
+- The drift check can't see a stack that was deployed from the wrong copy of its template, so
+  `scripts/aws_template_check.py` also compares each stack's deployed template with the file in the
+  repository (ignoring comments, `Description` fields and `CodeUri`), after every deploy and by hand:
+  `python scripts/aws_template_check.py us-east-1:hisaab-account:infra/aws/account.yaml`.
 - `hisaab-account` and `hisaab-github-deploy` are deployed by hand (they change permissions), so after
-  changing `account.yaml` or `github-deploy-role.yaml`, deploy them with the commands above in the same PR.
+  changing `account.yaml` or `github-deploy-role.yaml`, deploy them **from an up-to-date `main`**
+  (`git fetch` first) with the commands above, in the same PR.
 
 ## Alarms
 
