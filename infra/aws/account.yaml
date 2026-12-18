@@ -150,6 +150,17 @@ Resources:
             Resource:
               - !Sub arn:${AWS::Partition}:sns:*:${AWS::AccountId}:hisaab-*
               - !Sub arn:${AWS::Partition}:cloudwatch:*:${AWS::AccountId}:alarm:hisaab-*
+          # Read-only, for the drift check after each deploy (scripts/aws_drift.sh): it compares these with the code.
+          - Sid: DriftChecks
+            Effect: Allow
+            Action: [iam:GetPolicy, iam:GetPolicyVersion, iam:ListPolicyVersions, iam:ListEntitiesForPolicy,
+                     iam:GetRole, iam:GetRolePolicy, iam:ListRolePolicies, iam:ListAttachedRolePolicies,
+                     iam:GetOpenIDConnectProvider, ses:GetEmailIdentity]
+            Resource:
+              - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/hisaab-*
+              - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/hisaab-github-deploy
+              - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+              - !Sub arn:${AWS::Partition}:ses:*:${AWS::AccountId}:identity/*
           - Sid: Budgets
             Effect: Allow
             Action: [budgets:ViewBudget, budgets:ModifyBudget, budgets:TagResource, budgets:UntagResource, budgets:ListTagsForResource]
