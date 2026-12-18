@@ -8,12 +8,23 @@ for target in "$@"; do
   region=${target%%:*} stack=${target#*:}
   id=$(aws cloudformation detect-stack-drift --region "$region" --stack-name "$stack" \
     --query StackDriftDetectionId --output text) || { echo "::warning title=Drift check failed::$stack"; status=1; continue; }
+  detection=""
   while :; do
-    read -r detection drift reason < <(aws cloudformation describe-stack-drift-detection-status --region "$region" \
-      --stack-drift-detection-id "$id" --query '[DetectionStatus,StackDriftStatus,DetectionStatusReason]' --output text)
+    if ! line=$(aws cloudformation describe-stack-drift-detection-status --region "$region" \
+      --stack-drift-detection-id "$id" --query '[DetectionStatus,StackDriftStatus,DetectionStatusReason]' --output text); then
+      detection=CHECK_FAILED
+      break
+    fi
+    read -r detection drift reason <<< "$line"
     [ "$detection" = DETECTION_IN_PROGRESS ] || break
     sleep 5
   done
+  if [ "$detection" = CHECK_FAILED ]; then
+    # Not a drift: the check itself couldn't run (usually a missing read permission, shown above).
+    echo "::warning title=Drift check failed::Couldn't read the drift result for $stack ($region); see the error above."
+    status=1
+    continue
+  fi
   echo "$stack ($region): $detection $drift"
   if [ "$drift" != IN_SYNC ] || [ "$detection" != DETECTION_COMPLETE ]; then
     [ "$detection" = DETECTION_COMPLETE ] || echo "  $reason"
