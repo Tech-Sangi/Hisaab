@@ -71,7 +71,9 @@ Resources:
               - !Sub arn:${AWS::Partition}:cloudformation:${ProductionRegion}:aws:transform/Serverless-2016-10-31
           - Sid: StacksReadOnly
             Effect: Allow
-            Action: [cloudformation:ValidateTemplate, cloudformation:ListStacks, cloudformation:GetTemplateSummary]
+            # DescribeStackDriftDetectionStatus has no resource-level permissions, so it can only be granted on *.
+            Action: [cloudformation:ValidateTemplate, cloudformation:ListStacks, cloudformation:GetTemplateSummary,
+                     cloudformation:DescribeStackDriftDetectionStatus]
             Resource: '*'
           - Sid: HttpApis
             Effect: Allow
