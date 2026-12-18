@@ -118,13 +118,16 @@ Resources:
             Effect: Allow
             Action: [logs:CreateLogGroup, logs:DeleteLogGroup, logs:PutRetentionPolicy, logs:DeleteRetentionPolicy,
                      logs:TagResource, logs:UntagResource, logs:ListTagsForResource, logs:TagLogGroup,
-                     logs:FilterLogEvents, logs:GetLogEvents, logs:StartLiveTail, logs:DescribeLogStreams]
+                     logs:FilterLogEvents, logs:GetLogEvents, logs:StartLiveTail, logs:DescribeLogStreams,
+                     logs:GetDataProtectionPolicy]
             Resource:
               - !Sub arn:${AWS::Partition}:logs:*:${AWS::AccountId}:log-group:/aws/lambda/hisaab-*
               - !Sub arn:${AWS::Partition}:logs:*:${AWS::AccountId}:log-group:/aws/lambda/hisaab-*:*
+          # Account-wide reads without resource-level permissions; the drift check reads log groups through them.
           - Sid: Describe
             Effect: Allow
-            Action: [logs:DescribeLogGroups, ssm:DescribeParameters]
+            Action: [logs:DescribeLogGroups, logs:DescribeIndexPolicies, logs:DescribeResourcePolicies,
+                     ssm:DescribeParameters]
             Resource: '*'
           - Sid: Parameters
             Effect: Allow
@@ -144,13 +147,15 @@ Resources:
             Effect: Allow
             Action: [sns:CreateTopic, sns:DeleteTopic, sns:GetTopicAttributes, sns:SetTopicAttributes, sns:Subscribe,
                      sns:Unsubscribe, sns:GetSubscriptionAttributes, sns:ListSubscriptionsByTopic, sns:TagResource,
-                     sns:UntagResource, sns:ListTagsForResource, cloudwatch:PutMetricAlarm, cloudwatch:DeleteAlarms,
+                     sns:UntagResource, sns:ListTagsForResource, sns:GetDataProtectionPolicy, cloudwatch:PutMetricAlarm, cloudwatch:DeleteAlarms,
                      cloudwatch:DescribeAlarms, cloudwatch:TagResource, cloudwatch:UntagResource,
                      cloudwatch:ListTagsForResource]
             Resource:
               - !Sub arn:${AWS::Partition}:sns:*:${AWS::AccountId}:hisaab-*
               - !Sub arn:${AWS::Partition}:cloudwatch:*:${AWS::AccountId}:alarm:hisaab-*
           # Read-only, for the drift check after each deploy (scripts/aws_drift.sh): it compares these with the code.
+          # Every resource type's read permissions come from `aws cloudformation describe-type` (handlers.read);
+          # check them there when a new resource type is added to a template.
           - Sid: DriftChecks
             Effect: Allow
             Action: [iam:GetPolicy, iam:GetPolicyVersion, iam:ListPolicyVersions, iam:ListEntitiesForPolicy,

@@ -15,6 +15,13 @@ for target in "$@"; do
     sleep 5
   done
   echo "$stack ($region): $detection $drift"
+  if [ "$detection" = DETECTION_FAILED ]; then
+    # CloudFormation couldn't read some resources (usually a missing read permission); that is not drift.
+    echo "  $reason"
+    echo "::warning title=Drift check failed::Couldn't check every resource of $stack ($region); see the reason above."
+    status=1
+    continue
+  fi
   if [ "$drift" != IN_SYNC ] || [ "$detection" != DETECTION_COMPLETE ]; then
     [ "$detection" = DETECTION_COMPLETE ] || echo "  $reason"
     aws cloudformation describe-stack-resource-drifts --region "$region" --stack-name "$stack" \
