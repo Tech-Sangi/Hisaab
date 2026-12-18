@@ -132,7 +132,14 @@ def request_password_reset(data: s.ResetRequest, request: Request, tasks: Backgr
             f"Choose a new password here. The link works once, for {minutes} minutes:\n{link}\n\n"
             "If you didn't ask for this, ignore this email. Your password stays the same.\n\nHisaab"
         )
-        tasks.add_task(send_email, user.email, "Reset your Hisaab password", body, request.app.state.outbox)
+        tasks.add_task(
+            send_email,
+            user.email,
+            "Reset your Hisaab password",
+            body,
+            request.app.state.outbox,
+            button="Choose a new password",
+        )
     return {
         "detail": "If an account uses that email, a reset link is on its way.",
         "minutes": settings.password_reset_minutes,
