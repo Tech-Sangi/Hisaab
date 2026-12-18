@@ -2,10 +2,11 @@
 
 import secrets
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
 from sqlalchemy import delete, func, select
 
 from .. import accounting as a, models as m, schemas as s
+from .. import emails as mail
 from .. import products as pr
 from .. import scope as sc
 from ..deps import DB, USER
@@ -78,7 +79,7 @@ def users(db: DB, user: USER):
 
 
 @router.post("/api/v1/users", status_code=201)
-def add_user(data: s.UserIn, db: DB, user: USER):
+def add_user(data: s.UserIn, request: Request, db: DB, user: USER, tasks: BackgroundTasks):
     require(user, {"Owner"})
     # Works in only means something for staff; Owner and Accountant always see every warehouse.
     works_in = sc.assignable(db, user.tenant_id, data.warehouse_id) if data.role in sc.STAFF else None
@@ -93,6 +94,8 @@ def add_user(data: s.UserIn, db: DB, user: USER):
     db.add(new)
     db.flush()
     a.audit(db, user, "user.created", new.id, {"role": new.role, **({"warehouse_id": works_in} if works_in else {})})
+    company = db.get(m.Tenant, user.tenant_id).name
+    mail.queue(tasks, request, new.email, mail.added_to_team(new.name, new.email, user.name, company, new.role))
     return {"id": new.id, "name": new.name, "email": new.email, "role": new.role, "warehouse_id": new.warehouse_id}
 
 
@@ -151,17 +154,22 @@ def update_user(user_id: str, data: s.UserUpdate, db: DB, user: USER):
 
 
 @router.post("/api/v1/users/{user_id}/password")
-def reset_password(user_id: str, data: s.PasswordReset, db: DB, user: USER):
+def reset_password(user_id: str, data: s.PasswordReset, request: Request, db: DB, user: USER, tasks: BackgroundTasks):
     require(user, {"Owner"})
     member = team_member(db, user, user_id)
     member.password_hash = password_hash(data.password)
     end_sessions(db, member.id)
     a.audit(db, user, "user.password_reset", member.id)
+    if member.active:
+        company = db.get(m.Tenant, user.tenant_id).name
+        mail.queue(
+            tasks, request, member.email, mail.password_set_by_owner(member.name, user.name, user.email, company)
+        )
     return {"id": member.id, "signed_out": True}
 
 
 @router.post("/api/v1/me/password")
-def change_password(data: s.PasswordChange, request: Request, db: DB, user: USER):
+def change_password(data: s.PasswordChange, request: Request, db: DB, user: USER, tasks: BackgroundTasks):
     refuse_if_blocked(request, ("password", user.id))
     if not verify_password(data.current_password, user.password_hash):
         request.app.state.limits["password"].fail(user.id)
@@ -172,11 +180,16 @@ def change_password(data: s.PasswordChange, request: Request, db: DB, user: USER
     user.password_hash = password_hash(data.new_password)
     end_sessions(db, user.id, keep=session_token(request))
     a.audit(db, user, "user.password_changed", user.id)
+    mail.queue(
+        tasks, request, user.email, mail.password_changed_in_settings(user.name, user.email, user.role == "Owner")
+    )
     return {"changed": True}
 
 
 @router.post("/api/v1/me/delete")
-def delete_account(data: s.AccountDelete, request: Request, response: Response, db: DB, user: USER):
+def delete_account(
+    data: s.AccountDelete, request: Request, response: Response, db: DB, user: USER, tasks: BackgroundTasks
+):
     """Delete the signed-in person's account (Google Play requires this in the app). Their name, email
     and password are erased and every session ends, so the email can be used again. The company's
     books stay: posted transactions are business records the law expects a firm to keep, and other
@@ -196,6 +209,9 @@ def delete_account(data: s.AccountDelete, request: Request, response: Response, 
             409, "You are the only Owner. Make another team member an Owner first, then delete your account."
         )
     a.audit(db, user, "user.deleted", user.id, {"company_closed": not others})
+    # Written before the name and address below are erased, so it reaches the person who deleted it.
+    goodbye = mail.account_deleted(user.name, user.email, db.get(m.Tenant, user.tenant_id).name)
+    mail.queue(tasks, request, user.email, goodbye)
     user.name, user.email = "Deleted user", f"deleted-{user.id}@deleted.invalid"
     user.password_hash, user.active, user.warehouse_id = password_hash(secrets.token_urlsafe(32)), False, None
     db.execute(delete(m.PasswordResetToken).where(m.PasswordResetToken.user_id == user.id))
