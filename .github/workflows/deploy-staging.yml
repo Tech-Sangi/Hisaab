@@ -56,3 +56,9 @@ jobs:
       - name: Check AWS still matches the code
         continue-on-error: true
         run: bash scripts/aws_drift.sh ap-south-1:hisaab-staging us-east-1:hisaab-account us-east-1:hisaab-github-deploy
+      # Warn when a stack isn't running this repository's template (deployed from an old branch, or not redeployed).
+      - name: Check each stack runs the repository's template
+        continue-on-error: true
+        run: >-
+          python scripts/aws_template_check.py ap-south-1:hisaab-staging:infra/aws/template.yaml
+          us-east-1:hisaab-account:infra/aws/account.yaml us-east-1:hisaab-github-deploy:infra/aws/github-deploy-role.yaml
