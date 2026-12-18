@@ -70,6 +70,19 @@ def test_send_email_logs_failures_instead_of_raising(resend, monkeypatch, caplog
 
 def test_html_version_escapes_content():
     assert "&lt;script&gt;" in mailer.as_html("Hello <script>")
+    assert "&lt;b&gt;" in mailer.as_html("Hi\n\nhttps://x.test/r#t=1", button="<b>")
+
+
+def test_link_line_becomes_a_button_with_a_fallback_address():
+    page = mailer.as_html(
+        "Hello Asha,\n\nChoose a new password here:\nhttps://x.test/reset-password#token=a&b", "Choose a new password"
+    )
+    assert '<a href="https://x.test/reset-password#token=a&amp;b"' in page
+    assert ">Choose a new password</a>" in page
+    assert "Paste this into your browser: https://x.test/reset-password#token=a&amp;b" in page
+    # Without a label, links stay inline text links, as in the "password changed" email.
+    assert "Paste this" not in mailer.as_html("See https://x.test/a")
+    assert 'href="https://x.test/a"' in mailer.as_html("See https://x.test/a")
 
 
 @pytest.mark.parametrize(
@@ -122,11 +135,11 @@ def test_ses_request_shape(monkeypatch, caplog):
 def test_send_email_routes_to_ses_and_logs_failures(monkeypatch, caplog):
     monkeypatch.setattr(settings, "mail_backend", "ses")
     sent = []
-    monkeypatch.setattr(mailer, "send_ses", lambda to, subject, body: sent.append(to))
-    mailer.send_email("asha@example.com", "s", "b")
-    assert sent == ["asha@example.com"]
+    monkeypatch.setattr(mailer, "send_ses", lambda to, subject, body, **kw: sent.append((to, kw)))
+    mailer.send_email("asha@example.com", "s", "b", button="Choose a new password")
+    assert sent == [("asha@example.com", {"button": "Choose a new password"})]
 
-    def refuse(*_):
+    def refuse(*_, **__):
         raise RuntimeError("MessageRejected")
 
     monkeypatch.setattr(mailer, "send_ses", refuse)

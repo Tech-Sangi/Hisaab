@@ -29,23 +29,55 @@ RESEND_URL = "https://api.resend.com/emails"
 RETRY_DELAYS = (1, 3)  # seconds before the second and third attempt on 429 or 5xx
 
 
-def as_html(body: str) -> str:
-    """Plain-text body as simple HTML: one paragraph per blank-line block, links clickable."""
+GREEN, INK, MUTED = "#1f5f41", "#163a2b", "#5b6f64"
+URL_LINE = re.compile(r"https?://\S+")
+
+
+def as_html(body: str, button: str | None = None) -> str:
+    """Plain-text body as simple HTML: one paragraph per blank-line block, links clickable.
+
+    With a button label, a line that is nothing but a link becomes a large tappable button,
+    with the address underneath in small type for mail apps that block buttons. Tables and
+    inline styles only, because that is what email clients (Gmail, Outlook) render reliably.
+    """
     paragraphs = []
     for block in body.split("\n\n"):
-        text = html.escape(block).replace("\n", "<br>")
-        text = re.sub(r"(https?://[^\s<]+)", r'<a href="\1" style="color:#1f5f41;font-weight:600">\1</a>', text)
-        paragraphs.append(f'<p style="margin:0 0 16px">{text}</p>')
+        lines = []
+        for line in block.split("\n"):
+            if button and URL_LINE.fullmatch(line.strip()):
+                url = html.escape(line.strip(), quote=True)
+                lines.append(
+                    '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:12px 0 8px">'
+                    f'<tr><td style="background:{GREEN};border-radius:8px">'
+                    f'<a href="{url}" style="display:inline-block;padding:13px 24px;color:#ffffff;'
+                    f'font-weight:600;text-decoration:none">{html.escape(button)}</a></td></tr></table>'
+                    f'<span style="font-size:12px;color:{MUTED};word-break:break-all">'
+                    f"Button not working? Paste this into your browser: {url}</span>"
+                )
+            else:
+                text = html.escape(line)
+                text = re.sub(
+                    r"(https?://[^\s<]+)", rf'<a href="\1" style="color:{GREEN};font-weight:600">\1</a>', text
+                )
+                lines.append(text)
+        paragraphs.append(f'<p style="margin:0 0 16px">{"<br>".join(lines)}</p>')
     return (
-        '<div style="font-family:Segoe UI,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;'
-        f'color:#163a2b;max-width:520px">{"".join(paragraphs)}</div>'
+        f'<div style="font-family:Segoe UI,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;'
+        f'color:{INK};max-width:520px">'
+        f'<p style="margin:0 0 20px;font-size:18px;font-weight:700;color:{GREEN}">Hisaab</p>'
+        f"{''.join(paragraphs)}</div>"
     )
 
 
 def send_resend(
-    to: str, subject: str, body: str, transport: httpx.BaseTransport | None = None, sleep=time.sleep
+    to: str,
+    subject: str,
+    body: str,
+    transport: httpx.BaseTransport | None = None,
+    sleep=time.sleep,
+    button: str | None = None,
 ) -> None:
-    payload = {"from": settings.mail_from, "to": [to], "subject": subject, "text": body, "html": as_html(body)}
+    payload = {"from": settings.mail_from, "to": [to], "subject": subject, "text": body, "html": as_html(body, button)}
     # One key for every attempt, so a retry after a lost response can't send the email twice.
     headers = {"Authorization": f"Bearer {settings.resend_api_key}", "Idempotency-Key": str(uuid.uuid4())}
     with httpx.Client(timeout=15, transport=transport) as client:
@@ -65,11 +97,11 @@ def send_resend(
             sleep(RETRY_DELAYS[attempt])
 
 
-def send_smtp(to: str, subject: str, body: str) -> None:
+def send_smtp(to: str, subject: str, body: str, button: str | None = None) -> None:
     message = EmailMessage()
     message["From"], message["To"], message["Subject"] = settings.mail_from, to, subject
     message.set_content(body)
-    message.add_alternative(as_html(body), subtype="html")
+    message.add_alternative(as_html(body, button), subtype="html")
     with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=15) as smtp:
         if settings.smtp_starttls:
             smtp.starttls()
@@ -81,7 +113,7 @@ def send_smtp(to: str, subject: str, body: str) -> None:
 _ses_client = None
 
 
-def send_ses(to: str, subject: str, body: str, client=None) -> None:
+def send_ses(to: str, subject: str, body: str, client=None, button: str | None = None) -> None:
     global _ses_client
     if client is None:
         if _ses_client is None:
@@ -99,14 +131,15 @@ def send_ses(to: str, subject: str, body: str, client=None) -> None:
         Content={
             "Simple": {
                 "Subject": {"Data": subject, "Charset": "UTF-8"},
-                "Body": {"Text": text, "Html": {"Data": as_html(body), "Charset": "UTF-8"}},
+                "Body": {"Text": text, "Html": {"Data": as_html(body, button), "Charset": "UTF-8"}},
             }
         },
     )
     logger.info("email_sent provider=ses id=%s subject=%r", reply.get("MessageId"), subject)
 
 
-def send_email(to: str, subject: str, body: str, outbox: list | None = None) -> None:
+def send_email(to: str, subject: str, body: str, outbox: list | None = None, button: str | None = None) -> None:
+    """Send one account email. `button` labels the body's link line as a button in the HTML part."""
     if outbox is not None:
         message = EmailMessage()
         message["From"], message["To"], message["Subject"] = settings.mail_from, to, subject
@@ -115,11 +148,11 @@ def send_email(to: str, subject: str, body: str, outbox: list | None = None) -> 
         return
     try:
         if settings.mail_backend == "resend":
-            send_resend(to, subject, body)
+            send_resend(to, subject, body, button=button)
         elif settings.mail_backend == "smtp":
-            send_smtp(to, subject, body)
+            send_smtp(to, subject, body, button=button)
         elif settings.mail_backend == "ses":
-            send_ses(to, subject, body)
+            send_ses(to, subject, body, button=button)
         else:
             logger.warning("email (console backend, not sent)\nTo: %s\nSubject: %s\n\n%s", to, subject, body)
     except Exception:
