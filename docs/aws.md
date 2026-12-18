@@ -126,6 +126,19 @@ gh variable set AWS_DEPLOY_ROLE_ARN --repo Tech-Sangi/Hisaab --body <RoleArn>
 
 Until `AWS_DEPLOY_ROLE_ARN` is set, the workflow is skipped. You can also run it by hand from the Actions tab.
 
+### Keeping AWS and the code the same
+
+Every AWS change goes through `infra/aws` and a pull request, never the console, so the templates stay the
+whole truth and a move to another account stays a list of commands.
+- CI runs `cfn-lint` on every template, so a broken one fails before it deploys.
+- After each staging deploy, `scripts/aws_drift.sh` asks CloudFormation to compare the live `hisaab-staging`,
+  `hisaab-account` and `hisaab-github-deploy` stacks with their templates. A difference shows as an
+  "AWS differs from infra/aws" warning on the run, naming the resource and setting. Then either put the
+  change in the template or deploy again to undo it. Run it by hand the same way:
+  `bash scripts/aws_drift.sh ap-south-1:hisaab-staging us-east-1:hisaab-account us-east-1:hisaab-github-deploy`.
+- `hisaab-account` and `hisaab-github-deploy` are deployed by hand (they change permissions), so after
+  changing `account.yaml` or `github-deploy-role.yaml`, deploy them with the commands above in the same PR.
+
 ## Alarms
 
 The stack creates three CloudWatch alarms on one SNS topic, `hisaab-<env>-alarms`:

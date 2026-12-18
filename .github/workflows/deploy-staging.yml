@@ -52,3 +52,7 @@ jobs:
           done
           echo "$body"
           echo "$body" | grep -q '"database":"ready"'
+      # Warn (without failing the deploy) when AWS no longer matches infra/aws, e.g. after a console change.
+      - name: Check AWS still matches the code
+        continue-on-error: true
+        run: bash scripts/aws_drift.sh ap-south-1:hisaab-staging us-east-1:hisaab-account us-east-1:hisaab-github-deploy
