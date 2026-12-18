@@ -31,6 +31,8 @@ def client(tmp_path):
             },
         )
         assert response.status_code == 201, response.text
+        # Registering sends a welcome email; start each test with an empty outbox (test_account_emails checks it).
+        c.app.state.outbox.clear()
         yield c
     if admin:
         from sqlalchemy import text

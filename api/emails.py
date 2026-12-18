@@ -1,0 +1,116 @@
+"""The wording of every account email, in one place.
+
+Each function returns an Email: subject, plain-text body and, when the email asks the reader to do
+something, a button label for the HTML part (mailer.as_html draws the branded card around it). Routes
+queue them with `queue()`, which sends after the response, so email never slows a request down and a
+failing provider is only logged. No email ever contains a password or a sign-in token other than the
+one-time reset link.
+"""
+
+from datetime import datetime, timedelta, timezone
+from typing import NamedTuple
+
+from fastapi import BackgroundTasks, Request
+
+from .config import settings
+from .mailer import send_email
+
+NEPAL = timezone(timedelta(hours=5, minutes=45))
+SIGN_IN = "Sign in to Hisaab"
+
+
+class Email(NamedTuple):
+    subject: str
+    body: str
+    button: str | None = None
+
+
+def nepal_time(moment: datetime | None = None) -> str:
+    """'18 Dec 2026 at 14:05', in Nepal time, the way people in the company read the clock."""
+    return (moment or datetime.now(timezone.utc)).astimezone(NEPAL).strftime("%d %b %Y at %H:%M")
+
+
+def sign_in_link() -> str:
+    return f"{settings.app_url.rstrip('/')}/login"
+
+
+def queue(tasks: BackgroundTasks, request: Request, to: str, email: Email) -> None:
+    """Send after the response; tests collect messages in app.state.outbox instead."""
+    tasks.add_task(send_email, to, email.subject, email.body, request.app.state.outbox, button=email.button)
+
+
+def password_reset(name: str, address: str, link: str, minutes: int) -> Email:
+    return Email(
+        "Reset your Hisaab password",
+        f"Hello {name},\n\nWe received a request to reset the password for your Hisaab account ({address}).\n\n"
+        f"Choose a new password here. The link works once, for {minutes} minutes:\n{link}\n\n"
+        "If you didn't ask for this, ignore this email. Your password stays the same.\n\nHisaab",
+        "Choose a new password",
+    )
+
+
+def password_changed_by_reset(name: str, address: str) -> Email:
+    return Email(
+        "Your Hisaab password was changed",
+        f"Hello {name},\n\nThe password for your Hisaab account ({address}) was changed on {nepal_time()}, "
+        "Nepal time. You've been signed out on every device.\n\n"
+        "If you didn't make this change, contact your company's Owner or Hisaab support straight away.\n\nHisaab",
+    )
+
+
+def password_changed_in_settings(name: str, address: str, is_owner: bool) -> Email:
+    tell = "" if is_owner else " and tell your company's Owner"
+    return Email(
+        "Your Hisaab password was changed",
+        f"Hello {name},\n\nThe password for your Hisaab account ({address}) was changed in Settings on "
+        f"{nepal_time()}, Nepal time. Other devices were signed out; the one used for the change stays "
+        "signed in.\n\n"
+        f"If you didn't make this change, choose a new password with Forgot password on the sign-in page{tell} "
+        f"straight away:\n{sign_in_link()}\n\nHisaab",
+        SIGN_IN,
+    )
+
+
+def password_set_by_owner(name: str, owner_name: str, owner_email: str, company: str) -> Email:
+    return Email(
+        f"{owner_name} reset your Hisaab password",
+        f"Hello {name},\n\n{owner_name} ({owner_email}), an Owner of {company}, set a new password for your "
+        f"Hisaab account on {nepal_time()}, Nepal time. You've been signed out on every device.\n\n"
+        f"Ask {owner_name} for the new password, or choose your own with Forgot password on the sign-in page:\n"
+        f"{sign_in_link()}\n\n"
+        f"If you didn't expect this, talk to {owner_name} or another Owner of {company}.\n\nHisaab",
+        SIGN_IN,
+    )
+
+
+def added_to_team(name: str, address: str, owner_name: str, company: str, role: str) -> Email:
+    return Email(
+        f"You've been added to {company} on Hisaab",
+        f"Hello {name},\n\n{owner_name} added you to {company} on Hisaab, as {role}.\n\n"
+        f"Sign in with this email address ({address}) and the password {owner_name} gives you:\n"
+        f"{sign_in_link()}\n\n"
+        "After your first sign-in, choose your own password under Settings, then My account.\n\nHisaab",
+        SIGN_IN,
+    )
+
+
+def welcome(name: str, company: str) -> Email:
+    first = name.split()[0] if name.split() else name
+    return Email(
+        f"Welcome to Hisaab, {first}",
+        f"Hello {name},\n\nYour Hisaab workspace for {company} is ready, and you're its Owner.\n\n"
+        "Next: add your products, then make your first sale. To give your staff their own sign-in, "
+        f"add them under Settings, then Team and roles.\n{sign_in_link()}\n\nHisaab",
+        "Open Hisaab",
+    )
+
+
+def account_deleted(name: str, address: str, company: str) -> Email:
+    return Email(
+        "Your Hisaab account was deleted",
+        f"Hello {name},\n\nThe Hisaab account for {address} was deleted on {nepal_time()}, Nepal time. Your name, "
+        "email and login are erased, and you've been signed out everywhere.\n\n"
+        f"The bills and entries you made stay in the books of {company}, because a business has to keep its "
+        "accounting records. They show as made by a former user.\n\n"
+        f"If you didn't delete it, talk to an Owner of {company}.\n\nHisaab",
+    )
