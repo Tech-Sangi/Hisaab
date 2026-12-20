@@ -76,6 +76,8 @@ export function SignIn() {
     <Animated.View style={[{ gap: space.xs }, items[3]]}>
       <Button title={f.busy ? t('Signing in…', 'साइन इन हुँदैछ…') : t('Sign in', 'साइन इन')} busy={f.busy} onPress={f.submit}/>
       <Button onPress={() => router.push('/forgot')} variant="ghost" title={t('Forgot password?', 'पासवर्ड बिर्सनुभयो?')}/>
+      {options.data?.google_enabled && <Button variant="quiet" busy={f.googleBusy} onPress={f.google}
+        title={f.googleBusy ? t('Opening Google…', 'Google खोल्दै…') : t('Continue with Google', 'Google बाट जारी राख्नुहोस्')}/>}
     </Animated.View>
   </Page>;
 }

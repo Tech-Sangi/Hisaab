@@ -30,7 +30,11 @@ router = APIRouter()
 
 @router.get("/api/v1/auth/options")
 def auth_options(request: Request):
-    return {"registration_enabled": request.app.state.registration_open, "demo_mode": settings.demo_mode}
+    return {
+        "registration_enabled": request.app.state.registration_open,
+        "demo_mode": settings.demo_mode,
+        "google_enabled": bool(settings.google_client_id and settings.google_client_secret),
+    }
 
 
 @router.post("/api/v1/auth/register", status_code=201)
