@@ -120,18 +120,31 @@ function SiteNav({ signedIn }: { signedIn: boolean }) {
           <span className="sr-only">Menu</span>
         </button>
         <nav id="site-nav" className={`site-nav${open ? ' open' : ''}`} aria-label="Site">
-          <NavLink to="/features">Features</NavLink>
-          <NavLink to="/pricing">Pricing</NavLink>
-          <NavLink to="/about">About</NavLink>
-          <NavLink to="/contact">Contact</NavLink>
+          <NavLink to="/features" data-label="Features">
+            Features
+          </NavLink>
+          <NavLink to="/pricing" data-label="Pricing">
+            Pricing
+          </NavLink>
+          <NavLink to="/about" data-label="About">
+            About
+          </NavLink>
+          <NavLink to="/contact" data-label="Contact">
+            Contact
+          </NavLink>
           {signedIn ? (
             <Link className="site-cta" to="/">
               Open dashboard
             </Link>
           ) : (
-            <Link className="site-cta" to="/login">
-              Sign in
-            </Link>
+            <>
+              <Link className="site-signin" to="/login" data-label="Sign in">
+                Sign in
+              </Link>
+              <Link className="site-cta" to="/contact#demo">
+                Book a demo
+              </Link>
+            </>
           )}
         </nav>
       </div>

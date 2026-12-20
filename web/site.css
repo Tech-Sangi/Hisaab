@@ -14,18 +14,19 @@
   --ease-stamp: cubic-bezier(0.3, 1.5, 0.5, 1);
 }
 :root[data-theme='light'] .site {
-  /* The public pages keep the mint-and-forest light palette they were designed in (#68); the signed-in
-     app's light theme moved to ink and lime (web/style.css). */
-  --color-paper: #ecf4e8;
-  --color-paper-2: #f4f8f1;
-  --color-paper-3: #e2eddc;
+  /* Ivory paper and deep forest ink (docs/landing-v2-plan.md), with the brand lime kept for fills only.
+     Ivory is close to CLAUDE.md's cream default; it is kept because the brief names it, and it is paired
+     with forest and lime, not a serif and terracotta. */
+  --color-paper: #f8f7f2;
+  --color-paper-2: #f1f0e8;
+  --color-paper-3: #e7e6dc;
   --color-cotton: #ffffff;
-  --color-ink: #163a2b;
-  --color-ink-2: #2d4e3f;
-  --color-muted: #587063;
-  --color-rule: #e3ecdf;
-  --color-rule-2: #cbdac5;
-  --color-ruling: #e3ecdf;
+  --color-ink: #102f28;
+  --color-ink-2: #1b211f;
+  --color-muted: #55665f;
+  --color-rule: #e4e3d9;
+  --color-rule-2: #cfcdbf;
+  --color-ruling: #e4e3d9;
   --color-accent: #c3ef4d;
   --color-accent-ink: #163a2b;
   --color-accent-2: #1f6b45;
@@ -33,12 +34,12 @@
   --color-forest: #1f5f41;
   --color-mint: #e8f3e1;
   --color-track: #e7f0e3;
-  --color-deep: #1f5f41;
-  --color-deep-hover: #17503a;
+  --color-deep: #102f28;
+  --color-deep-hover: #163d34;
   --color-on-deep: #ffffff;
-  --color-on-deep-muted: #cfe5d6;
+  --color-on-deep-muted: #c9d8cf;
   --color-bar-muted: #bcd3b4;
-  --color-hover: #f3f8f0;
+  --color-hover: #efeee6;
   --color-hatch: #d5e2cf;
   --color-board: #c3ef4d;
   --color-board-type: #163a2b;

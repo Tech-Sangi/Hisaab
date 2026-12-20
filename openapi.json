@@ -621,6 +621,42 @@
         }
       }
     },
+    "/api/v1/demo-requests": {
+      "post": {
+        "summary": "Request Demo",
+        "operationId": "request_demo_api_v1_demo_requests_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DemoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/me": {
       "get": {
         "summary": "Me",
@@ -3206,6 +3242,76 @@
           "kind"
         ],
         "title": "ContactIn"
+      },
+      "DemoRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Name"
+          },
+          "business": {
+            "type": "string",
+            "maxLength": 180,
+            "minLength": 2,
+            "title": "Business"
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "title": "Email",
+            "default": ""
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 30,
+            "title": "Phone",
+            "default": ""
+          },
+          "sells": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Sells",
+            "default": ""
+          },
+          "people": {
+            "type": "string",
+            "enum": [
+              "",
+              "1",
+              "2-5",
+              "6-15",
+              "16+"
+            ],
+            "title": "People",
+            "default": ""
+          },
+          "plan": {
+            "type": "string",
+            "enum": [
+              "",
+              "Basic",
+              "Pro",
+              "Not sure"
+            ],
+            "title": "Plan",
+            "default": ""
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Message",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "business"
+        ],
+        "title": "DemoRequest"
       },
       "DocumentIn": {
         "properties": {

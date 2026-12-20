@@ -311,6 +311,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/demo-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Request Demo */
+        post: operations["request_demo_api_v1_demo_requests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me": {
         parameters: {
             query?: never;
@@ -1274,6 +1291,45 @@ export interface components {
              */
             credit_days: number;
         };
+        /** DemoRequest */
+        DemoRequest: {
+            /** Name */
+            name: string;
+            /** Business */
+            business: string;
+            /**
+             * Email
+             * @default
+             */
+            email: string;
+            /**
+             * Phone
+             * @default
+             */
+            phone: string;
+            /**
+             * Sells
+             * @default
+             */
+            sells: string;
+            /**
+             * People
+             * @default
+             * @enum {string}
+             */
+            people: "" | "1" | "2-5" | "6-15" | "16+";
+            /**
+             * Plan
+             * @default
+             * @enum {string}
+             */
+            plan: "" | "Basic" | "Pro" | "Not sure";
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+        };
         /** DocumentIn */
         DocumentIn: {
             /**
@@ -2233,6 +2289,39 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_demo_api_v1_demo_requests_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DemoRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };

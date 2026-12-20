@@ -1,3 +1,4 @@
+import re
 from datetime import date
 from decimal import Decimal
 from typing import Annotated, Literal
@@ -45,6 +46,33 @@ class Login(Input):
 
 class ResetRequest(Input):
     email: str = Field(max_length=254)
+
+
+class DemoRequest(Input):
+    name: str = Field(min_length=2, max_length=120)
+    business: str = Field(min_length=2, max_length=180)
+    email: str = Field(default="", max_length=254)
+    phone: str = Field(default="", max_length=30)
+    sells: str = Field(default="", max_length=200)
+    people: Literal["", "1", "2-5", "6-15", "16+"] = ""
+    plan: Literal["", "Basic", "Pro", "Not sure"] = ""
+    message: str = Field(default="", max_length=2000)
+
+    @field_validator("name", "business", "email", "phone", "sells")
+    @classmethod
+    def _one_line(cls, value: str) -> str:
+        # These go into the email's subject and header-like lines, so no line breaks.
+        return " ".join(value.split())
+
+    @model_validator(mode="after")
+    def _reachable(self):
+        if not self.email and not self.phone:
+            raise ValueError("Give an email address or a phone number so we can reach you")
+        if self.email and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", self.email):
+            raise ValueError("Enter an email address like name@business.com.np")
+        if self.phone and not re.fullmatch(r"[0-9+\-() ]{7,30}", self.phone):
+            raise ValueError("Enter a phone number using digits, like 98XXXXXXXX")
+        return self
 
 
 class ResetToken(Input):

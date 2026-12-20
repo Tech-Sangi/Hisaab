@@ -1,5 +1,5 @@
 import { Link, Route, Routes } from 'react-router-dom';
-import { Landing } from './landing';
+import { Landing } from './landing-new';
 import { FeaturePage, FeaturesIndex } from './features';
 import { About, Contact, Faq, Pricing, Security } from './company';
 import { Privacy, Terms } from './legal';

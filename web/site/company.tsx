@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { Check } from 'lucide-react';
 import { COMPANY, FAQ, PLANS, npr } from './content';
 import { Closing, Page, PageHead, Shot, usePageMeta } from './layout';
+import { DemoRequestForm } from './components/DemoRequestForm';
 
 /* Stable anchor for a question, so the landing page and search results can link straight to an answer. */
 export const faqId = (q: string) =>
@@ -107,9 +108,12 @@ export function Pricing({ signedIn }: { signedIn: boolean }) {
                     ? `You save ${npr(plan.monthly * 2)} a year`
                     : ''}
               </p>
-              <a className={`site-button${plan.id === 'pro' ? ' primary' : ''}`} href={COMPANY.url}>
+              <Link
+                className={`site-button${plan.id === 'pro' ? ' primary' : ''}`}
+                to={`/contact?plan=${encodeURIComponent(plan.name)}#demo`}
+              >
                 {plan.cta}
-              </a>
+              </Link>
               <ul>
                 {plan.includes.map(item => (
                   <li key={item}>
@@ -218,38 +222,46 @@ export function Contact({ signedIn }: { signedIn: boolean }) {
         lede="Hisaab is built and supported by Tech Sangi. Whether you want a workspace or need help with one, start here."
       />
       <section className="site-section site-tight">
-        <div className="site-wrap site-contact">
-          <article>
-            <h2>Get Hisaab for your business</h2>
+        <div className="site-wrap contact-grid">
+          <article id="demo" className="contact-form" aria-labelledby="demo-title">
+            <h2 id="demo-title">Book a demo</h2>
             <p>
-              Tell us your business name, how many people will use it and which plan interests you. We set up your
-              workspace and your first Owner account.
+              Tell us about your business and we’ll show you Hisaab with your kind of bills. Only your name, your
+              business and an email or phone number are needed; the rest helps us prepare.
             </p>
-            <a className="site-button primary" href={COMPANY.url}>
-              Contact Tech Sangi
-            </a>
-            <p className="site-fineprint">
-              Not sure which plan? <Link to="/pricing">Compare plans</Link>.
-            </p>
+            <DemoRequestForm />
           </article>
-          <article>
-            <h2>Help with your account</h2>
-            <p>
-              Forgot your password? Use <Link to="/login">Forgot password</Link> on the sign-in page. Staff can also ask
-              their company’s Owner to set a temporary password.
-            </p>
-            <p>
-              For anything else, contact your company’s Owner first, or reach us at{' '}
-              <a href={COMPANY.url}>techsangi.com.np</a>.
-            </p>
-          </article>
-          <article>
-            <h2>Report a security problem</h2>
-            <p>
-              Found something that could expose someone’s records? Please tell us privately rather than in public. See{' '}
-              <Link to="/security">Security</Link> for how.
-            </p>
-          </article>
+          <aside className="contact-side">
+            <section aria-labelledby="next-title">
+              <h2 id="next-title">After you send it</h2>
+              <ol className="contact-steps">
+                <li>Tech Sangi calls or emails you to pick a time.</li>
+                <li>We walk you through Hisaab using bills like the ones you write every day.</li>
+                <li>If it suits you, we set up your workspace and your first Owner account.</li>
+              </ol>
+              <p className="site-fineprint">
+                Not sure which plan? <Link to="/pricing">Compare plans</Link>.
+              </p>
+            </section>
+            <section aria-labelledby="help-title">
+              <h2 id="help-title">Help with your account</h2>
+              <p>
+                Forgot your password? Use <Link to="/login">Forgot password</Link> on the sign-in page. Staff can also
+                ask their company’s Owner to set a temporary password.
+              </p>
+              <p>
+                For anything else, contact your company’s Owner first, or reach us at{' '}
+                <a href={COMPANY.url}>techsangi.com.np</a>.
+              </p>
+            </section>
+            <section aria-labelledby="security-title">
+              <h2 id="security-title">Report a security problem</h2>
+              <p>
+                Found something that could expose someone’s records? Please tell us privately rather than in public. See{' '}
+                <Link to="/security">Security</Link> for how.
+              </p>
+            </section>
+          </aside>
         </div>
       </section>
     </Page>

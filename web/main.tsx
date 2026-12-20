@@ -10,6 +10,7 @@ import '@fontsource-variable/plus-jakarta-sans/index.css';
 import '@fontsource-variable/anek-devanagari/standard.css';
 import './style.css';
 import './site.css';
+import './landing.css';
 import { pages } from './shell/routes';
 import { ResetPassword, SignIn } from './shell/auth';
 import { Shell } from './shell/Shell';
