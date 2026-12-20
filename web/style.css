@@ -60,8 +60,8 @@
   --color-success-bg: #e8f5e9;
   --color-error: #c62828; /* Vermilion — money at risk (udhar) */
   --color-error-bg: #fdeceb;
-  --color-warning: #b8860b; /* Aged brass */
-  --color-warning-bg: #fff8e1;
+  --color-warning: #7a6200; /* Aged brass, dark enough for text (4.5:1+) */
+  --color-warning-bg: #f6efcc;
 
   /* Trust / secondary */
   --color-marigold: #b8860b; /* Brass gold */
