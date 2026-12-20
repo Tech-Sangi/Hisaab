@@ -3,28 +3,28 @@ import { expect, test } from '@playwright/test';
 // The public pages: landing at /, features, one page per feature, and the way into the app.
 test('signed-out visitors see the landing page and can reach sign-in', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('One book');
-  await expect(page.getByRole('heading', { name: 'You write the bill. Hisaab writes the books.' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Know your business. Grow with clarity.');
+  await expect(page.getByRole('heading', { name: 'Enter it once. Everything it touches updates.' })).toBeVisible();
   await page.getByRole('link', { name: 'Sign in', exact: true }).first().click();
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
 });
 
-test('the ledger demo stays balanced as the bill changes', async ({ page }) => {
+test('picking an entry shows only the parts of the books it touches', async ({ page }) => {
   await page.goto('/');
-  const book = page.locator('.ledger-book');
-  await page.getByLabel('Quantity').fill('3');
-  await page.getByLabel('In cash').check();
-  await expect(book).toContainText('Cash in hand');
-  const totals = book.locator('tfoot .n');
-  await expect(totals.nth(0)).toHaveText('Rs. 11,550.00');
-  await expect(totals.nth(1)).toHaveText('Rs. 11,550.00');
+  const node = (name: string) => page.locator('.eco-node', { has: page.getByText(name, { exact: true }) });
+  await page.getByLabel('Goods received on credit').check();
+  await expect(node('Stock')).toContainText('bags of rice in');
+  await expect(node('Cash and bank')).toContainText('Not affected');
+  await page.getByLabel('A cheque from a customer').check();
+  await expect(node('Cash and bank')).toContainText('Cheques to deposit up');
+  await expect(node('Stock')).toContainText('Not affected');
 });
 
 test('every feature has its own page, reachable from the index', async ({ page }) => {
   await page.goto('/features');
   await expect(page.getByRole('heading', { name: 'Features', level: 1 })).toBeVisible();
-  const links = page.locator('a.site-index-item');
+  const links = page.locator('a.fx-row');
   await expect(links).toHaveCount(8);
   await links.filter({ hasText: 'Job orders' }).click();
   await expect(page).toHaveURL(/\/features\/jobs$/);
@@ -79,11 +79,13 @@ test('pricing switches between monthly and yearly', async ({ page }) => {
   await expect(basic.locator('.site-price')).toContainText('per year');
 });
 
-test('a landing-page question opens its answer on the FAQ page', async ({ page }) => {
+test('landing-page questions open in place, and the full list is one click away', async ({ page }) => {
   await page.goto('/');
-  await page.locator('.site-qlist a').first().click();
-  await expect(page).toHaveURL(/\/faq#/);
-  await expect(page.locator('.site-faq details[open]')).toHaveCount(1);
+  const faq = page.locator('.lfaq');
+  await faq.locator('summary').first().click();
+  await expect(faq.locator('details[open]')).toHaveCount(1);
+  await faq.getByRole('link', { name: 'All questions and answers' }).click();
+  await expect(page).toHaveURL(/\/faq$/);
 });
 
 test('the phone menu closes with Escape and gives focus back to its button', async ({ page }) => {

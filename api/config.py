@@ -58,6 +58,9 @@ class Settings(BaseSettings):
     smtp_password: str = ""
     smtp_starttls: bool = True
     password_reset_minutes: int = 30
+    # Where demo requests from the public contact form are emailed (Tech Sangi's sales inbox).
+    # Empty is fine with MAIL_BACKEND=console; any real backend needs an address.
+    demo_request_to: str = ""
     # Bot protection. AUTH_CHALLENGE turns on the proof-of-work check for sign-in, sign-up and
     # reset requests; AUTH_CHALLENGE_SECRET signs the puzzles (any long random string, the same
     # on every instance). SHARED_RATE_LIMITS keeps failure counters in the database; it is

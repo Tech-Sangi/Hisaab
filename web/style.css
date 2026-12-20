@@ -12,72 +12,89 @@
   font-display: swap;
   font-weight: 400;
 }
-/* Mint ledger theme (Design_Inspirations insp_5 to insp_8): mint workspace, white cards,
-   forest-green ink, lime for the primary action and the current page. Red stays for money at risk. */
+/* ==========================================================================
+   LANDING PAGE — Bahi-Khata Design System
+   Colors drawn from Nepali trading world: bahi-khata paper, chuna lime,
+   brass weights, forest ink, vermilion udhar, indigo cloth covers.
+   ========================================================================== */
+
+/* Light mode — Matte paper, forest ink, chuna lime accent, brass trust */
 :root {
   color-scheme: light;
   --font-display: 'Plus Jakarta Sans Variable', 'Anek Devanagari Variable', 'Hisaab Nepali', sans-serif;
   --font-body: var(--font-display);
   --font-outlier: var(--font-body);
-  /* Light companion to the ink-black theme: a cool off-white page, white panels, olive-black ink, and
-     the same lime. Lime is a fill only here (main button, chosen option); as text it is too faint on
-     white, so links and small accents use deep olive. Near-black chips (current page, company card)
-     carry the dark theme into the light one. */
-  --color-paper: #f3f4ef;
-  --color-paper-2: #f8f9f5;
-  --color-paper-3: #e9ebe3;
-  --color-cotton: #ffffff;
-  --color-ink: #161812;
-  --color-ink-2: #3b3e34;
-  --color-muted: #5f6357;
-  --color-rule: #e6e8df;
-  --color-rule-2: #d3d6ca;
-  --color-ruling: #e6e8df;
-  --color-accent: #b0f03c;
-  --color-accent-ink: #161812;
-  --color-accent-2: #4c6a10;
-  --color-focus: #4c6a10;
-  --color-forest: #4c6a10;
-  --color-mint: #eef3e0;
-  --color-track: #e9ebe3;
-  --color-deep: #161812;
-  --color-deep-hover: #262920;
-  --color-on-deep: #f3f4ef;
-  --color-on-deep-muted: #b9bdae;
-  --color-bar-muted: #b9bdae;
-  --color-hover: #eff1ea;
-  --color-hatch: #d9dccf;
-  --color-board: #b0f03c;
-  --color-board-type: #161812;
-  --color-success: #3d7012;
-  --color-success-bg: #eaf3d9;
-  --color-error: #c0392b;
-  --color-error-bg: #fbe9e6;
-  --color-warning: #7a6200;
-  --color-warning-bg: #f6efcc;
-  --color-marigold: #b0f03c;
-  --color-marigold-bg: #f1f8de;
-  --color-chart-sales: #d3d6ca;
-  --color-chart-profit: #5f7f1c;
-  --color-chart-area: #eef2e2;
+
+  /* Core palette — Light */
+  --color-paper: #fafbf8; /* Matte bahi-khata paper */
+  --color-paper-2: #f4f8f1; /* Slightly warmer paper */
+  --color-paper-3: #e8ede0; /* Ruled line color */
+  --color-cotton: #ffffff; /* Clean card surface */
+  --color-ink: #1a2e1a; /* Forest-green handwritten ink */
+  --color-ink-2: #3d523d; /* Secondary ink */
+  --color-muted: #5a6e5a; /* Faded pencil notes */
+  --color-rule: #e3ecdf; /* Ruled paper lines */
+  --color-rule-2: #cbdac5; /* Darker ruled lines */
+  --color-ruling: #e3ecdf; /* Ledger ruling */
+  /* Same lime as dark mode, for fills only: lime text on white is ~1.3:1, so text, links and
+     focus rings keep the forest greens below. */
+  --color-accent: #b0f03c; /* Chuna lime — primary action fill */
+  --color-accent-ink: #11140a; /* On-accent text */
+  --color-accent-2: #1b5e20; /* Darker forest */
+  --color-focus: #1b5e20; /* Focus ring */
+  --color-forest: #1b5e20; /* Forest for links */
+  --color-mint: #e8f5e9; /* Chuna lime — highlight bg */
+  --color-track: #e8ede0; /* Track bg */
+  --color-deep: #0d1b2a; /* Indigo ledger cover — near-black chips */
+  --color-deep-hover: #112238;
+  --color-on-deep: #fafbf8;
+  --color-on-deep-muted: #a8c9a8;
+  --color-bar-muted: #a8c9a8;
+  --color-hover: #f0f4ed;
+  --color-hatch: #d5e2cf;
+  --color-board: #b0f03c; /* Primary button fill */
+  --color-board-type: #11140a; /* On-button text */
+
+  /* Signal colors */
+  --color-success: #2e7d32;
+  --color-success-bg: #e8f5e9;
+  --color-error: #c62828; /* Vermilion — money at risk (udhar) */
+  --color-error-bg: #fdeceb;
+  --color-warning: #b8860b; /* Aged brass */
+  --color-warning-bg: #fff8e1;
+
+  /* Trust / secondary */
+  --color-marigold: #b8860b; /* Brass gold */
+  --color-marigold-bg: #fff8e1;
+  --color-trust: #b8860b; /* Brass weights */
+  --color-trust-bg: #fff8e1;
+  --color-trust-ink: #3d2e00;
+
+  /* Chart palette (kept from app for consistency) */
+  --color-chart-sales: #cfe3c7;
+  --color-chart-profit: #1f5f41;
+  --color-chart-area: #eef5ea;
   --color-transparent: transparent;
-  --color-backdrop: #16181280;
-  --color-avatar: #eef3e0;
-  --color-avatar-2: #f1f8de;
-  --color-avatar-3: #eaf3d9;
-  --color-selection: #b0f03c;
-  --color-brand-period: #8cc21f;
-  /* Same chart palette as dark, each colour deepened a step so it holds on white. */
-  --chart-lime: #9ad61f;
-  --chart-olive: #6b8a2a;
-  --chart-straw: #d4b52a;
-  --chart-coral: #e5604f;
-  --chart-brick: #b83a2e;
-  --chart-teal: #3f9f86;
-  --chart-stone: #a3a798;
-  --chart-stone-2: #6f7366;
-  --chart-pale: #cfdcaa;
-  --chart-line: #5f7f1c;
+  --color-backdrop: #0d1b2a80;
+  --color-avatar: #e8f5e9;
+  --color-avatar-2: #fff8e1;
+  --color-avatar-3: #e8f5e9;
+  --color-selection: #a8d5ba;
+  --color-brand-period: #1f6b45;
+
+  /* Chart colors (deepened for light) */
+  --chart-lime: #8ccf2f;
+  --chart-olive: #5b8f72;
+  --chart-straw: #e0a526;
+  --chart-coral: #e2685b;
+  --chart-brick: #a8281c;
+  --chart-teal: #5b8f72;
+  --chart-stone: #bcd3b4;
+  --chart-stone-2: #1f5f41;
+  --chart-pale: #b7d9a0;
+  --chart-line: #1f5f41;
+
+  /* Layout tokens */
   --nav-active-bg: var(--color-deep);
   --nav-active-ink: var(--color-on-deep);
   --sidebar-bg: var(--color-cotton);
@@ -88,10 +105,1058 @@
   --header-height: 76px;
   --radius-panel: 22px;
   --radius-input: 14px;
-  --shadow-modal: 0 30px 80px #16181238;
-  --shadow-sheet: 0 1px 2px #1618120d, 0 14px 34px -22px #16181233;
-  --tracking-display: -0.025em;
-  --display-weight: 700;
+  --shadow-modal: 0 30px 80px #0d1b2a40;
+  --shadow-sheet: 0 1px 2px #0d1b2a10, 0 14px 34px -22px #0d1b2a33;
+  --shadow-page: 0 2px 8px #0d1b2a15, 0 8px 24px -8px #0d1b2a20;
+  --tracking-display: -0.02em;
+  --display-weight: 750;
+
+  /* Motion tokens */
+  --dur-micro: 80ms;
+  --dur-short: 160ms;
+  --dur-medium: 280ms;
+  --dur-long: 420ms;
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-stamp: cubic-bezier(0.3, 1.5, 0.5, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Dark mode — Indigo ledger cover, forest pages, chuna lime, warm brass */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-paper: #0d1b2a; /* Indigo-black cloth cover */
+  --color-paper-2: #112338; /* Slightly raised surface */
+  --color-paper-3: #152d4a; /* Ruled line on dark */
+  --color-cotton: #1b2a1b; /* Forest green ledger page */
+  --color-ink: #e8f5e9; /* Chuna white — primary text */
+  --color-ink-2: #a8c9a8; /* Secondary text */
+  --color-muted: #7a947a; /* Muted notes */
+  --color-rule: #152d4a; /* Ruled lines */
+  --color-rule-2: #1a3a5c; /* Darker ruled lines */
+  --color-ruling: #152d4a; /* Ledger ruling */
+  --color-accent: #a8d5ba; /* Chuna lime — primary action */
+  --color-accent-ink: #0d1b2a; /* On-accent text */
+  --color-accent-2: #7bc892; /* Lighter lime */
+  --color-focus: #a8d5ba; /* Focus ring */
+  --color-forest: #a8d5ba; /* Links */
+  --color-mint: #1b2a1b; /* Chuna on dark = page bg */
+  --color-track: #152d4a; /* Track bg */
+  --color-deep: #fafbf8; /* Light chip on dark */
+  --color-deep-hover: #f4f8f1;
+  --color-on-deep: #0d1b2a;
+  --color-on-deep-muted: #5a6e5a;
+  --color-bar-muted: #3d523d;
+  --color-hover: #152d4a;
+  --color-hatch: #1a3a5c;
+  --color-board: #a8d5ba; /* Primary button */
+  --color-board-type: #0d1b2a; /* On-button text */
+
+  /* Signal colors — dark */
+  --color-success: #a8d5ba;
+  --color-success-bg: #1b2a1b;
+  --color-error: #ef5350; /* Bright red — udhar/dues */
+  --color-error-bg: #3a1515;
+  --color-warning: #daa520; /* Warm gold */
+  --color-warning-bg: #3d3410;
+
+  /* Trust / secondary — dark */
+  --color-marigold: #daa520; /* Warm brass gold */
+  --color-marigold-bg: #3d3410;
+  --color-trust: #daa520; /* Brass weights */
+  --color-trust-bg: #3d3410;
+  --color-trust-ink: #0d1b2a;
+
+  /* Chart palette — dark (kept from app) */
+  --color-chart-sales: #1f5f41;
+  --color-chart-profit: #a8d5ba;
+  --color-chart-area: #152d4a;
+  --color-backdrop: #00000080;
+  --color-avatar: #1b2a1b;
+  --color-avatar-2: #3d3410;
+  --color-avatar-3: #1b2a1b;
+  --color-selection: #a8d5ba;
+  --color-brand-period: #8cc21f;
+
+  --chart-lime: #8ccf2f;
+  --chart-olive: #5b8f72;
+  --chart-straw: #e0a526;
+  --chart-coral: #e2685b;
+  --chart-brick: #a8281c;
+  --chart-teal: #5b8f72;
+  --chart-stone: #bcd3b4;
+  --chart-stone-2: #1f5f41;
+  --chart-pale: #b7d9a0;
+  --chart-line: #a8d5ba;
+
+  --shadow-modal: 0 30px 80px #00000060;
+  --shadow-sheet: 0 1px 2px #00000030, 0 14px 34px -22px #00000050;
+  --shadow-page: 0 2px 8px #00000040, 0 8px 24px -8px #00000050;
+}
+
+/* ==========================================================================
+   Ruled Paper Texture — the foundational surface for landing page
+   ========================================================================== */
+.ruled-paper {
+  background-color: var(--color-paper);
+  background-image:
+    /* Horizontal ruled lines */
+    repeating-linear-gradient(
+      to bottom,
+      transparent,
+      transparent calc(var(--rule-spacing, 36px) - 1px),
+      var(--color-ruling) calc(var(--rule-spacing, 36px) - 1px),
+      var(--color-ruling) var(--rule-spacing, 36px)
+    ),
+    /* Red margin line (left) */ linear-gradient(90deg, var(--color-error) 2px, transparent 2px);
+  background-size:
+    100% var(--rule-spacing, 36px),
+    100% 100%;
+  background-position:
+    0 0,
+    48px 0;
+  background-repeat: repeat-y, no-repeat;
+}
+
+.ruled-paper--tight {
+  --rule-spacing: 28px;
+}
+
+.ruled-paper--dark {
+  background-color: var(--color-cotton);
+  background-image:
+    repeating-linear-gradient(
+      to bottom,
+      transparent,
+      transparent calc(var(--rule-spacing, 36px) - 1px),
+      var(--color-ruling) calc(var(--rule-spacing, 36px) - 1px),
+      var(--color-ruling) var(--rule-spacing, 36px)
+    ),
+    linear-gradient(90deg, var(--color-error) 2px, transparent 2px);
+  background-size:
+    100% var(--rule-spacing, 36px),
+    100% 100%;
+}
+
+/* Subtle paper grain */
+.paper-grain {
+  position: relative;
+}
+.paper-grain::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0.03;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+/* ==========================================================================
+   Ledger Page — Signature Component Styles
+   ========================================================================== */
+.ledger-page {
+  position: relative;
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-page);
+  overflow: hidden;
+}
+
+.ledger-page__sheet {
+  background: var(--color-cotton);
+  border-radius: calc(var(--radius-panel) - 2px);
+}
+
+.ledger-page__bill,
+.ledger-page__ledger {
+  padding: 24px 32px;
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.ledger-page__bill {
+  background: var(--color-paper);
+  border-bottom: 1px solid var(--color-rule);
+}
+
+.ledger-page__ledger {
+  background: var(--color-cotton);
+}
+
+.ledger-page__bill-title,
+.ledger-page__ledger-title {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ledger-page__bill-title::before,
+.ledger-page__ledger-title::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-error);
+  flex-shrink: 0;
+}
+
+.ledger-page__ledger-title::before {
+  background: var(--color-accent);
+}
+
+.ledger-page__bill-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 16px;
+  padding: 8px 0;
+  border-bottom: 1px dashed var(--color-rule);
+  font-family: var(--font-body);
+}
+
+.ledger-page__bill-row:last-child {
+  border-bottom: none;
+}
+
+.ledger-page__bill-label {
+  color: var(--color-ink-2);
+}
+
+.ledger-page__bill-value {
+  color: var(--color-ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.ledger-page__bill-total {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  padding-top: 12px;
+  margin-top: 4px;
+  border-top: 2px solid var(--color-ink);
+  font-weight: 700;
+  font-size: 16px;
+  color: var(--color-ink);
+}
+
+.ledger-page__ledger-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.ledger-page__ledger-table th {
+  text-align: left;
+  padding: 8px 12px;
+  font-weight: 600;
+  color: var(--color-muted);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-bottom: 2px solid var(--color-ink);
+}
+
+.ledger-page__ledger-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--color-rule);
+  color: var(--color-ink);
+  vertical-align: middle;
+}
+
+.ledger-page__ledger-table tr:last-child td {
+  border-bottom: none;
+}
+
+.ledger-page__ledger-table .dr {
+  color: var(--color-error);
+  font-weight: 600;
+}
+
+/* An amount never splits across lines: "Rs." and its figure stay together, right-aligned so the paisa line up. */
+.ledger-page__ledger-table .n {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+  .ledger-page__ledger-table th,
+  .ledger-page__ledger-table td {
+    padding: 8px 6px;
+    font-size: 13px;
+  }
+}
+
+.ledger-page__ledger-table .cr {
+  color: var(--color-accent-2);
+  font-weight: 600;
+}
+
+.ledger-page__ledger-table .balance {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.ledger-page__ledger-table .balance--positive {
+  color: var(--color-accent-2);
+}
+
+.ledger-page__ledger-table .balance--negative {
+  color: var(--color-error);
+}
+
+.ledger-page__ledger-table tr.is-balanced td {
+  background: var(--color-mint);
+}
+
+.ledger-page__ledger-table tr.is-balanced .balance {
+  color: var(--color-accent-2);
+}
+
+.ledger-page__controls {
+  display: flex;
+  gap: 8px;
+  padding: 16px 24px;
+  background: var(--color-paper-2);
+  border-top: 1px solid var(--color-rule);
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.ledger-page__control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  background: var(--color-cotton);
+  border: 1px solid var(--color-rule);
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-ink);
+  cursor: pointer;
+  transition: all var(--dur-short) var(--ease-out);
+}
+
+.ledger-page__control:hover {
+  background: var(--color-hover);
+  border-color: var(--color-rule-2);
+}
+
+.ledger-page__control:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.ledger-page__control--primary {
+  background: var(--color-board);
+  color: var(--color-board-type);
+  border-color: var(--color-board);
+}
+
+.ledger-page__control--primary:hover {
+  background: var(--color-board);
+  filter: brightness(0.94);
+}
+
+.ledger-page__control svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+/* ---- The one orchestrated moment: the bill is written into the books, then stamped. ----
+   Lines are wiped in left to right like a pen along the rule; the stamp is the office chhap,
+   in violet stamp-pad ink, so it reads as a stamp and not as another button colour. */
+:root {
+  --stamp-ink: #5b3a9e;
+}
+:root[data-theme='dark'] {
+  --stamp-ink: #c4b0ff;
+}
+
+.ledger-page__ledger-table td small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-muted);
+  line-height: 1.4;
+}
+
+.ledger-page__ledger-table tfoot tr:last-child th,
+.ledger-page__ledger-table tfoot tr:last-child td {
+  background: none;
+  border-top: 2px solid var(--color-ink);
+  border-bottom: 3px double var(--color-ink);
+  font-weight: 700;
+  text-align: left;
+  font-size: 13px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--color-ink);
+  padding: 10px 12px;
+}
+.ledger-page__ledger-table tfoot .n {
+  text-align: right;
+}
+
+.ledger-page__outcome {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.ledger-page__note {
+  margin: 0;
+  max-width: 26ch;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-muted);
+}
+.ledger-page__note strong {
+  color: var(--color-ink);
+  white-space: nowrap;
+}
+
+.ledger-page__stamp {
+  flex-shrink: 0;
+  margin: 0;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 8px 16px 10px;
+  color: var(--stamp-ink);
+  border: 3px double currentColor;
+  border-radius: 10px;
+  transform: rotate(-7deg);
+  text-align: center;
+  line-height: 1.15;
+}
+.ledger-page__stamp.is-off {
+  --stamp-ink: var(--color-error);
+}
+.ledger-page__stamp-word {
+  font-family: 'Anek Devanagari Variable', 'Hisaab Nepali', sans-serif;
+  font-size: 26px;
+  font-weight: 700;
+}
+.ledger-page__stamp-line {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+@keyframes ledger-line-write {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes ledger-stamp {
+  0% {
+    opacity: 0;
+    transform: rotate(-14deg) scale(1.9);
+  }
+  55% {
+    opacity: 1;
+    transform: rotate(-6deg) scale(0.94);
+  }
+  75% {
+    transform: rotate(-7.5deg) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: rotate(-7deg) scale(1);
+  }
+}
+@keyframes ledger-thud {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(2px);
+  }
+}
+
+.is-writing .ledger-page__ledger-table tbody tr {
+  animation: ledger-line-write 420ms var(--ease-out) both;
+}
+.is-writing .ledger-page__stamp {
+  animation: ledger-stamp 460ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+/* The page gives a little under the stamp, timed to the impact (stamp delay + 55% of its run). */
+.is-writing .ledger-page__ledger {
+  animation: ledger-thud 180ms ease-out calc(var(--stamp-at, 1410ms) + 250ms) both;
+}
+
+@media (max-width: 480px) {
+  .ledger-page__outcome {
+    flex-direction: column-reverse;
+    align-items: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ledger-page__ledger-table tbody tr,
+  .ledger-page__ledger-table tbody tr.is-balanced {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ==========================================================================
+   Trading Day Row — Feature Rows
+   ========================================================================== */
+.trading-day {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 48px;
+  align-items: center;
+  padding: 80px 0;
+}
+
+.trading-day--reverse {
+  direction: rtl;
+}
+.trading-day--reverse > * {
+  direction: ltr;
+}
+
+.trading-day__content {
+  max-width: 480px;
+}
+
+.trading-day__title {
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  line-height: 1.2;
+  font-weight: 750;
+  color: var(--color-ink);
+  margin: 0 0 16px;
+  letter-spacing: -0.015em;
+}
+
+.trading-day__desc {
+  color: var(--color-muted);
+  line-height: 1.7;
+  margin: 0 0 24px;
+  font-size: 1.0625rem;
+}
+
+.trading-day__visual {
+  position: relative;
+}
+
+.trading-day__visual-inner {
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-page);
+  overflow: hidden;
+}
+
+@media (max-width: 900px) {
+  .trading-day {
+    grid-template-columns: 1fr;
+    gap: 32px;
+    padding: 60px 0;
+  }
+  .trading-day--reverse {
+    direction: ltr;
+  }
+  .trading-day__content {
+    max-width: none;
+  }
+}
+
+/* ==========================================================================
+   Honest Rules — Records that stay honest
+   ========================================================================== */
+.honest-rules {
+  padding: 80px 0;
+  background: var(--color-paper-2);
+  padding-left: 16px;
+  padding-right: 16px;
+}
+
+.honest-rules__header {
+  text-align: center;
+  max-width: 600px;
+  margin: 0 auto 48px;
+}
+
+.honest-rules__title {
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  line-height: 1.2;
+  font-weight: 750;
+  color: var(--color-ink);
+  margin: 0 0 12px;
+}
+
+.honest-rules__desc {
+  color: var(--color-muted);
+  margin: 0;
+}
+
+.honest-rules__list {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+  max-width: 900px;
+  margin: 0 auto;
+  list-style: none;
+  padding: 0;
+}
+
+.honest-rules__item {
+  display: flex;
+  gap: 16px;
+  padding: 20px 24px;
+  background: var(--color-cotton);
+  border: 1px solid var(--color-rule);
+  border-radius: 14px;
+  box-shadow: var(--shadow-sheet);
+}
+
+.honest-rules__number {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-error);
+  color: var(--color-cotton);
+  border-radius: 50%;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.honest-rules__text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.honest-rules__label {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--color-ink);
+}
+
+.honest-rules__detail {
+  font-size: 14px;
+  color: var(--color-muted);
+  line-height: 1.5;
+}
+
+@media (max-width: 700px) {
+  .honest-rules__list {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
+   Nepali Badges — Language / BS Date / Lakh Format
+   ========================================================================== */
+.nepali-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+  padding: 40px 0;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  background: var(--color-cotton);
+  border: 1px solid var(--color-rule);
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-ink);
+  box-shadow: var(--shadow-sheet);
+}
+
+.badge--accent {
+  background: var(--color-mint);
+  border-color: var(--color-accent);
+  color: var(--color-accent-2);
+}
+
+.badge--trust {
+  background: var(--color-trust-bg);
+  border-color: var(--color-trust);
+  color: var(--color-trust-ink);
+}
+
+.badge svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+/* ==========================================================================
+   Pricing Teaser
+   ========================================================================== */
+.pricing-teaser {
+  padding: 80px 0;
+  text-align: center;
+}
+
+.pricing-teaser__title {
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  line-height: 1.2;
+  font-weight: 750;
+  color: var(--color-ink);
+  margin: 0 0 12px;
+}
+
+.pricing-teaser__desc {
+  color: var(--color-muted);
+  max-width: 500px;
+  margin: 0 auto 40px;
+}
+
+.pricing-teaser__cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+  max-width: 1000px;
+  margin: 0 auto;
+}
+
+.pricing-card {
+  padding: 32px;
+  background: var(--color-cotton);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-sheet);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+}
+
+.pricing-card__currency {
+  font-size: 0.45em;
+  font-weight: 600;
+  margin-right: 4px;
+  color: var(--color-muted);
+}
+
+.pricing-card__price .pricing-card__period {
+  font-family: var(--font-body, inherit);
+  font-size: 14px;
+  font-weight: 400;
+  margin: 0 0 0 4px;
+}
+
+.pricing-card__price {
+  margin-bottom: 24px;
+}
+
+.pricing-teaser__note {
+  margin: 32px auto 0;
+  color: var(--color-muted);
+}
+
+.pricing-teaser__link {
+  color: var(--color-accent-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.pricing-card__name {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 16px;
+  color: var(--color-ink);
+  margin: 0 0 8px;
+}
+
+.pricing-card__price {
+  font-family: var(--font-display);
+  font-weight: 750;
+  font-size: 36px;
+  line-height: 1;
+  color: var(--color-ink);
+  margin: 0 0 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pricing-card__period {
+  font-size: 14px;
+  color: var(--color-muted);
+  margin: 0 0 24px;
+}
+
+.pricing-card__features {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 32px;
+  flex: 1;
+}
+
+.pricing-card__features li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 0;
+  color: var(--color-ink-2);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.pricing-card__features li::before {
+  content: '';
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  background: var(--color-accent);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3'%3E%3Cpolyline points='20 6 9 17 4 12'%3E%3C/polyline%3E%3C/svg%3E");
+  mask-size: contain;
+  mask-repeat: no-repeat;
+  mask-position: center;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3'%3E%3Cpolyline points='20 6 9 17 4 12'%3E%3C/polyline%3E%3C/svg%3E");
+  -webkit-mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+}
+
+.pricing-card__cta {
+  width: 100%;
+}
+
+@media (max-width: 900px) {
+  .pricing-teaser__cards {
+    grid-template-columns: 1fr;
+    max-width: 400px;
+  }
+}
+
+/* ==========================================================================
+   Landing Hero — Asymmetric Open Ledger Layout
+   ========================================================================== */
+.landing-hero {
+  display: grid;
+  grid-template-columns: 1.1fr 1.3fr;
+  gap: 48px;
+  align-items: start;
+  padding: 60px 0 80px;
+}
+
+.landing-hero__left {
+  position: relative;
+  padding: 8px 24px 0 56px;
+  border-right: 1px solid var(--color-rule);
+}
+
+.landing-hero__right {
+  position: sticky;
+  top: calc(var(--header-height) + 24px);
+}
+
+.landing-hero__margin {
+  width: 2px;
+  height: 100%;
+  min-height: 300px;
+  background: var(--color-error);
+  margin-left: 24px;
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+.landing-hero__headline {
+  font-family: var(--font-display);
+  font-size: clamp(2.5rem, 5vw, 4.5rem);
+  line-height: 1.05;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  color: var(--color-ink);
+  margin: 0 0 20px;
+}
+
+.landing-hero__headline-nepali {
+  font-family: 'Anek Devanagari Variable', 'Hisaab Nepali', sans-serif;
+  font-size: clamp(1.75rem, 3vw, 2.75rem);
+  line-height: 1.3;
+  font-weight: 700;
+  color: var(--color-ink-2);
+  margin: 12px 0 24px;
+}
+
+/* The three promises are written as entries on the ruled page: a heading on one rule, its line below. */
+.landing-hero__entries {
+  margin: 8px 0 36px;
+  max-width: 34rem;
+}
+.landing-hero__entries > div {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--color-rule-2);
+}
+.landing-hero__entries dt {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 17px;
+  color: var(--color-ink);
+}
+.landing-hero__entries dd {
+  margin: 4px 0 0;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--color-ink-2);
+}
+
+.landing-hero__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 28px;
+  background: var(--color-board);
+  color: var(--color-board-type);
+  border: none;
+  border-radius: var(--radius-input);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 16px;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-short) var(--ease-out),
+    transform var(--dur-micro) var(--ease-out);
+}
+
+/* Scoped under .site so the public pages' link colour can't repaint the label (it went lime-on-lime in dark mode). */
+.site .landing-hero__cta,
+.site .landing-hero__cta:hover {
+  color: var(--color-board-type);
+  text-decoration: none;
+}
+
+.landing-hero__cta:hover {
+  filter: brightness(0.94);
+}
+
+.landing-hero__cta:active {
+  transform: scale(0.98);
+}
+
+.landing-hero__cta:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
+@media (max-width: 1024px) {
+  .landing-hero {
+    grid-template-columns: 1fr;
+    gap: 40px;
+    padding: 40px 0 60px;
+  }
+  .landing-hero__left {
+    padding-left: 44px;
+    padding-right: 0;
+    border-right: none;
+    border-bottom: 1px solid var(--color-rule);
+    padding-bottom: 40px;
+  }
+  .landing-hero__right {
+    position: static;
+  }
+  .landing-hero__margin {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .landing-hero {
+    padding: 24px 0 40px;
+  }
+  .landing-hero__headline {
+    font-size: clamp(2rem, 8vw, 3rem);
+  }
+  .landing-hero__headline-nepali {
+    font-size: clamp(1.75rem, 7vw, 2.5rem);
+  }
+}
+
+/* ==========================================================================
+   Site Footer — Minimal
+   ========================================================================== */
+.site-footer {
+  padding: 48px 0 32px;
+  border-top: 1px solid var(--color-rule);
+  background: var(--color-paper-2);
+  margin: 0 calc(-1 * var(--space-shell));
+  padding-left: var(--space-shell);
+  padding-right: var(--space-shell);
+}
+
+.site-footer__row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  margin-bottom: 24px;
+}
+
+.site-footer__brand {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 20px;
+  letter-spacing: -0.02em;
+  color: var(--color-ink);
+  text-decoration: none;
+}
+
+.site-footer__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+
+.site-footer__links a {
+  color: var(--color-muted);
+  font-size: 14px;
+  text-decoration: none;
+  transition: color var(--dur-short) var(--ease-out);
+}
+
+.site-footer__links a:hover {
+  color: var(--color-ink);
+}
+
+.site-footer__copy {
+  font-size: 13px;
+  color: var(--color-muted);
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .site-footer__row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
 * {
   box-sizing: border-box;
@@ -1577,7 +2642,7 @@ select {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  color: var(--color-accent);
+  color: var(--color-accent-2);
   margin-bottom: var(--space-lg);
 }
 .insight-card h3 {

@@ -155,6 +155,7 @@ def create_app(database_url=None, testing=False, registration_enabled=None, stat
         "reset_ip": limit("reset_ip", 10),  # every reset-link request from one address
         "reset_account": limit("reset_account", 3),  # every reset-link request for one email, existing or not
         "reset_token": limit("reset_token", 20),  # invalid or expired reset tokens from one address
+        "demo_ip": limit("demo_ip", 5),  # every demo request from one address
     }
     challenge_on = settings.auth_challenge and not testing
     challenge_secret = settings.auth_challenge_secret or _secrets.token_hex(32)
