@@ -1,7 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState, useColorScheme } from 'react-native';
+import * as Crypto from 'expo-crypto';
+import * as WebBrowser from 'expo-web-browser';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { api, ApiError, onSessionExpired, send, setToken, setViewingWarehouse, type Me } from './api';
+import { API_URL, api, ApiError, onSessionExpired, send, setToken, setViewingWarehouse, type Me } from './api';
 import { humanProof } from './humancheck';
 import { getPref, loadToken, saveToken, setPref } from './storage';
 import { forgetSavedData } from './cache';
@@ -16,6 +18,8 @@ type Session = {
   me: Me | null;
   expired: boolean;
   signIn: (email: string, password: string) => Promise<void>;
+  /* Opens Google in an in-app browser. Resolves false when the person closes it without signing in. */
+  signInWithGoogle: () => Promise<boolean>;
   register: (data: { company: string; name: string; email: string; password: string }) => Promise<void>;
   /* True right after this phone created a company, until the welcome screen is dismissed. */
   fresh: boolean; clearFresh: () => void;
@@ -100,6 +104,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const proof = await humanProof();
     await begin(await send<Me>('/auth/login', { email: email.trim(), password }, proof));
   }, [begin]);
+  const signInWithGoogle = useCallback(async () => {
+    // PKCE: only this app knows the verifier, so the code Google's round trip hands back is useless to anyone else.
+    const verifier = base64url(Crypto.getRandomBytes(48));
+    const challenge = (await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, verifier, { encoding: Crypto.CryptoEncoding.BASE64 }))
+      .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const result = await WebBrowser.openAuthSessionAsync(
+      `${API_URL}/api/v1/auth/google/start?client=mobile&challenge=${encodeURIComponent(challenge)}`, 'hisaab://google');
+    if (result.type !== 'success') return false;
+    const query = new URLSearchParams(result.url.split('?')[1] || '');
+    const reason = query.get('error');
+    if (reason) throw new ApiError(401, googleProblem(reason));
+    await begin(await send<Me>('/auth/google/exchange', { code: query.get('code') || '', verifier }));
+    return true;
+  }, [begin]);
   const register = useCallback(async (data: { company: string; name: string; email: string; password: string }) => {
     const proof = await humanProof();
     setFresh(true);
@@ -113,14 +131,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const scheme: 'light' | 'dark' = themeChoice === 'system' ? (device === 'dark' ? 'dark' : 'light') : themeChoice;
   const value = useMemo<Session>(() => ({
     status: !ready || (hasToken && meQuery.isPending) ? 'starting' : me ? 'signed-in' : 'signed-out',
-    me, expired, signIn, register, fresh, clearFresh: () => setFresh(false), signOut, forget: () => endLocal(false),
+    me, expired, signIn, signInWithGoogle, register, fresh, clearFresh: () => setFresh(false), signOut, forget: () => endLocal(false),
     language, setLanguage: v => { setLanguageState(v); setPref('language', v); },
     calendar, setCalendar: v => { setCalendarState(v); setPref('calendar', v); },
     themeChoice, setTheme: v => { setThemeState(v); setPref('theme', v); },
     colors: scheme === 'dark' ? dark : light, scheme,
     warehouse, setWarehouse,
     t: (en, ne) => language === 'ne' && ne ? ne : en,
-  }), [ready, hasToken, meQuery.isPending, me, expired, signIn, register, fresh, signOut, endLocal, language, calendar, themeChoice, scheme, warehouse, setWarehouse]);
+  }), [ready, hasToken, meQuery.isPending, me, expired, signIn, signInWithGoogle, register, fresh, signOut, endLocal, language, calendar, themeChoice, scheme, warehouse, setWarehouse]);
   // A start-up failure that isn't "signed out" (no connection) is shown by the root layout from meQuery.
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
@@ -189,4 +207,27 @@ export function useLiveSync(intervalMs = 20_000) {
   return useCallback(async () => {
     try { last.current = (await api<{ version: number }>('/changes')).version; } catch { /* ignore */ }
   }, []);
+}
+
+function base64url(bytes: Uint8Array) {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  let out = '';
+  for (let i = 0; i < bytes.length; i += 3) {
+    const n = (bytes[i] << 16) | ((bytes[i + 1] ?? 0) << 8) | (bytes[i + 2] ?? 0);
+    out += chars[(n >> 18) & 63] + chars[(n >> 12) & 63] + (i + 1 < bytes.length ? chars[(n >> 6) & 63] : '') + (i + 2 < bytes.length ? chars[n & 63] : '');
+  }
+  return out;
+}
+
+/* The reasons the server sends back when Google sign-in doesn't sign anyone in. */
+function googleProblem(reason: string) {
+  const messages: Record<string, string> = {
+    no_account: 'There is no Hisaab account for that Google email. Ask your company Owner to add you, or sign in with your password.',
+    inactive: 'That account has been turned off. Ask your company Owner to turn it back on.',
+    unverified: 'Google hasn’t verified that email address, so it can’t be used to sign in.',
+    cancelled: 'Google sign-in was cancelled.',
+    expired: 'That Google sign-in took too long. Try again.',
+    busy: 'Too many attempts. Try again in 15 minutes.',
+  };
+  return messages[reason] ?? 'Google sign-in didn’t work. Try again, or sign in with your password.';
 }

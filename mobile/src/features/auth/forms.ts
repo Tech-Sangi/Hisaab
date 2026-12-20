@@ -16,7 +16,7 @@ function buzz() {
 }
 
 export function useSignInForm() {
-  const { signIn, t } = useSession();
+  const { signIn, signInWithGoogle, t } = useSession();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -36,7 +36,14 @@ export function useSignInForm() {
       fail(e instanceof ApiError && e.status === 428 ? new Error(t('The security check expired. Tap Sign in again.', 'सुरक्षा जाँचको समय सकियो। फेरि साइन इन थिच्नुहोस्।')) : e);
     }
   }
-  return { email, setEmail, password, setPassword, busy, error, failures, submit };
+  const [googleBusy, setGoogleBusy] = useState(false);
+  async function google() {
+    setGoogleBusy(true); setError(null);
+    try { await signInWithGoogle(); }
+    catch (e) { fail(e); }
+    finally { setGoogleBusy(false); }
+  }
+  return { email, setEmail, password, setPassword, busy, error, failures, submit, google, googleBusy };
 }
 
 export type SignUpKey = 'company' | 'name' | 'email' | 'password';

@@ -67,6 +67,10 @@ class Settings(BaseSettings):
     auth_challenge: bool = False
     auth_challenge_secret: str = ""
     shared_rate_limits: bool = False
+    # Sign in with Google. Both come from a Google Cloud "Web application" OAuth client whose
+    # authorised redirect URI is APP_URL + /api/v1/auth/google/callback. Unset = no Google button.
+    google_client_id: str = ""
+    google_client_secret: str = ""
 
     @field_validator("*", mode="before")
     @classmethod
