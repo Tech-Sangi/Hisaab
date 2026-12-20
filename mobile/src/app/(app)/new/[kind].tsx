@@ -10,7 +10,8 @@ import { kindLabel, stockKinds } from '../../../lib/kinds';
 import { npr } from '../../../lib/format';
 import { getJSON, setJSON } from '../../../lib/storage';
 import { useOutbox } from '../../../features/outbox/useOutbox';
-import { breakdown, lineDiscount, spreadBillDiscount, VAT_RATE } from '../../../../../web/vat';
+import { VAT_RATE } from '../../../../../web/vat';
+import { invoiceTotals, type DiscountError } from '../../../features/bills/invoiceMath';
 import { Button, Card, Empty, ErrorNotice, Field, Header, IconButton, Notice, Screen, SectionTitle, Segmented, Select, SwitchRow, Txt } from '../../../ui/kit';
 import { DateField } from '../../../ui/DateField';
 import { DueTerms } from '../../../features/bills/DueTerms';
@@ -102,10 +103,13 @@ export default function Editor() {
     const p = e.payload as unknown as Partial<Draft>;
     setDraft(d => ({ ...d, ...p, amount: String(p.amount ?? d.amount), date: e.date, due_date: e.due_date || '', contact_id: e.contact_id || '', warehouse_id: e.warehouse_id || '', reference_id: e.reference_id || '', lines: p.lines || [], entries: p.entries || [entry(), entry()] }));
   }, [editing.data]);
-  useEffect(() => { if (referenced.data && !draft.contact_id) applyReference(referenced.data); }, [referenced.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  // These three copy a document fetched from the server into the form once it arrives (edit, reference, quote):
+  // starting state from loaded data is what effects are for here.
+  useEffect(() => { if (referenced.data && !draft.contact_id) applyReference(referenced.data); }, [referenced.data]); // eslint-disable-line react-hooks/exhaustive-deps, react-hooks/set-state-in-effect
   useEffect(() => {
     const q = source.data;
     if (!q || draft.reference_id === q.id) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- see above: the quotation's contents arrive from the server
     if (quoteId) setDraft(d => ({ ...d, reference_id: q.id, contact_id: q.contact_id || '', warehouse_id: q.warehouse_id || d.warehouse_id, cash_sale: false, notes: d.notes || String(q.payload.notes || ''), prices_include_vat: Boolean(q.payload.prices_include_vat),
       lines: ((q.payload.lines || []) as Record<string, string>[]).map(x => ({ ...blankLine(), product_id: x.product_id, quantity: x.quantity, unit_price: x.unit_price, discount: x.discount || '0', tax_rate: Number(x.tax_rate) ? '13' : '0', description: x.description || '', sizes: (x as unknown as { sizes?: Line['sizes'] }).sizes })) }));
     if (refundId) { setDraft(d => ({ ...d, refund: true, warehouse_id: q.warehouse_id || d.warehouse_id, contact_id: q.contact_id || '', amount: d.amount && d.amount !== '0' ? d.amount : q.total, notes: d.notes || `Refund for ${q.number || 'return'}` })); return; }
@@ -135,32 +139,20 @@ export default function Editor() {
   const billable = ['sale', 'quotation'].includes(kind);
   const vatAllowed = billable && me.company.vat_registered;
   const vatOn = vatAllowed && (draft.vat_on ?? draft.lines.some(l => Number(l.tax_rate) === VAT_RATE));
-  // Invoice maths: % discounts become rupees, the bill discount is shared across lines, VAT follows web/vat.ts (same as the server).
-  const calc = (() => {
-    const gross = draft.lines.map(l => Number(l.quantity || 0) * Number(l.unit_price || 0));
-    const lineErrors: string[] = [];
-    const own = draft.lines.map((l, i) => {
-      if (l.discount_mode === 'pct') { const v = Number(l.discount_pct || 0); if (v > 100) { lineErrors[i] = t("Discount can't be more than 100%", 'छुट १००% भन्दा बढी हुन सक्दैन'); return 0; } return lineDiscount(Number(l.quantity || 0), Number(l.unit_price || 0), 'pct', v); }
-      const v = Number(l.discount || 0); if (v > 0 && v > gross[i] + 0.001) lineErrors[i] = t("Discount can't be more than the line amount", 'छुट लाइनको रकमभन्दा बढी हुन सक्दैन'); return v;
-    });
-    const after = gross.map((g, i) => Math.max(g - own[i], 0)); const afterTotal = after.reduce((s, x) => s + x, 0);
-    const billValue = Number(draft.bill_discount || 0); let billError = '';
-    let billRs = draft.bill_discount_mode === 'pct' ? lineDiscount(1, afterTotal, 'pct', billValue) : billValue;
-    if (draft.bill_discount_mode === 'pct' && billValue > 100) { billError = t("Discount can't be more than 100%", 'छुट १००% भन्दा बढी हुन सक्दैन'); billRs = 0; }
-    else if (billRs > 0 && billRs > afterTotal + 0.001) { billError = t("Bill discount can't be more than the bill", 'बिल छुट बिलभन्दा बढी हुन सक्दैन'); billRs = 0; }
-    const share = billable && billRs > 0 ? spreadBillDiscount(after, billRs) : after.map(() => 0);
-    const discounts = own.map((d, i) => Math.round((d + share[i]) * 100) / 100);
-    const rates = draft.lines.map(l => vatOn && Number(l.tax_rate) === VAT_RATE ? VAT_RATE : 0);
-    return { own, lineErrors, billRs, billError, discounts, rates, ...breakdown(gross, discounts, rates, vatOn && !!draft.prices_include_vat), invalid: billable && (lineErrors.some(Boolean) || !!billError) };
-  })();
+  // Invoice maths lives in features/bills/invoiceMath.ts (tested); this only words its discount errors.
+  const calc = invoiceTotals(draft.lines, { billable, vatOn, pricesIncludeVat: draft.prices_include_vat, billDiscount: draft.bill_discount, billDiscountMode: draft.bill_discount_mode });
+  const discountError = (e?: DiscountError) => e === 'pct-over-100' ? t("Discount can't be more than 100%", 'छुट १००% भन्दा बढी हुन सक्दैन')
+    : e === 'over-line' ? t("Discount can't be more than the line amount", 'छुट लाइनको रकमभन्दा बढी हुन सक्दैन')
+    : e === 'over-bill' ? t("Bill discount can't be more than the bill", 'बिल छुट बिलभन्दा बढी हुन सक्दैन') : undefined;
   const estimate = draft.lines.reduce((s, x) => s + Number(x.quantity || 0) * Number(x.unit_price || 0) - Number(x.discount || 0), 0);
   const stripTotal = billable ? calc.total : showAmount ? Number(draft.amount || 0) : journal ? draft.entries.reduce((s, x) => s + Number(x.debit || 0), 0) : estimate;
   // New bills can wait offline. Edits, quote conversions and job tracking need the server's answer first.
   const canQueue = !editId && !quoteId && !advanceId && !draft.job_track;
   const queueing = !online && canQueue;
   // Offline, prices and stock are the copy saved on the phone: say how old it is, and warn past 12 hours.
+  const now = useMinuteClock();
   const loadedAt = products.dataUpdatedAt || 0;
-  const loadedAge = loadedAt ? Date.now() - loadedAt : Infinity;
+  const loadedAge = loadedAt ? now - loadedAt : Infinity;
   const loadedWhen = loadedAt ? (() => { const d = new Date(loadedAt); const clock = `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${d.getHours() < 12 ? 'am' : 'pm'}`;
     return loadedAge < 20 * 3600_000 && d.getDate() === new Date().getDate() ? t(`today at ${clock}`, `आज ${clock}`) : t(`${Math.max(1, Math.round(loadedAge / 86_400_000))} day(s) ago`, `${Math.max(1, Math.round(loadedAge / 86_400_000))} दिन अघि`); })() : '';
 
@@ -276,8 +268,8 @@ export default function Editor() {
       </BillStrip>}>
 
       {refund && <Notice>{kind === 'payment' ? t('Money you are giving back to this customer for returned goods. It clears what you owe them; it is not set against an invoice.', 'फिर्ता गरिएको सामानबापत ग्राहकलाई फिर्ता दिएको रकम।') : t('Money this supplier is paying back for goods you returned. It clears what they owe you.', 'फिर्ता गरिएको सामानबापत आपूर्तिकर्ताले फिर्ता दिएको रकम।')}</Notice>}
-      {source.data && quoteId && <Notice tone="success">{t(`Converting ${source.data.number || 'quotation'}: customer, items, prices and job details were copied. Check them, then save.`, `${source.data.number || 'मूल्य प्रस्ताव'} बीजकमा बदल्दै: ग्राहक, वस्तु र मूल्य सारियो।`)}{Number(source.data.advance_paid) > 0 ? t(` Advance of ${npr(source.data.advance_paid)} is applied when you post.`, ` ${npr(source.data.advance_paid)} अग्रिम प्रविष्ट गर्दा मिलाइन्छ।`) : ''}</Notice>}
-      {source.data && advanceId && <Notice tone="success">{t(`Advance payment for ${source.data.number || 'quotation'} (total ${npr(source.data.total)}). It is applied to the invoice automatically.`, `${source.data.number || ''} को अग्रिम भुक्तानी। बीजक बनेपछि आफैं मिलाइन्छ।`)}</Notice>}
+      {source.data && !!quoteId && <Notice tone="success">{t(`Converting ${source.data.number || 'quotation'}: customer, items, prices and job details were copied. Check them, then save.`, `${source.data.number || 'मूल्य प्रस्ताव'} बीजकमा बदल्दै: ग्राहक, वस्तु र मूल्य सारियो।`)}{Number(source.data.advance_paid) > 0 ? t(` Advance of ${npr(source.data.advance_paid)} is applied when you post.`, ` ${npr(source.data.advance_paid)} अग्रिम प्रविष्ट गर्दा मिलाइन्छ।`) : ''}</Notice>}
+      {source.data && !!advanceId && <Notice tone="success">{t(`Advance payment for ${source.data.number || 'quotation'} (total ${npr(source.data.total)}). It is applied to the invoice automatically.`, `${source.data.number || ''} को अग्रिम भुक्तानी। बीजक बनेपछि आफैं मिलाइन्छ।`)}</Notice>}
 
       {/* Item bills lead with who and what; date, due date and warehouse are details, so they come last. */}
       {showLines ? <Card>
@@ -336,7 +328,7 @@ export default function Editor() {
           <Txt size="small" color={colors.muted} center>{t('Search by name or code. New products can be added from the search.', 'नाम वा कोडले खोज्नुहोस्। खोजबाटै नयाँ वस्तु थप्न सकिन्छ।')}</Txt>
         </Pressable>}
         {draft.lines.map((item, i) => <LineCard key={i} index={i} item={item} product={productOf(item)} kind={kind} billable={billable} vatOn={vatOn} showPrice={showPrice}
-          discountRs={billable ? calc.own[i] ?? 0 : Number(item.discount || 0)} error={calc.lineErrors[i]} stockHere={item.product_id && selectedWarehouse ? stockFor[item.product_id] ?? 0 : undefined}
+          discountRs={billable ? calc.own[i] ?? 0 : Number(item.discount || 0)} error={discountError(calc.lineErrors[i])} stockHere={item.product_id && selectedWarehouse ? stockFor[item.product_id] ?? 0 : undefined}
           onChange={v => updateLine(i, v)} onRemove={() => set('lines', draft.lines.filter((_, j) => j !== i))} onPickProduct={() => setPicker(i)} canRemove={draft.lines.length > 1}/>)}
         {draft.lines.length > 0 && <Button variant="quiet" icon={<Plus size={18} color={colors.ink}/>} title={t('Add another item', 'अर्को वस्तु थप्नुहोस्')} onPress={() => setPicker('new')}/>}
       </View>}
@@ -345,7 +337,7 @@ export default function Editor() {
         <SectionTitle title={t('Bill', 'बिल')}/>
         <View style={{ flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' }}>
           <View style={{ flex: 1 }}><Field label={t('Discount on the whole bill', 'पूरा बिलमा छुट')} value={draft.bill_discount || ''} placeholder="0" onChangeText={v => set('bill_discount', v.replace(',', '.'))} keyboardType="decimal-pad"
-            error={calc.billError || undefined} hint={draft.bill_discount_mode === 'pct' && calc.billRs > 0 ? `= ${npr(calc.billRs)}` : t('Shared across the items by value', 'वस्तुको मूल्य अनुसार बाँडिन्छ')}/></View>
+            error={discountError(calc.billError)} hint={draft.bill_discount_mode === 'pct' && calc.billRs > 0 ? `= ${npr(calc.billRs)}` : t('Shared across the items by value', 'वस्तुको मूल्य अनुसार बाँडिन्छ')}/></View>
           <View style={{ width: 110, paddingTop: 22 }}><Segmented<'rs' | 'pct'> value={draft.bill_discount_mode || 'rs'} onChange={m => set('bill_discount_mode', m)} options={[{ value: 'pct', label: '%' }, { value: 'rs', label: 'Rs' }]}/></View>
         </View>
         {vatAllowed && <>
@@ -437,4 +429,11 @@ export default function Editor() {
 function Line2({ label, value }: { label: string; value: string }) {
   const { colors } = useApp();
   return <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Txt size="small" color={colors.muted}>{label}</Txt><Txt size="small" numeric weight="semibold">{value}</Txt></View>;
+}
+
+/* The time, refreshed each minute: render stays pure, and "prices saved 3 hours ago" keeps up while the screen is open. */
+function useMinuteClock() {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 60_000); return () => clearInterval(id); }, []);
+  return now;
 }

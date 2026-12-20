@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useInfiniteQuery } from '@tanstack/react-query';
@@ -27,7 +27,12 @@ export default function Bills() {
   const params = useLocalSearchParams<{ filter?: string }>();
   const [filter, setFilter] = useState<Filter>(params.filter || 'all');
   // Home's "Owed to you" and "Overdue" figures open this tab already filtered.
-  useEffect(() => { if (params.filter) { setSide(showSales ? 'sales' : 'purchases'); setFilter(params.filter); } }, [params.filter, showSales]);
+  // Adjusted during render (not in an effect) so the list never draws once with the old filter.
+  const [seenFilter, setSeenFilter] = useState(params.filter);
+  if (params.filter !== seenFilter) {
+    setSeenFilter(params.filter);
+    if (params.filter) { setSide(showSales ? 'sales' : 'purchases'); setFilter(params.filter); }
+  }
   const [search, setSearch] = useState('');
   const term = useDebounced(search.trim().toLowerCase(), 200);
   const kinds = side === 'sales' ? salesKinds : purchaseKinds;

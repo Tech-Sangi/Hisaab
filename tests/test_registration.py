@@ -27,7 +27,7 @@ def test_registration_is_closed_by_default(tmp_path):
 def test_options_report_open_registration(client):
     options = client.get("/api/v1/auth/options").json()
     assert options["registration_enabled"] is True
-    assert set(options) == {"registration_enabled", "demo_mode"}
+    assert set(options) == {"registration_enabled", "demo_mode", "google_enabled"}
 
 
 def test_duplicate_registration_conflicts(client):

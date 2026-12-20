@@ -1,7 +1,5 @@
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
-import { useFocusEffect } from 'expo-router';
-import { setStatusBarStyle } from 'expo-status-bar';
 import { useSession } from '../lib/session';
 
 /*
@@ -19,11 +17,3 @@ export function Perforation({ hole = 10, color }: { hole?: number; color?: strin
   </View>;
 }
 
-/* Screens whose top is the forest cover need light status-bar icons while they are in front. */
-export function useLightStatusBar() {
-  const { scheme } = useSession();
-  useFocusEffect(useCallback(() => {
-    setStatusBarStyle('light');
-    return () => setStatusBarStyle(scheme === 'dark' ? 'light' : 'dark');
-  }, [scheme]));
-}

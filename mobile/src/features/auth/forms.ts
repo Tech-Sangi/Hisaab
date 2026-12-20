@@ -1,0 +1,84 @@
+import { useEffect, useState } from 'react';
+import * as Haptics from 'expo-haptics';
+import { useQuery } from '@tanstack/react-query';
+import { api, ApiError, type AuthOptions } from '../../lib/api';
+import { prepareHumanCheck } from '../../lib/humancheck';
+import { useSession } from '../../lib/session';
+
+/* What the signed-out screens do, kept apart from how they look, so every design shares one tested behaviour. */
+
+export function useAuthOptions() {
+  return useQuery({ queryKey: ['auth-options'], queryFn: () => api<AuthOptions>('/auth/options'), staleTime: Infinity });
+}
+
+function buzz() {
+  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => undefined);
+}
+
+export function useSignInForm() {
+  const { signIn, signInWithGoogle, t } = useSession();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  // Counts failed attempts; a design shakes the form each time it goes up.
+  const [failures, setFailures] = useState(0);
+  useEffect(() => { prepareHumanCheck().catch(() => undefined); }, []);
+
+  function fail(e: unknown) { setError(e); setFailures(n => n + 1); buzz(); }
+
+  async function submit() {
+    if (!email.trim() || !password) { fail(new Error(t('Enter your email and password.', 'इमेल र पासवर्ड लेख्नुहोस्।'))); return; }
+    setBusy(true); setError(null);
+    try { await signIn(email, password); }
+    catch (e) {
+      setBusy(false);
+      fail(e instanceof ApiError && e.status === 428 ? new Error(t('The security check expired. Tap Sign in again.', 'सुरक्षा जाँचको समय सकियो। फेरि साइन इन थिच्नुहोस्।')) : e);
+    }
+  }
+  const [googleBusy, setGoogleBusy] = useState(false);
+  async function google() {
+    setGoogleBusy(true); setError(null);
+    try { await signInWithGoogle(); }
+    catch (e) { fail(e); }
+    finally { setGoogleBusy(false); }
+  }
+  return { email, setEmail, password, setPassword, busy, error, failures, submit, google, googleBusy };
+}
+
+export type SignUpKey = 'company' | 'name' | 'email' | 'password';
+
+export function useSignUpForm() {
+  const { register, t } = useSession();
+  const [form, setForm] = useState<Record<SignUpKey, string>>({ company: '', name: '', email: '', password: '' });
+  const [shown, setShown] = useState<Partial<Record<SignUpKey, boolean>>>({});
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const [failures, setFailures] = useState(0);
+  useEffect(() => { prepareHumanCheck().catch(() => undefined); }, []);
+  const set = (k: SignUpKey) => (v: string) => setForm(f => ({ ...f, [k]: v }));
+
+  const problems: Record<SignUpKey, string> = {
+    company: form.company.trim().length < 2 ? t('Enter your business name.', 'व्यवसायको नाम लेख्नुहोस्।') : '',
+    name: form.name.trim().length < 2 ? t('Enter your name.', 'आफ्नो नाम लेख्नुहोस्।') : '',
+    email: !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()) ? t('Enter an email like name@example.com.', 'name@example.com जस्तो इमेल लेख्नुहोस्।') : '',
+    password: form.password.length < 12 ? t('Use at least 12 characters.', 'कम्तीमा १२ अक्षर प्रयोग गर्नुहोस्।') : '',
+  };
+  const errorFor = (k: SignUpKey) => (shown[k] ? problems[k] : '');
+
+  /* Shows the problems in these fields; true when they are all fine. Used per step and before sending. */
+  function check(keys: SignUpKey[]) {
+    setShown(s => ({ ...s, ...Object.fromEntries(keys.map(k => [k, true])) }));
+    const ok = keys.every(k => !problems[k]);
+    if (!ok) { setFailures(n => n + 1); buzz(); }
+    return ok;
+  }
+
+  async function submit() {
+    if (!check(['company', 'name', 'email', 'password'])) return;
+    setBusy(true); setError(null);
+    try { await register(form); }
+    catch (e) { setBusy(false); setError(e); setFailures(n => n + 1); buzz(); }
+  }
+  return { form, set, problems, errorFor, check, busy, error, failures, submit };
+}

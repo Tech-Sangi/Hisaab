@@ -42,6 +42,22 @@ def run(*cmd, env=None, capture=False):
     return result.stdout if capture else None
 
 
+# Each environment runs in the region of its database, so every query is a short hop. A stack far from its
+# database pays a cross-world round trip per query: staging in us-east-1 with its Mumbai database took
+# 16-18 s per sign-in. The live database is in us-east-1; the staging/dev one is in ap-south-1 (Mumbai).
+REGIONS = {"staging": "ap-south-1", "production": "us-east-1"}
+# Template parameters each environment always deploys with (a --set of the same name wins). Kept here so the
+# GitHub deploy, which passes no --set, can't reset them. Staging sends real reset emails through SES as
+# Hisaab's own domain, verified in us-east-1; the sender name says it's staging.
+STACK_SETTINGS = {
+    "staging": [
+        "MailBackend=ses",
+        "MailDomain=techsangi.com.np",
+        "MailFrom=Hisaab staging <no-reply@techsangi.com.np>",
+    ],
+}
+
+
 def aws(region, *args, capture=True):
     out = run("aws", *args, "--region", region, "--output", "json", capture=capture)
     return json.loads(out) if capture and out and out.strip().startswith(("{", "[")) else out
@@ -273,7 +289,9 @@ def upload_site(region, out):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--env", default="staging")
-    parser.add_argument("--region", default="us-east-1", help="same region as the database (Supabase: us-east-1)")
+    parser.add_argument(
+        "--region", help="AWS region; defaults to the one next to that environment's database (REGIONS)"
+    )
     parser.add_argument("--plan", action="store_true", help="build and list the changes; deploy nothing")
     parser.add_argument("--skip-build", action="store_true")
     parser.add_argument(
@@ -287,6 +305,7 @@ def main(argv=None):
     if args.env == "production" and not args.plan and os.environ.get("HISAAB_CONFIRM_PRODUCTION") != "yes":
         raise SystemExit("Deploying production needs HISAAB_CONFIRM_PRODUCTION=yes.")
 
+    args.region = args.region or REGIONS.get(args.env, "us-east-1")
     account = aws(args.region, "sts", "get-caller-identity")["Account"]
     stack, artifacts = f"hisaab-{args.env}", f"hisaab-deploy-{account}-{args.region}"
     params = parameters(args.region, args.env)
@@ -329,6 +348,8 @@ def main(argv=None):
         # Migrations need a direct or session connection; the API uses the transaction pooler.
         migrate(params.get("MIGRATION_DATABASE_URL") or params["DATABASE_URL"])
     overrides = list(args.set)
+    given = {o.split("=", 1)[0] for o in overrides}
+    overrides += [s for s in STACK_SETTINGS.get(args.env, []) if s.split("=", 1)[0] not in given]
     current = stack_outputs(args.region, stack)
     if current and not any(o.startswith("AppUrl=") for o in overrides):
         overrides.append(f"AppUrl={current['SiteUrl']}")  # links in emails point at the site

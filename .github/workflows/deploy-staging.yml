@@ -37,7 +37,7 @@ jobs:
       - uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
-          aws-region: us-east-1
+          aws-region: ap-south-1   # next to the staging database (scripts/aws_deploy.py REGIONS)
           role-session-name: hisaab-staging-${{ github.run_id }}
       - name: Deploy
         id: deploy
@@ -52,3 +52,13 @@ jobs:
           done
           echo "$body"
           echo "$body" | grep -q '"database":"ready"'
+      # Warn (without failing the deploy) when AWS no longer matches infra/aws, e.g. after a console change.
+      - name: Check AWS still matches the code
+        continue-on-error: true
+        run: bash scripts/aws_drift.sh ap-south-1:hisaab-staging us-east-1:hisaab-account us-east-1:hisaab-github-deploy
+      # Warn when a stack isn't running this repository's template (deployed from an old branch, or not redeployed).
+      - name: Check each stack runs the repository's template
+        continue-on-error: true
+        run: >-
+          python scripts/aws_template_check.py ap-south-1:hisaab-staging:infra/aws/template.yaml
+          us-east-1:hisaab-account:infra/aws/account.yaml us-east-1:hisaab-github-deploy:infra/aws/github-deploy-role.yaml

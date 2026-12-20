@@ -4,6 +4,13 @@
     "slug": "hisaab",
     "scheme": "hisaab",
     "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    },
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -72,7 +79,8 @@
       "typedRoutes": false
     },
     "extra": {
-      "apiUrl": "https://hisaab.techsangi.com.np"
+      "apiUrl": "https://hisaab.techsangi.com.np",
+      "stagingApiUrl": "https://d16gynxtm9sagh.cloudfront.net"
     }
   }
 }

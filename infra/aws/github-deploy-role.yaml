@@ -13,7 +13,7 @@ Parameters:
       with their numeric ids); see `gh api repos/<owner>/<repo>/actions/oidc/customization/sub`.
   DeployPolicyArn:
     Type: String
-    Description: Managed policy with the deploy permissions (the same one the deploying IAM user has).
+    Description: The hisaab-deployer policy from account.yaml (its DeployPolicyArn output).
   CreateProvider:
     Type: String
     AllowedValues: ['true', 'false']
@@ -49,7 +49,7 @@ Resources:
                 # The deploy job runs in the "staging" environment, so the token's subject names it.
                 token.actions.githubusercontent.com:sub: !Sub ${SubjectPrefix}:environment:staging
       ManagedPolicyArns: [!Ref DeployPolicyArn]
-      # What the deploy policy leaves to the IAM user's broader AWS-managed policies, narrowed to hisaab-* here.
+      # Also in hisaab-deployer (account.yaml); kept here so the role still works with an older, narrower deploy policy.
       Policies:
         - PolicyName: hisaab-deploy-extras
           PolicyDocument:
@@ -78,7 +78,8 @@ Resources:
                 Resource: '*'
                 Condition:
                   StringEquals:
-                    kms:ViaService: !Sub ssm.${AWS::Region}.amazonaws.com
+                    # Staging runs in ap-south-1 (next to its database), production in us-east-1.
+                    kms:ViaService: [ssm.ap-south-1.amazonaws.com, ssm.us-east-1.amazonaws.com]
 
 Outputs:
   RoleArn:

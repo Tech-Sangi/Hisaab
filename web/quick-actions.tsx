@@ -19,8 +19,8 @@ const ACTIONS: QuickAction[] = [
   {
     kind: 'receipt',
     Icon: HandCoins,
-    en: 'Collect payment',
-    ne: 'रकम उठाउनुहोस्',
+    en: 'Record receipt',
+    ne: 'प्राप्ति लेख्नुहोस्',
     hintEn: 'From a customer',
     hintNe: 'ग्राहकबाट',
   },

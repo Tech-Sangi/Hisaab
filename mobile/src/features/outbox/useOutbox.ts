@@ -47,7 +47,7 @@ export function useOutboxSender() {
   const { items, flush } = useOutbox();
   const waiting = items.some(x => !x.error);
   const flushRef = useRef(flush);
-  flushRef.current = flush;
+  useEffect(() => { flushRef.current = flush; });
   useEffect(() => {
     if (!online || !waiting) return;
     flushRef.current().catch(() => undefined);

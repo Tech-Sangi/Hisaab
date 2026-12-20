@@ -1,0 +1,238 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  Hisaab's account-level setup: the deploy permissions, cost budgets and (optionally) the email-sending
+  domain. Deploy once per AWS account, before anything else, as an administrator, in the SES region
+  (us-east-1). The app stacks (template.yaml) and the GitHub deploy role (github-deploy-role.yaml) come after.
+  See "Move to another AWS account" in docs/aws.md.
+
+Parameters:
+  AlertEmail:
+    Type: String
+    Description: Email that gets the budget warnings. AWS sends them directly; there is no confirmation step.
+  BudgetWarnUsd:
+    Type: Number
+    Default: 50
+    Description: First monthly budget, in US dollars. Warns at 85% and 100% spent, and when the forecast passes it.
+  BudgetCeilingUsd:
+    Type: Number
+    Default: 100
+    Description: Second, higher monthly budget, with the same three warnings.
+  DeployUserName:
+    Type: String
+    Default: ''
+    Description: >-
+      IAM user who runs scripts/aws_deploy.py by hand; the deploy policy is attached to them. Empty = attach it
+      yourself (an IAM user may hold at most 10 managed policies).
+  StagingRegion:
+    Type: String
+    Default: ap-south-1
+    Description: Region of the staging stack. Keep it next to the staging database (REGIONS in scripts/aws_deploy.py).
+  ProductionRegion:
+    Type: String
+    Default: us-east-1
+    Description: Region of the production stack, next to the live database.
+  MailDomain:
+    Type: String
+    Default: ''
+    Description: >-
+      Domain the account emails come from (MailDomain in template.yaml). Empty = don't create an SES identity here,
+      for example because the account already has one for this domain.
+  MailFromSubdomain:
+    Type: String
+    Default: mail
+    Description: >-
+      Custom MAIL FROM subdomain (mail.<MailDomain>), so SPF lines up with the sender's domain as well as DKIM.
+
+Conditions:
+  AttachToUser: !Not [!Equals [!Ref DeployUserName, '']]
+  MakeMailIdentity: !Not [!Equals [!Ref MailDomain, '']]
+
+Resources:
+  # Everything scripts/aws_deploy.py and the GitHub deploy role need, and nothing outside hisaab-* names.
+  # This is the set the staging deploys have run on; github-deploy-role.yaml takes its ARN as DeployPolicyArn.
+  DeployPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: hisaab-deployer
+      Description: Deploys the Hisaab stacks (infra/aws/account.yaml).
+      Users: !If [AttachToUser, [!Ref DeployUserName], !Ref AWS::NoValue]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: Stacks
+            Effect: Allow
+            Action: cloudformation:*
+            Resource:
+              - !Sub arn:${AWS::Partition}:cloudformation:${StagingRegion}:${AWS::AccountId}:stack/hisaab-*/*
+              - !Sub arn:${AWS::Partition}:cloudformation:${StagingRegion}:${AWS::AccountId}:changeSet/*/*
+              - !Sub arn:${AWS::Partition}:cloudformation:${StagingRegion}:aws:transform/Serverless-2016-10-31
+              - !Sub arn:${AWS::Partition}:cloudformation:${ProductionRegion}:${AWS::AccountId}:stack/hisaab-*/*
+              - !Sub arn:${AWS::Partition}:cloudformation:${ProductionRegion}:${AWS::AccountId}:changeSet/*/*
+              - !Sub arn:${AWS::Partition}:cloudformation:${ProductionRegion}:aws:transform/Serverless-2016-10-31
+          - Sid: StacksReadOnly
+            Effect: Allow
+            # DescribeStackDriftDetectionStatus has no resource-level permissions, so it can only be granted on *.
+            Action: [cloudformation:ValidateTemplate, cloudformation:ListStacks, cloudformation:GetTemplateSummary,
+                     cloudformation:DescribeStackDriftDetectionStatus]
+            Resource: '*'
+          - Sid: HttpApis
+            Effect: Allow
+            Action: [apigateway:GET, apigateway:POST, apigateway:PUT, apigateway:PATCH, apigateway:DELETE]
+            Resource:
+              - !Sub arn:${AWS::Partition}:apigateway:${StagingRegion}::/apis
+              - !Sub arn:${AWS::Partition}:apigateway:${StagingRegion}::/apis/*
+              - !Sub arn:${AWS::Partition}:apigateway:${StagingRegion}::/tags/*
+              - !Sub arn:${AWS::Partition}:apigateway:${ProductionRegion}::/apis
+              - !Sub arn:${AWS::Partition}:apigateway:${ProductionRegion}::/apis/*
+              - !Sub arn:${AWS::Partition}:apigateway:${ProductionRegion}::/tags/*
+          - Sid: CloudFront
+            Effect: Allow
+            Action: [cloudfront:*Distribution*, cloudfront:*Function*, cloudfront:*OriginAccessControl*,
+                     cloudfront:*ResponseHeadersPolicy*, cloudfront:*Invalidation*, cloudfront:GetCachePolicy,
+                     cloudfront:GetOriginRequestPolicy, cloudfront:ListCachePolicies, cloudfront:ListOriginRequestPolicies,
+                     cloudfront:TagResource, cloudfront:UntagResource, cloudfront:ListTagsForResource]
+            Resource: '*'
+          - Sid: Functions
+            Effect: Allow
+            Action: lambda:*
+            Resource: !Sub arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:function:hisaab-*
+          - Sid: FunctionRoles
+            Effect: Allow
+            Action: [iam:CreateRole, iam:DeleteRole, iam:GetRole, iam:UpdateRole, iam:PassRole, iam:TagRole, iam:UntagRole,
+                     iam:AttachRolePolicy, iam:DetachRolePolicy, iam:PutRolePolicy, iam:DeleteRolePolicy, iam:GetRolePolicy,
+                     iam:ListRolePolicies, iam:ListAttachedRolePolicies, iam:UpdateAssumeRolePolicy]
+            # Only the app stacks' own roles: never the GitHub deploy role or this policy.
+            Resource:
+              - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/hisaab-staging-*
+              - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/hisaab-production-*
+          - Sid: JobSchedules
+            Effect: Allow
+            Action: [scheduler:CreateSchedule, scheduler:UpdateSchedule, scheduler:DeleteSchedule, scheduler:GetSchedule,
+                     scheduler:TagResource, scheduler:UntagResource, scheduler:ListTagsForResource]
+            Resource:
+              - !Sub arn:${AWS::Partition}:scheduler:${StagingRegion}:${AWS::AccountId}:schedule/default/hisaab-*
+              - !Sub arn:${AWS::Partition}:scheduler:${ProductionRegion}:${AWS::AccountId}:schedule/default/hisaab-*
+          - Sid: Buckets
+            Effect: Allow
+            Action: s3:*
+            Resource: [!Sub 'arn:${AWS::Partition}:s3:::hisaab-*', !Sub 'arn:${AWS::Partition}:s3:::hisaab-*/*']
+          - Sid: FunctionLogs
+            Effect: Allow
+            Action: [logs:CreateLogGroup, logs:DeleteLogGroup, logs:PutRetentionPolicy, logs:DeleteRetentionPolicy,
+                     logs:TagResource, logs:UntagResource, logs:ListTagsForResource, logs:TagLogGroup,
+                     logs:FilterLogEvents, logs:GetLogEvents, logs:StartLiveTail, logs:DescribeLogStreams,
+                     logs:GetDataProtectionPolicy]
+            Resource:
+              - !Sub arn:${AWS::Partition}:logs:*:${AWS::AccountId}:log-group:/aws/lambda/hisaab-*
+              - !Sub arn:${AWS::Partition}:logs:*:${AWS::AccountId}:log-group:/aws/lambda/hisaab-*:*
+          # Account-wide reads without resource-level permissions; the drift check reads log groups through them.
+          - Sid: Describe
+            Effect: Allow
+            Action: [logs:DescribeLogGroups, logs:DescribeIndexPolicies, logs:DescribeResourcePolicies,
+                     ssm:DescribeParameters]
+            Resource: '*'
+          - Sid: Parameters
+            Effect: Allow
+            Action: [ssm:PutParameter, ssm:GetParameter, ssm:GetParameters, ssm:GetParametersByPath,
+                     ssm:DeleteParameter, ssm:AddTagsToResource, ssm:ListTagsForResource]
+            Resource:
+              - !Sub arn:${AWS::Partition}:ssm:*:${AWS::AccountId}:parameter/hisaab
+              - !Sub arn:${AWS::Partition}:ssm:*:${AWS::AccountId}:parameter/hisaab/*
+          - Sid: ReadSecureParameters
+            Effect: Allow
+            Action: kms:Decrypt
+            Resource: '*'
+            Condition:
+              StringEquals:
+                kms:ViaService: [!Sub 'ssm.${StagingRegion}.amazonaws.com', !Sub 'ssm.${ProductionRegion}.amazonaws.com']
+          - Sid: Alarms
+            Effect: Allow
+            Action: [sns:CreateTopic, sns:DeleteTopic, sns:GetTopicAttributes, sns:SetTopicAttributes, sns:Subscribe,
+                     sns:Unsubscribe, sns:GetSubscriptionAttributes, sns:ListSubscriptionsByTopic, sns:TagResource,
+                     sns:UntagResource, sns:ListTagsForResource, sns:GetDataProtectionPolicy, cloudwatch:PutMetricAlarm, cloudwatch:DeleteAlarms,
+                     cloudwatch:DescribeAlarms, cloudwatch:TagResource, cloudwatch:UntagResource,
+                     cloudwatch:ListTagsForResource]
+            Resource:
+              - !Sub arn:${AWS::Partition}:sns:*:${AWS::AccountId}:hisaab-*
+              - !Sub arn:${AWS::Partition}:cloudwatch:*:${AWS::AccountId}:alarm:hisaab-*
+          # Read-only, for the drift check after each deploy (scripts/aws_drift.sh): it compares these with the code.
+          # Every resource type's read permissions come from `aws cloudformation describe-type` (handlers.read);
+          # check them there when a new resource type is added to a template.
+          - Sid: DriftChecks
+            Effect: Allow
+            Action: [iam:GetPolicy, iam:GetPolicyVersion, iam:ListPolicyVersions, iam:ListEntitiesForPolicy,
+                     iam:GetRole, iam:GetRolePolicy, iam:ListRolePolicies, iam:ListAttachedRolePolicies,
+                     iam:GetOpenIDConnectProvider, ses:GetEmailIdentity]
+            Resource:
+              - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/hisaab-*
+              - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/hisaab-github-deploy
+              - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+              - !Sub arn:${AWS::Partition}:ses:*:${AWS::AccountId}:identity/*
+          - Sid: Budgets
+            Effect: Allow
+            Action: [budgets:ViewBudget, budgets:ModifyBudget, budgets:TagResource, budgets:UntagResource, budgets:ListTagsForResource]
+            Resource: !Sub arn:${AWS::Partition}:budgets::${AWS::AccountId}:budget/hisaab-*
+
+  # Two monthly cost budgets, so a mistake can't quietly run up a bill.
+  WarnBudget:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: !Sub hisaab-cost-${BudgetWarnUsd}-usd
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: {Amount: !Ref BudgetWarnUsd, Unit: USD}
+      NotificationsWithSubscribers:
+        - Notification: {NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 85, ThresholdType: PERCENTAGE}
+          Subscribers: [{SubscriptionType: EMAIL, Address: !Ref AlertEmail}]
+        - Notification: {NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 100, ThresholdType: PERCENTAGE}
+          Subscribers: [{SubscriptionType: EMAIL, Address: !Ref AlertEmail}]
+        - Notification: {NotificationType: FORECASTED, ComparisonOperator: GREATER_THAN, Threshold: 100, ThresholdType: PERCENTAGE}
+          Subscribers: [{SubscriptionType: EMAIL, Address: !Ref AlertEmail}]
+
+  CeilingBudget:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: !Sub hisaab-cost-${BudgetCeilingUsd}-usd
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: {Amount: !Ref BudgetCeilingUsd, Unit: USD}
+      NotificationsWithSubscribers:
+        - Notification: {NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 85, ThresholdType: PERCENTAGE}
+          Subscribers: [{SubscriptionType: EMAIL, Address: !Ref AlertEmail}]
+        - Notification: {NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 100, ThresholdType: PERCENTAGE}
+          Subscribers: [{SubscriptionType: EMAIL, Address: !Ref AlertEmail}]
+        - Notification: {NotificationType: FORECASTED, ComparisonOperator: GREATER_THAN, Threshold: 100, ThresholdType: PERCENTAGE}
+          Subscribers: [{SubscriptionType: EMAIL, Address: !Ref AlertEmail}]
+
+  # The sending domain, signed with DKIM (2048-bit keys). It works once the DNS records in the outputs are added
+  # at the domain's DNS host; a new account must also ask AWS for SES production access (docs/aws.md).
+  MailIdentity:
+    Type: AWS::SES::EmailIdentity
+    Condition: MakeMailIdentity
+    Properties:
+      EmailIdentity: !Ref MailDomain
+      DkimSigningAttributes: {NextSigningKeyLength: RSA_2048_BIT}
+      MailFromAttributes:
+        MailFromDomain: !Sub ${MailFromSubdomain}.${MailDomain}
+        BehaviorOnMxFailure: USE_DEFAULT_VALUE
+
+Outputs:
+  DeployPolicyArn:
+    Description: Pass to github-deploy-role.yaml as DeployPolicyArn.
+    Value: !Ref DeployPolicy
+  DkimRecords:
+    Condition: MakeMailIdentity
+    Description: Three CNAME records to add at the DNS host (name -> value), DNS only (not proxied).
+    Value: !Join
+      - '   '
+      - - !Sub '${MailIdentity.DkimDNSTokenName1} -> ${MailIdentity.DkimDNSTokenValue1}'
+        - !Sub '${MailIdentity.DkimDNSTokenName2} -> ${MailIdentity.DkimDNSTokenValue2}'
+        - !Sub '${MailIdentity.DkimDNSTokenName3} -> ${MailIdentity.DkimDNSTokenValue3}'
+  MailFromRecords:
+    Condition: MakeMailIdentity
+    Description: Two records for the MAIL FROM subdomain.
+    Value: !Sub >-
+      MX ${MailFromSubdomain}.${MailDomain} -> 10 feedback-smtp.${AWS::Region}.amazonses.com
+      TXT ${MailFromSubdomain}.${MailDomain} -> "v=spf1 include:amazonses.com ~all"

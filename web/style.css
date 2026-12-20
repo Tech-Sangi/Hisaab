@@ -6152,6 +6152,33 @@ a.workspace span {
   line-height: 1.6;
   color: var(--color-muted);
 }
+.signin-google {
+  display: grid;
+  gap: 16px;
+  margin-top: 20px;
+}
+.signin-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.875rem;
+  color: var(--color-muted);
+}
+.signin-or::before,
+.signin-or::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--color-rule);
+}
+.google-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 50px;
+  font-size: 1rem;
+}
 .signin-switch a.text-button {
   display: inline-flex;
   align-items: center;

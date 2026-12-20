@@ -9,7 +9,7 @@ export type Product = Omit<components['schemas']['ProductIn'], 'sale_price' | 'r
   reorder_level: string;
   pack_size: string;
 };
-export type AuthOptions = { registration_enabled: boolean; demo_mode: boolean };
+export type AuthOptions = { registration_enabled: boolean; demo_mode: boolean; google_enabled?: boolean };
 export type Warehouse = { id: string; name: string; branch: string };
 export type Me = {
   document_kinds: Kind[];

@@ -32,10 +32,18 @@ Parameters:
   MailBackend:
     Type: String
     Default: console
-    AllowedValues: [console, resend, smtp]
+    AllowedValues: [console, resend, smtp, ses]
   MailFrom:
     Type: String
     Default: 'Hisaab <no-reply@localhost>'
+  MailDomain:
+    Type: String
+    Default: ''
+    Description: With MailBackend=ses, the SES-verified domain MailFrom uses; the API may send only as an address on it.
+  SesRegion:
+    Type: String
+    Default: us-east-1
+    Description: Region where MailDomain is verified in SES (techsangi.com.np is verified in us-east-1).
   ApiConcurrency:
     Type: Number
     Default: 0
@@ -51,6 +59,7 @@ Parameters:
 
 Conditions:
   NoAppUrl: !Equals [!Ref AppUrl, '']
+  UseSes: !Equals [!Ref MailBackend, ses]
   CapConcurrency: !Not [!Equals [!Ref ApiConcurrency, 0]]
   HasAlarmEmail: !Not [!Equals [!Ref AlarmEmail, '']]
 
@@ -67,6 +76,7 @@ Globals:
         AUTH_CHALLENGE: 'true'
         MAIL_BACKEND: !Ref MailBackend
         MAIL_FROM: !Ref MailFrom
+        SES_REGION: !Ref SesRegion
         # Not the distribution's own address: that would loop (function -> CloudFront -> API ->
         # function). scripts/aws_deploy.py fills it in from the stack's SiteUrl after the first deploy.
         APP_URL: !If [NoAppUrl, !Ref AWS::NoValue, !Ref AppUrl]
@@ -84,6 +94,9 @@ Resources:
     Type: AWS::Serverless::Function
     Properties:
       Handler: api.lambda_handler.handler
+      # One full vCPU (Lambda gives CPU in proportion to memory). The first request on a new instance imports
+      # the whole app: measured on staging, 12.8 s at 512 MB and 4.3 s at 1769 MB. Warm requests are the same.
+      MemorySize: 1769
       CodeUri: ../../build/lambda   # per function: `aws cloudformation package` ignores Globals.CodeUri
       Timeout: 29                    # API Gateway gives up at 30 s
       ReservedConcurrentExecutions: !If [CapConcurrency, !Ref ApiConcurrency, !Ref AWS::NoValue]
@@ -96,6 +109,17 @@ Resources:
               Action: kms:Decrypt
               Resource: '*'
               Condition: {StringEquals: {'kms:ViaService': !Sub 'ssm.${AWS::Region}.amazonaws.com'}}
+            # Account emails (password reset) through SES, only as an address on MailDomain. Sending through the
+            # domain's identity also uses its default configuration set, hence configuration-set/*.
+            - !If
+              - UseSes
+              - Effect: Allow
+                Action: ses:SendEmail
+                Resource:
+                  - !Sub arn:${AWS::Partition}:ses:${SesRegion}:${AWS::AccountId}:identity/${MailDomain}
+                  - !Sub arn:${AWS::Partition}:ses:${SesRegion}:${AWS::AccountId}:configuration-set/*
+                Condition: {StringLike: {'ses:FromAddress': !Sub '*@${MailDomain}'}}
+              - !Ref AWS::NoValue
       Events:
         Api:
           Type: HttpApi
@@ -179,7 +203,9 @@ Resources:
     Type: AWS::CloudFront::OriginAccessControl
     Properties:
       OriginAccessControlConfig:
-        Name: !Sub hisaab-${EnvName}-site
+        # CloudFront names are global to the account: the region keeps two stacks of one environment apart
+        # (as during the move of staging from us-east-1 to ap-south-1).
+        Name: !Sub hisaab-${EnvName}-${AWS::Region}-site
         OriginAccessControlOriginType: s3
         SigningBehavior: always
         SigningProtocol: sigv4
@@ -190,7 +216,7 @@ Resources:
   SpaRewrite:
     Type: AWS::CloudFront::Function
     Properties:
-      Name: !Sub hisaab-${EnvName}-spa
+      Name: !Sub hisaab-${EnvName}-${AWS::Region}-spa
       AutoPublish: true
       FunctionConfig: {Comment: Serve public pages and the app shell, Runtime: cloudfront-js-2.0}
       FunctionCode: |
@@ -211,7 +237,7 @@ Resources:
     Type: AWS::CloudFront::ResponseHeadersPolicy
     Properties:
       ResponseHeadersPolicyConfig:
-        Name: !Sub hisaab-${EnvName}-site-headers
+        Name: !Sub hisaab-${EnvName}-${AWS::Region}-site-headers
         SecurityHeadersConfig:
           ContentSecurityPolicy:
             Override: true
@@ -229,7 +255,7 @@ Resources:
     Type: AWS::CloudFront::ResponseHeadersPolicy
     Properties:
       ResponseHeadersPolicyConfig:
-        Name: !Sub hisaab-${EnvName}-api-headers
+        Name: !Sub hisaab-${EnvName}-${AWS::Region}-api-headers
         SecurityHeadersConfig:
           ContentTypeOptions: {Override: true}
           StrictTransportSecurity: {AccessControlMaxAgeSec: 31536000, IncludeSubdomains: true, Override: true}

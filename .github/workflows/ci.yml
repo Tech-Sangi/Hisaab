@@ -37,6 +37,7 @@ jobs:
       - uses: actions/checkout@v7
       - run: python -m pip install -q -r requirements.lock.txt ruff==0.17.7
       - run: ruff format --check api tests scripts migrations
+      - run: pip install -q cfn-lint==1.64.0 && cfn-lint infra/aws/*.yaml  # the AWS templates are valid before they deploy
       # Each test makes its own database (tests/conftest.py), so they run safely in parallel, one worker per core.
       # On one shared self-hosted machine use -n 6 instead: 16 workers next to the browser groups timed out (503).
       - run: python -m pytest -q -n auto

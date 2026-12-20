@@ -10,6 +10,7 @@ import { HomeHeader } from './HomeHeader';
 import { useNotices } from './notices';
 import { HeroCard } from './parts';
 import { OutboxBanner } from '../outbox/OutboxBanner';
+import { UpdateBanner } from '../updates/updates';
 
 /* Warehouse staff: what is running low, and the goods that came in or moved lately. No money. */
 export function WarehouseHome() {
@@ -34,6 +35,7 @@ export function WarehouseHome() {
           ]}/>;
       })()}
       <OutboxBanner/>
+      <UpdateBanner/>
 
       <SectionTitle title={t('Running low', 'कम हुँदै गएको')} action={t('Stock', 'मौज्दात')} onAction={() => router.push('/stock')}/>
       <Card>

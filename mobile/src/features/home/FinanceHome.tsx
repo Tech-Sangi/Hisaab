@@ -14,6 +14,7 @@ import { useNotices } from './notices';
 import { HeroCard, Line, lastSevenDays } from './parts';
 import { NeedsYou, type Task } from './NeedsYou';
 import { OutboxBanner } from '../outbox/OutboxBanner';
+import { UpdateBanner } from '../updates/updates';
 
 function lastMonth(today: string) {
   const first = today.slice(0, 8) + '01';
@@ -37,6 +38,7 @@ export function FinanceHome() {
       <QueryView query={now} loading={<><HeroCard label={t("Today's takings: cash and bank received", 'आजको आम्दानी: नगद र बैंकमा प्राप्त')} valueText="…"/><Skeleton rows={4}/></>}>{data => <>
         <Today data={data}/>
         <OutboxBanner/>
+        <UpdateBanner/>
         <Tasks data={data}/>
         <Galla data={data}/>
       </>}</QueryView>

@@ -57,6 +57,8 @@ class Settings(BaseSettings):
     smtp_username: str = ""
     smtp_password: str = ""
     smtp_starttls: bool = True
+    # Amazon SES region for MAIL_BACKEND=ses: where the sending domain is verified (techsangi.com.np: us-east-1).
+    ses_region: str = "us-east-1"
     password_reset_minutes: int = 30
     # Where demo requests from the public contact form are emailed (Tech Sangi's sales inbox).
     # Empty is fine with MAIL_BACKEND=console; any real backend needs an address.
@@ -68,6 +70,10 @@ class Settings(BaseSettings):
     auth_challenge: bool = False
     auth_challenge_secret: str = ""
     shared_rate_limits: bool = False
+    # Sign in with Google. Both come from a Google Cloud "Web application" OAuth client whose
+    # authorised redirect URI is APP_URL + /api/v1/auth/google/callback. Unset = no Google button.
+    google_client_id: str = ""
+    google_client_secret: str = ""
 
     @field_validator("*", mode="before")
     @classmethod

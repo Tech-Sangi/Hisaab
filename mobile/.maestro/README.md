@@ -13,6 +13,8 @@ maestro test .maestro/ -e EMAIL=you@example.test -e PASSWORD='…'
 |---|---|
 | `sign_in.yaml` | Sign in reaches Home with the money card |
 | `cash_sale.yaml` | A cash sale with one product posts and shows the PAID stamp |
+| `credit_sale_payment.yaml` | A sale on credit shows what is still due; recording the customer's payment from the bill turns it PAID |
+| `quote_to_invoice.yaml` | A quotation saved as a draft turns into an invoice carrying the same customer and items, and posts as due |
 | `offline_sale.yaml` | With the network off, a sale waits under "Waiting to send" and goes through once it's back on |
 
 In CI (`.github/workflows/mobile.yml`, job `e2e`) they run on an Android emulator against a throwaway
