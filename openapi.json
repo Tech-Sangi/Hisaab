@@ -621,6 +621,60 @@
         }
       }
     },
+    "/api/v1/auth/google/pending": {
+      "get": {
+        "summary": "Google Pending",
+        "description": "Who is setting up a business after Google sign-in in this browser, for the onboarding page.",
+        "operationId": "google_pending_api_v1_auth_google_pending_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/google/onboard": {
+      "post": {
+        "summary": "Google Onboard",
+        "description": "Create the company for a Google-verified email, with its details and opening cash and bank.",
+        "operationId": "google_onboard_api_v1_auth_google_onboard_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnboardIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/demo-requests": {
       "post": {
         "summary": "Request Demo",
@@ -4032,6 +4086,75 @@
           "document_id"
         ],
         "title": "MatchIn"
+      },
+      "OnboardIn": {
+        "properties": {
+          "company": {
+            "type": "string",
+            "maxLength": 180,
+            "minLength": 2,
+            "title": "Company"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Name"
+          },
+          "pan": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Pan",
+            "default": ""
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Phone",
+            "default": ""
+          },
+          "address": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Address",
+            "default": ""
+          },
+          "vat_registered": {
+            "type": "boolean",
+            "title": "Vat Registered",
+            "default": false
+          },
+          "cash_opening": {
+            "type": "string",
+            "maxLength": 24,
+            "title": "Cash Opening",
+            "default": "0"
+          },
+          "bank_opening": {
+            "type": "string",
+            "maxLength": 24,
+            "title": "Bank Opening",
+            "default": "0"
+          },
+          "ticket": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Ticket",
+            "default": ""
+          },
+          "verifier": {
+            "type": "string",
+            "maxLength": 128,
+            "title": "Verifier",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "company",
+          "name"
+        ],
+        "title": "OnboardIn"
       },
       "PasswordChange": {
         "properties": {
