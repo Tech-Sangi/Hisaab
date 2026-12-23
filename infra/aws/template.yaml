@@ -223,7 +223,7 @@ Resources:
         function handler(event) {
           var request = event.request;
           var last = request.uri.split('/').pop();
-          var pages = ['/', '/features', '/features/billing', '/features/stock', '/features/purchases', '/features/collections', '/features/jobs', '/features/reports', '/features/nepali', '/features/team', '/pricing', '/about', '/contact', '/faq', '/security', '/privacy', '/terms'];
+          var pages = ['/', '/features', '/features/billing', '/features/stock', '/features/purchases', '/features/collections', '/features/jobs', '/features/reports', '/features/nepali', '/features/team', '/pricing', '/about', '/contact', '/faq', '/security', '/privacy', '/terms', '/guide', '/guide/start', '/guide/setup', '/guide/selling', '/guide/jobs', '/guide/buying', '/guide/returns', '/guide/stock', '/guide/money', '/guide/safety', '/guide/roles', '/guide/keyboard', '/guide/glossary', '/guide/faq', '/ne/guide', '/ne/guide/start', '/ne/guide/setup', '/ne/guide/selling', '/ne/guide/jobs', '/ne/guide/buying', '/ne/guide/returns', '/ne/guide/stock', '/ne/guide/money', '/ne/guide/safety', '/ne/guide/roles', '/ne/guide/keyboard', '/ne/guide/glossary', '/ne/guide/faq'];
           var uri = request.uri.length > 1 ? request.uri.replace(/\/$/, '') : '/';
           if (last.indexOf('.') !== -1) { return request; }
           if (uri === '/') { request.uri = '/index.html'; }
@@ -241,7 +241,7 @@ Resources:
         SecurityHeadersConfig:
           ContentSecurityPolicy:
             Override: true
-            ContentSecurityPolicy: "default-src 'self'; script-src 'self' 'sha256-8ckjReJNe0XCtre8se6n4rk9kthtHeCinN141ktjTbE='; style-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+            ContentSecurityPolicy: "default-src 'self'; script-src 'self' 'sha256-4oU33AQFVKZKC4grIQHoek5QygBSkvu1n+ZQGdjEb1Y='; style-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
           FrameOptions: {FrameOption: DENY, Override: true}
           ContentTypeOptions: {Override: true}
           ReferrerPolicy: {ReferrerPolicy: same-origin, Override: true}

@@ -13,7 +13,7 @@ import { DeleteAccount } from './DeleteAccount';
 export const AREA_UNITS = ['sq ft', 'sq m'];
 
 export default function SettingsPage() {
-  const { t, me } = useApp();
+  const { t, me, language } = useApp();
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') || 'company';
   const finance = ['Owner', 'Accountant'].includes(me.role);
@@ -88,6 +88,11 @@ export default function SettingsPage() {
               )}
             </li>
           </ol>
+          <p>
+            <a href={language === 'ne' ? '/ne/guide' : '/guide'} target="_blank" rel="noopener">
+              {t('Read the full user guide (opens in a new tab)', 'पूरा प्रयोगकर्ता गाइड पढ्नुहोस् (नयाँ ट्याबमा खुल्छ)')}
+            </a>
+          </p>
           <h3>{t('Production readiness', 'उत्पादन प्रयोगको तयारी')}</h3>
           <p>
             {t(

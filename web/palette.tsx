@@ -174,6 +174,16 @@ function PaletteBody({ mode, onClose, pages, onSheet }: Omit<PaletteProps, 'open
         },
       },
       {
+        id: 'help-guide',
+        group: t('Help', 'सहयोग'),
+        label: t('Open the user guide', 'प्रयोगकर्ता गाइड खोल्नुहोस्'),
+        hint: t('New tab', 'नयाँ ट्याब'),
+        run: () => {
+          onClose();
+          window.open(language === 'ne' ? '/ne/guide' : '/guide', '_blank', 'noopener');
+        },
+      },
+      {
         id: 'help-keys',
         group: t('Help', 'सहयोग'),
         label: t('Keyboard shortcuts', 'किबोर्ड सर्टकट'),
@@ -356,7 +366,7 @@ export function ShortcutSheet({
   onClose: () => void;
   allowed: (path: string) => boolean;
 }) {
-  const { t } = useApp();
+  const { t, language } = useApp();
   return (
     <Sheet open={open} onClose={onClose} className="shortcut-sheet" label={t('Keyboard shortcuts', 'किबोर्ड सर्टकट')}>
       <div className="modal-heading">
@@ -390,6 +400,14 @@ export function ShortcutSheet({
           </section>
         ))}
       </div>
+      <p className="shortcut-intro">
+        <a href={language === 'ne' ? '/ne/guide/keyboard' : '/guide/keyboard'} target="_blank" rel="noopener">
+          {t(
+            'More about the keyboard and screen readers (opens in a new tab)',
+            'किबोर्ड र स्क्रिन रिडरबारे थप (नयाँ ट्याबमा खुल्छ)',
+          )}
+        </a>
+      </p>
     </Sheet>
   );
 }
