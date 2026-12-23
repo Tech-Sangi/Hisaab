@@ -96,7 +96,9 @@ function structured(page) {
 const IMAGE_ALT = 'The Hisaab overview screen for a sample company: cash and bank, money to collect, and cash over the last 90 days.';
 
 function head(page, { robots } = {}) {
-  const image = SITE_URL + '/site/overview.webp';
+  // Link previews (WhatsApp, Facebook, LinkedIn) need a JPEG or PNG at 1.91:1; some skip WebP, and WhatsApp
+  // skips images over about 300 KB. share.jpg is the top of overview.webp at 1200x630, about 100 KB.
+  const image = SITE_URL + '/site/share.jpg';
   return [
     `<title>${esc(page.title)}</title>`,
     `<meta name="description" content="${esc(page.description)}" />`,
@@ -108,8 +110,9 @@ function head(page, { robots } = {}) {
     `<meta property="og:description" content="${esc(page.description)}" />`,
     `<meta property="og:url" content="${url(page.path)}" />`,
     `<meta property="og:image" content="${image}" />`,
-    `<meta property="og:image:width" content="1600" />`,
-    `<meta property="og:image:height" content="1000" />`,
+    `<meta property="og:image:type" content="image/jpeg" />`,
+    `<meta property="og:image:width" content="1200" />`,
+    `<meta property="og:image:height" content="630" />`,
     `<meta property="og:image:alt" content="${esc(IMAGE_ALT)}" />`,
     `<meta property="og:locale" content="en_NP" />`,
     `<meta name="twitter:card" content="summary_large_image" />`,
