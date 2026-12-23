@@ -38,6 +38,8 @@ class Boundary extends Component<{ children: ReactNode }, { error: boolean }> {
 
 // Public pages (landing, features, pricing, company, legal). Their own chunk, so the signed-in app never downloads them.
 const PublicRoutes = lazy(() => import('./site').then(m => ({ default: m.PublicRoutes })));
+// The Tech Sangi super admin panel: its own chunk, never downloaded by a company's own staff.
+const AdminApp = lazy(() => import('./admin'));
 const PUBLIC = new Set(['/', '/features', '/pricing', '/about', '/contact', '/faq', '/security', '/privacy', '/terms']);
 // The user guide is /guide and /guide/<chapter>, and the same under /ne for Nepali.
 const isPublic = (path: string) =>
@@ -119,6 +121,16 @@ function App() {
     );
   }
   if (path === '/login') return <Navigate to="/" replace />;
+  if (path === '/admin' || path.startsWith('/admin/'))
+    return (
+      <AppProvider me={session.data}>
+        <Boundary>
+          <Suspense fallback={<Splash />}>
+            <AdminApp />
+          </Suspense>
+        </Boundary>
+      </AppProvider>
+    );
   return (
     <AppProvider me={session.data}>
       <BackupProvider>

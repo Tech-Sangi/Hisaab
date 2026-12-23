@@ -9,6 +9,7 @@ import { AuditLog } from './AuditLog';
 import { MyAccount } from './MyAccount';
 import { DeleteAccount } from './DeleteAccount';
 import { Assistant } from './Assistant';
+import { PlanPanel } from '../shell/routes';
 
 // Pricing by size sets these, so the server keeps them in every list.
 export const AREA_UNITS = ['sq ft', 'sq m'];
@@ -37,6 +38,7 @@ export default function SettingsPage() {
           ['assistant', 'Assistant', 'सहायक'],
         ]
       : []),
+    ['plan', 'Plan', 'योजना'],
     ['account', 'My account', 'मेरो खाता'],
     ['help', 'Getting started', 'सुरुवात'],
   ];
@@ -64,6 +66,8 @@ export default function SettingsPage() {
         <AuditLog />
       ) : tab === 'assistant' && me.role === 'Owner' ? (
         <Assistant />
+      ) : tab === 'plan' ? (
+        <PlanPanel />
       ) : tab === 'account' ? (
         <>
           <MyAccount />

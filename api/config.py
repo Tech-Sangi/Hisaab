@@ -97,7 +97,7 @@ class Settings(BaseSettings):
     # The merchant whose QR is shown, and the QR image under public/. Super admins can't change the image:
     # a stolen admin session must not be able to redirect payments.
     billing_merchant_name: str = "Tech Sangi Private Limited"
-    billing_qr_image: str = "/billing/techsangi-fonepay.webp"
+    billing_qr_image: str = "/qr/techsangi-fonepay.webp"
     billing_trial_days: int = 30
 
     @field_validator("*", mode="before")
