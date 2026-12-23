@@ -87,3 +87,25 @@ def install_guards(connection):
                 f"CREATE CONSTRAINT TRIGGER balanced_guard AFTER INSERT OR UPDATE ON {table} DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION hisaab_balanced()"
             )
         )
+    install_platform_audit_guard(connection)
+
+
+def install_platform_audit_guard(connection):
+    """The super admin audit trail can be added to and read, never changed or removed."""
+    if connection.dialect.name != "postgresql":
+        return
+    connection.execute(
+        text("""
+      CREATE OR REPLACE FUNCTION hisaab_append_only() RETURNS trigger AS $$
+      BEGIN
+        RAISE EXCEPTION 'The platform audit trail is append-only';
+      END; $$ LANGUAGE plpgsql;
+    """)
+    )
+    connection.execute(text("DROP TRIGGER IF EXISTS append_only_guard ON platform_audit"))
+    connection.execute(
+        text(
+            "CREATE TRIGGER append_only_guard BEFORE UPDATE OR DELETE ON platform_audit "
+            "FOR EACH ROW EXECUTE FUNCTION hisaab_append_only()"
+        )
+    )

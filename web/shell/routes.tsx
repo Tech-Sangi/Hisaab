@@ -13,6 +13,7 @@ export const pages = {
   settings: () => import('../settings'),
   search: () => import('../search'),
   jobs: () => import('../jobs'),
+  billing: () => import('../billing'),
 };
 // The page a menu link opens, so hovering it can start the download.
 export const routeChunk: Record<string, () => Promise<unknown>> = {
@@ -38,3 +39,5 @@ export const Reports = lazy(() => track(pages.reports()));
 export const InsightsPage = lazy(() => track(pages.insights()));
 export const SettingsPage = lazy(() => track(pages.settings()));
 export const SearchPage = lazy(() => track(pages.search()));
+export const CheckoutPage = lazy(() => track(pages.billing().then(m => ({ default: m.CheckoutPage }))));
+export const PlanPanel = lazy(() => track(pages.billing().then(m => ({ default: m.PlanPanel }))));

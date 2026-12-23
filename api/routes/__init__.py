@@ -4,6 +4,7 @@ from . import (
     accounting,
     assistant,
     auth,
+    billing,
     company,
     contacts,
     documents,
@@ -11,6 +12,7 @@ from . import (
     google,
     imports,
     inventory,
+    platform,
     reports,
     system,
 )
@@ -28,4 +30,6 @@ ROUTERS = [
     reports.router,
     imports.router,
     assistant.router,
+    billing.router,
+    platform.router,
 ]

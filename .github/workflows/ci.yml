@@ -72,6 +72,7 @@ jobs:
       DEMO_MODE: 'true'
       REGISTRATION_ENABLED: 'false'
       COOKIE_SECURE: 'false'
+      BILLING_SECRET_KEY: ci-only-billing-key-not-used-anywhere-else  # encrypts payment screenshots in this throwaway database
       HOME: /root  # Playwright's image keeps its settings under /root; GitHub sets HOME to another path in containers
     steps:
       - uses: actions/checkout@v7
@@ -116,6 +117,7 @@ jobs:
       DEMO_MODE: 'true'
       REGISTRATION_ENABLED: 'false'
       COOKIE_SECURE: 'false'
+      BILLING_SECRET_KEY: ci-only-billing-key-not-used-anywhere-else  # encrypts payment screenshots in this throwaway database
       HOME: /root  # Playwright's image keeps its settings under /root; GitHub sets HOME to another path in containers
     steps:
       - uses: actions/checkout@v7

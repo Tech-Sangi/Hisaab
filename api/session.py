@@ -145,4 +145,24 @@ def user_info(db, user):
         "warehouse_id": sc.assigned(user),
         "warehouses": sc.warehouse_list(db, user.tenant_id),
         "warehouse_notice": sc.backfill_notice(db, user),
+        "plan": plan_summary(db, user.tenant_id),
+        # Only says whether to offer the admin panel's address; the panel checks everything again itself.
+        "is_superadmin": bool((admin := db.get(m.PlatformAdmin, user.id)) and admin.active),
+    }
+
+
+def plan_summary(db, tenant_id):
+    from . import billing
+
+    plan = billing.entitlement(db, tenant_id)
+    ends = plan["ends_at"]
+    return {
+        "plan": plan["plan"],
+        "plan_name": plan["plan_name"],
+        "status": plan["status"],
+        "read_only": plan["read_only"],
+        "ends_at": ends.isoformat() if ends else None,
+        "ends_on": billing.nepal_date(ends) if ends else None,
+        "days_left": max(0, (ends - billing.now()).days) if ends else None,
+        "features": plan["limits"]["features"],
     }

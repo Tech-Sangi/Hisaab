@@ -9883,3 +9883,13 @@ kbd {
     flex: 1 1 auto;
   }
 }
+
+/* The plan notice above every page (web/plan-banner.tsx). */
+.plan-banner {
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.plan-banner p {
+  flex: 1 1 32ch;
+}

@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, Header, HTTPException, Response
 
-from .. import accounting as a, imports, schemas as s
+from .. import accounting as a, billing, imports, schemas as s
 from ..deps import DB, USER
 from ..security import FINANCE, require
 
@@ -24,6 +24,7 @@ def import_template(kind: str, db: DB, user: USER):
 @router.post("/api/v1/imports/preview")
 def import_preview(data: s.ImportIn, db: DB, user: USER):
     require(user, FINANCE)
+    billing.require_feature(db, user.tenant_id, "imports")
     batch = imports.preview(db, user, data)
     names = (
         a.warehouse_names(db, [batch.rows[0].get("warehouse_id")])
@@ -45,5 +46,6 @@ def import_preview(data: s.ImportIn, db: DB, user: USER):
 @router.post("/api/v1/imports/{batch_id}/commit")
 def import_commit(batch_id: str, db: DB, user: USER, idempotency_key: str = Header(default="")):
     require(user, FINANCE)
+    billing.require_feature(db, user.tenant_id, "imports")
     batch = imports.commit(db, user, batch_id, idempotency_key)
     return {"id": batch.id, "committed": batch.committed, "rows": len(batch.rows)}

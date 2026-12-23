@@ -39,6 +39,18 @@ export type Me = {
   warehouse_id: string | null;
   warehouses: { id: string; name: string }[];
   warehouse_notice?: { warehouse: string; count: number } | null;
+  plan?: PlanSummary;
+  is_superadmin?: boolean;
+};
+export type PlanSummary = {
+  plan: 'trial' | 'basic' | 'pro' | 'complimentary';
+  plan_name: string;
+  status: 'trial' | 'active' | 'expired' | 'suspended' | 'complimentary';
+  read_only: boolean;
+  ends_at: string | null;
+  ends_on: string | null;
+  days_left: number | null;
+  features: string[];
 };
 export type Aging = {
   id: string;
@@ -156,6 +168,8 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
           : `Request failed (${response.status})`;
     if (response.status === 401 && !path.startsWith('/auth/'))
       window.dispatchEvent(new Event('hisaab:session-expired'));
+    // The plan ended or was paused while this page was open: refresh it so the banner appears.
+    if (response.status === 402) window.dispatchEvent(new Event('hisaab:plan-changed'));
     throw new ApiError(response.status, message);
   }
   return response.json();

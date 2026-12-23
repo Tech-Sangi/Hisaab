@@ -1,12 +1,14 @@
 """FastAPI dependencies shared by every router: the database session, the signed-in user, role checks
 and the warehouse a screen is narrowed to. Each reads what create_app() put on app.state."""
 
+import re
 from typing import Annotated
 
-from fastapi import Depends, Request
+from fastapi import Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from . import models as m
+from . import billing
 from . import scope as sc
 from .security import READ_COSTS, authenticated, require
 from .session import session_token
@@ -30,8 +32,38 @@ def db_session(request: Request):
 DB = Annotated[Session, Depends(db_session, scope="function")]
 
 
+# What a read-only company (its plan ended or was suspended) may still change: paying, its own sign-in and
+# account, switching off or resetting a team member's access, and PDF jobs. Everything else that writes is
+# refused here, once, so a route added later is covered without remembering to.
+READ_ONLY_ALLOWED = [
+    re.compile(p)
+    for p in (
+        r"^/api/v1/billing(/|$)",
+        r"^/api/v1/admin(/|$)",
+        r"^/api/v1/auth/",
+        r"^/api/v1/me/(password|delete)$",
+        r"^/api/v1/users/[^/]+(/password)?$",
+        r"^/api/v1/jobs$",
+        r"^/api/v1/company/warehouse-notice/dismiss$",
+    )
+]
+
+
+def refuse_if_read_only(request: Request, db, user):
+    if request.method in ("GET", "HEAD", "OPTIONS"):
+        return
+    path = request.url.path
+    if any(p.match(path) for p in READ_ONLY_ALLOWED):
+        return
+    reason = billing.read_only_reason(db, user.tenant_id)
+    if reason:
+        raise HTTPException(402, reason)
+
+
 def current_user(request: Request, db: DB):
-    return authenticated(db, session_token(request))
+    user = authenticated(db, session_token(request))
+    refuse_if_read_only(request, db, user)
+    return user
 
 
 USER = Annotated[m.User, Depends(current_user)]

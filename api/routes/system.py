@@ -7,7 +7,7 @@ from sqlalchemy import select, text
 
 from .. import accounting as a, insights, models as m, schemas as s
 from .. import __version__
-from .. import scope as sc
+from .. import billing, scope as sc
 from ..calendar import today
 from ..config import settings
 from ..deps import DB, FIN, USER, WAREHOUSE
@@ -29,11 +29,13 @@ def health(db: DB):
 
 @router.get("/api/v1/insights")
 def insight_snapshot(db: DB, user: FIN, warehouse: WAREHOUSE):
+    billing.require_feature(db, user.tenant_id, "insights")
     return insights.snapshot(db, user.tenant_id, warehouse)
 
 
 @router.post("/api/v1/insights/ask")
 def ask(data: s.AskIn, db: DB, user: FIN, warehouse: WAREHOUSE):
+    billing.require_feature(db, user.tenant_id, "insights")
     a.tenant_lock(db, user.tenant_id)
     usage = db.scalar(select(m.AIUsage).where(m.AIUsage.tenant_id == user.tenant_id, m.AIUsage.date == today()))
     if usage is None:
@@ -90,6 +92,11 @@ def create_job(data: dict, db: DB, user: FIN, warehouse: WAREHOUSE):
     kind = data.get("kind")
     if kind not in {"insights", "pdf", "import"}:
         raise HTTPException(422, "Choose insights, pdf, or import")
+    # A read-only company reaches this route only so it can still print PDFs (deps.READ_ONLY_ALLOWED).
+    if kind != "pdf" and (reason := billing.read_only_reason(db, user.tenant_id)):
+        raise HTTPException(402, reason)
+    if kind in ("insights", "import"):
+        billing.require_feature(db, user.tenant_id, "insights" if kind == "insights" else "imports")
     if kind == "pdf":
         sc.readable(db, user, data.get("document_id"))
     if kind == "import":

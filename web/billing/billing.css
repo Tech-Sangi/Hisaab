@@ -1,0 +1,448 @@
+/* Plans and checkout. The order summary is drawn as a paper bill slip: cotton stock, ruled lines and the
+   payment reference in a stamped box, because that reference is what the payer writes in the remarks and
+   what Tech Sangi matches against the bank statement. Everything else uses the app's quiet panels. */
+
+.plan-status {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--color-rule-2);
+  border-radius: 5px;
+  padding: var(--space-3xs) var(--space-xs);
+  font-size: 0.75rem;
+  font-weight: 600;
+  vertical-align: middle;
+  color: var(--color-ink-2);
+  background: var(--color-paper);
+  white-space: nowrap;
+}
+.plan-status-active,
+.plan-status-approved,
+.plan-status-complimentary {
+  color: var(--color-success);
+  background: var(--color-success-bg);
+  border-color: currentColor;
+}
+.plan-status-expired,
+.plan-status-suspended,
+.plan-status-rejected {
+  color: var(--color-error);
+  background: var(--color-error-bg);
+  border-color: currentColor;
+}
+.plan-status-submitted {
+  color: var(--color-warning);
+  background: var(--color-warning-bg);
+  border-color: currentColor;
+}
+
+.plan-current h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+}
+.plan-meters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-md);
+  margin-bottom: var(--space-md);
+}
+.plan-meter {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-2xs) var(--space-sm);
+  font-size: 0.875rem;
+}
+.plan-meter strong {
+  font-variant-numeric: tabular-nums;
+}
+.plan-meter meter,
+.plan-meter small {
+  grid-column: 1 / -1;
+}
+.plan-meter small {
+  color: var(--color-muted);
+}
+.plan-meter meter {
+  width: 100%;
+  height: 8px;
+}
+
+.plan-choose-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-md);
+}
+.plan-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-md);
+}
+.plan-option {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: var(--space-lg);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-card);
+  background: var(--color-paper);
+}
+.plan-option ul {
+  flex: 1;
+  margin: 0;
+  padding-left: 1.1em;
+  font-size: 0.875rem;
+  color: var(--color-ink-2);
+  line-height: 1.6;
+}
+.plan-option-price strong {
+  font-size: var(--text-xl);
+  font-variant-numeric: tabular-nums;
+}
+.plan-option .button {
+  align-self: flex-start;
+}
+.plan-footnote {
+  margin-top: var(--space-md);
+  font-size: 0.8125rem;
+  color: var(--color-muted);
+}
+.plan-ref {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.plan-reason {
+  display: block;
+  margin-top: var(--space-2xs);
+  color: var(--color-muted);
+  max-width: 40ch;
+  white-space: normal;
+}
+
+/* ---- Checkout ---- */
+
+.checkout {
+  display: grid;
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  gap: var(--space-lg);
+  align-items: start;
+}
+.bill-slip {
+  position: sticky;
+  top: var(--space-lg);
+  padding: var(--space-lg);
+  background: var(--color-cotton);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-card);
+  box-shadow: var(--edge-stock), var(--cast-stock);
+  font-size: 0.875rem;
+}
+.bill-slip h2 {
+  font-size: var(--text-md);
+  margin-bottom: var(--space-md);
+}
+.bill-slip-line,
+.bill-slip-total,
+.bill-slip-ref {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-sm);
+  font-variant-numeric: tabular-nums;
+}
+.bill-slip-includes {
+  margin: var(--space-sm) 0 var(--space-md);
+  padding-left: 1.1em;
+  color: var(--color-muted);
+  line-height: 1.6;
+}
+/* The double rule above a total, as on a printed bill. */
+.bill-slip-total {
+  padding-top: var(--space-sm);
+  border-top: 3px double var(--color-rule-2);
+  font-size: var(--text-md);
+}
+.bill-slip-total strong {
+  font-size: var(--text-xl);
+}
+.bill-slip-note {
+  margin-top: var(--space-2xs);
+  color: var(--color-muted);
+  font-size: 0.75rem;
+}
+.bill-slip-ref {
+  margin-top: var(--space-md);
+  padding-top: var(--space-md);
+  border-top: 1px dashed var(--color-rule-2);
+  align-items: center;
+}
+.ref-stamp {
+  display: inline-block;
+  padding: var(--space-2xs) var(--space-xs);
+  border: 2px solid var(--color-accent-2);
+  border-radius: 4px;
+  color: var(--color-accent-2);
+  font-size: var(--text-md);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  transform: rotate(-2deg);
+}
+.bill-slip-terms {
+  margin: var(--space-md) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  display: grid;
+  gap: var(--space-2xs);
+}
+
+.checkout-steps {
+  padding: var(--space-lg);
+}
+.checkout-progress {
+  display: flex;
+  gap: var(--space-lg);
+  margin: 0 0 var(--space-lg);
+  padding: 0 0 var(--space-md);
+  list-style: none;
+  counter-reset: step;
+  border-bottom: 1px solid var(--color-rule);
+  font-size: 0.875rem;
+  color: var(--color-muted);
+}
+.checkout-progress li {
+  counter-increment: step;
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+.checkout-progress li::before {
+  content: counter(step);
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--color-rule-2);
+  font-weight: 600;
+  font-size: 0.75rem;
+}
+.checkout-progress li[aria-current='step'] {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+.checkout-progress li[aria-current='step']::before {
+  background: var(--color-ink);
+  border-color: var(--color-ink);
+  color: var(--color-cotton);
+}
+.checkout-progress li.done::before {
+  content: '✓';
+  color: var(--color-success);
+  border-color: currentColor;
+}
+
+.pay-step,
+.proof-step {
+  display: grid;
+  gap: var(--space-md);
+  max-width: 560px;
+}
+.pay-amount {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+}
+.pay-amount span {
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+.pay-amount strong {
+  font-size: var(--text-3xl);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--tracking-display);
+}
+.pay-qr {
+  margin: 0;
+  display: grid;
+  gap: var(--space-xs);
+  justify-items: start;
+}
+.pay-qr img {
+  width: min(100%, 300px);
+  height: auto;
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-card);
+  background: #fff;
+}
+.pay-qr figcaption {
+  display: flex;
+  gap: var(--space-xs);
+  align-items: flex-start;
+  font-size: 0.8125rem;
+  color: var(--color-ink-2);
+  max-width: 46ch;
+}
+.pay-qr figcaption svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--color-success);
+}
+.pay-howto {
+  margin: 0;
+  padding-left: 1.3em;
+  display: grid;
+  gap: var(--space-2xs);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.pay-save {
+  display: grid;
+  gap: var(--space-2xs);
+  justify-items: start;
+}
+.pay-save small {
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  max-width: 52ch;
+}
+.pay-step > .button,
+.proof-step > .button {
+  justify-self: start;
+  min-width: 200px;
+}
+
+.link-button {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--color-ink-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.proof-step h2:focus,
+.sent-panel h2:focus {
+  outline: none;
+}
+.proof-step > p {
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+.proof-drop {
+  padding: var(--space-md);
+  border: 1px dashed var(--color-rule-2);
+  border-radius: var(--radius-card);
+  background: var(--color-paper);
+}
+.proof-drop.has-error {
+  border-color: var(--color-error);
+}
+.proof-drop > svg {
+  color: var(--color-muted);
+}
+.proof-drop input[type='file'] {
+  min-height: 44px;
+  font: inherit;
+}
+.proof-preview {
+  max-width: 180px;
+  max-height: 260px;
+  object-fit: contain;
+  border: 1px solid var(--color-rule);
+  border-radius: 4px;
+  background: var(--color-cotton);
+}
+.proof-summary {
+  padding: var(--space-sm) var(--space-md);
+  border-left: 3px solid var(--color-accent-2);
+  background: var(--color-paper);
+  font-size: 0.875rem;
+}
+
+.sent-panel {
+  padding: var(--space-xl);
+  max-width: 720px;
+  display: grid;
+  gap: var(--space-md);
+  font-size: 0.9375rem;
+}
+.sent-panel > p {
+  color: var(--color-ink-2);
+  max-width: 62ch;
+}
+.sent-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--space-md);
+  margin: 0;
+  padding: var(--space-md) 0;
+  border-block: 1px solid var(--color-rule);
+}
+.sent-facts dt {
+  font-size: 0.75rem;
+  color: var(--color-muted);
+}
+.sent-facts dd {
+  margin: var(--space-2xs) 0 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.sent-actions,
+.notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+.notice-actions {
+  margin-top: var(--space-xs);
+}
+
+@media (max-width: 900px) {
+  .checkout {
+    grid-template-columns: 1fr;
+  }
+  .bill-slip {
+    position: static;
+  }
+  /* On a phone the slip shrinks to what matters while paying: the total and the reference. */
+  .bill-slip-includes,
+  .bill-slip-terms,
+  .bill-slip-line {
+    display: none;
+  }
+  .bill-slip h2 {
+    margin-bottom: var(--space-xs);
+  }
+}
+@media (max-width: 640px) {
+  .checkout-steps,
+  .sent-panel {
+    padding: var(--space-md);
+  }
+  .checkout-progress {
+    gap: var(--space-md);
+    font-size: 0.8125rem;
+  }
+  .pay-qr img {
+    width: 100%;
+    max-width: 360px;
+  }
+  .pay-step > .button,
+  .proof-step > .button {
+    width: 100%;
+  }
+}

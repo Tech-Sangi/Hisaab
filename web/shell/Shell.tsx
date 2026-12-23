@@ -36,6 +36,7 @@ import { GO, MOD, useShortcuts } from '../keys';
 import { CommandPalette, ShortcutSheet, type PaletteMode } from '../palette';
 import {
   Accounting,
+  CheckoutPage,
   Contacts,
   InsightsPage,
   Inventory,
@@ -48,6 +49,7 @@ import {
   prefetchRoute,
 } from './routes';
 import { Brand, Credit } from './auth';
+import { PlanBanner } from '../plan-banner';
 import { client } from './queryClient';
 
 /* Nepal's fiscal year starts on 1 Shrawan (mid-July), so BS 2083/84 runs from July 2026 to July 2027. */
@@ -125,6 +127,13 @@ export function Shell() {
   const [online, setOnline] = useState(navigator.onLine);
   // Picks up sales and payments made in the phone app (or by anyone else) without a reload.
   useLiveSync(me.tenant_id);
+  const planCache = useQueryClient();
+  useEffect(() => {
+    // A write was refused because the plan ended or was paused: fetch the plan so the banner shows.
+    const refresh = () => planCache.invalidateQueries({ queryKey: ['me'] });
+    window.addEventListener('hisaab:plan-changed', refresh);
+    return () => window.removeEventListener('hisaab:plan-changed', refresh);
+  }, [planCache]);
   const [search, setSearch] = useState('');
   const location = useLocation();
   const navigate = useNavigate();
@@ -515,6 +524,7 @@ export function Shell() {
         )}
         <main id="main" className="main-content">
           <WarehouseNotice />
+          <PlanBanner />
           <Suspense fallback={<PageSkeleton />}>
             <div className="route-view" key={location.pathname}>
               <Routes>
@@ -536,6 +546,7 @@ export function Shell() {
                 <Route path="/insights" element={guard('/insights', <InsightsPage />)} />
                 <Route path="/settings" element={<SettingsPage />} />
                 <Route path="/search" element={<SearchPage />} />
+                <Route path="/billing/checkout" element={<CheckoutPage />} />
                 <Route
                   path="*"
                   element={
