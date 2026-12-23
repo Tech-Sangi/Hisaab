@@ -4072,10 +4072,12 @@ tbody tr:hover,
   padding-inline: 20px;
   border-color: var(--color-accent);
 }
+/* Hover darkens the lime and keeps the dark on-lime text. Mixing with --color-ink turned the button pale with
+   near-white text in dark mode, where ink is light. */
 .button:hover {
-  background: color-mix(in srgb, var(--color-accent) 85%, var(--color-ink));
-  border-color: color-mix(in srgb, var(--color-accent) 85%, var(--color-ink));
-  color: var(--color-ink);
+  background: color-mix(in srgb, var(--color-accent) 86%, #000);
+  border-color: color-mix(in srgb, var(--color-accent) 86%, #000);
+  color: var(--color-accent-ink);
 }
 .button.quiet {
   background: var(--color-cotton);
@@ -6153,6 +6155,126 @@ a.workspace span {
   font-size: 0.875rem;
   font-weight: 600;
   color: var(--color-forest);
+}
+/* Google sign-up, a page at a time. The left side lists the three steps, ticked off like lines in a ledger as
+   they are done; the card is wider so pairs of short fields sit side by side and each page fits on a laptop. */
+@media (min-width: 901px) {
+  .signin.wide {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 540px);
+  }
+}
+.welcome-steps {
+  list-style: none;
+  margin: 36px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.welcome-steps li {
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  gap: 14px;
+  align-items: start;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--color-rule);
+  color: var(--color-muted);
+}
+.welcome-steps strong {
+  display: block;
+  font-size: 1.0625rem;
+  font-weight: 650;
+}
+.welcome-steps small {
+  display: block;
+  font-size: 0.875rem;
+  margin-top: 2px;
+}
+.welcome-step-mark {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1.5px solid var(--color-rule-2);
+  font-weight: 700;
+  font-size: 0.875rem;
+}
+.welcome-steps li.current {
+  color: var(--color-ink);
+}
+.welcome-steps li.current .welcome-step-mark {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+.welcome-steps li.done .welcome-step-mark {
+  border-color: var(--color-forest);
+  color: var(--color-forest);
+}
+.welcome-count {
+  margin: 0 0 8px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+.welcome-bar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 24px;
+}
+.welcome-bar span {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--color-rule);
+}
+.welcome-bar span.on {
+  background: var(--color-forest);
+}
+.welcome-page[hidden] {
+  display: none;
+}
+.welcome-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 16px;
+}
+.welcome-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 12px;
+}
+.welcome-actions .button {
+  min-height: 50px;
+  font-size: 1rem;
+}
+.welcome-actions .button:last-child {
+  flex: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .welcome-page:not([hidden]) {
+    animation: welcome-page-in 240ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .welcome-bar span {
+    transition: background-color 240ms ease;
+  }
+}
+@keyframes welcome-page-in {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+@media (max-width: 900px) {
+  /* The card carries "Step 2 of 3" and the bar; the list would push the form below the fold. */
+  .signin.wide .welcome-steps {
+    display: none;
+  }
+}
+@media (max-width: 480px) {
+  .welcome-pair {
+    grid-template-columns: 1fr;
+  }
 }
 /* Google sign-up: opening cash and bank, set apart as the one money question on the page. */
 .welcome-opening {

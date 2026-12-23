@@ -35,14 +35,14 @@ export function Brand() {
 /* Signature: the double rule an accountant draws under a total once the books balance.
    It draws itself once per visit; moving between sign-in steps doesn't replay it. */
 let ruleDrawn = false;
-function AuthLayout({ children }: { children: ReactNode }) {
+function AuthLayout({ children, story, wide }: { children: ReactNode; story?: ReactNode; wide?: boolean }) {
   const [draw] = useState(() => {
     const first = !ruleDrawn;
     ruleDrawn = true;
     return first;
   });
   return (
-    <main className="signin">
+    <main className={`signin${wide ? ' wide' : ''}`}>
       <header className="signin-top">
         <Brand />
       </header>
@@ -54,9 +54,11 @@ function AuthLayout({ children }: { children: ReactNode }) {
         </h1>
         <span className={`balance-rule${draw ? ' draw' : ''}`} aria-hidden="true" />
         <p>Sales, stock and ledgers for Nepal’s businesses, kept in one set of books.</p>
-        <p lang="ne" className="signin-ne">
-          हरेक कारोबारको हिसाब।
-        </p>
+        {story ?? (
+          <p lang="ne" className="signin-ne">
+            हरेक कारोबारको हिसाब।
+          </p>
+        )}
       </section>
       <section className="signin-card" aria-labelledby="signin-title">
         {children}
@@ -501,6 +503,13 @@ const explain = (message: string) => ({
   onInput: (e: React.FormEvent<HTMLInputElement>) => e.currentTarget.setCustomValidity(''),
 });
 
+/* The setup, a page at a time: [title, what it asks]. Short pages, so nothing is below the fold on a laptop. */
+const WELCOME_STEPS: [string, string][] = [
+  ['Your business', 'Its name and yours'],
+  ['Tax and contact', 'PAN, VAT, phone and address, all optional'],
+  ['Money today', 'Cash and bank to start your books from'],
+];
+
 /* After "Continue with Google" with an email that has no company yet: set the business up. */
 export function Welcome() {
   const navigate = useNavigate();
@@ -512,9 +521,16 @@ export function Welcome() {
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const [step, setStep] = useState(0);
+  const heading = useHeadingFocus(String(step));
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    // Enter or Continue on steps 1 and 2 moves on; the browser has already checked the fields on show.
+    if (step < WELCOME_STEPS.length - 1) {
+      setStep(step + 1);
+      return;
+    }
     setBusy(true);
     setError(null);
     const form = new FormData(e.currentTarget);
@@ -568,69 +584,109 @@ export function Welcome() {
       </AuthLayout>
     );
 
+  const last = step === WELCOME_STEPS.length - 1;
   return (
-    <AuthLayout>
-      <h2 id="signin-title">Set up your business</h2>
-      <p className="signin-lede">
-        Signed in with Google as <strong>{pending.data.email}</strong>. Tell us about your business to open its books.
+    <AuthLayout
+      wide
+      story={
+        <ol className="welcome-steps" aria-label="Setting up your business">
+          {WELCOME_STEPS.map(([title, note], i) => (
+            <li key={title} className={i < step ? 'done' : i === step ? 'current' : undefined}>
+              <span className="welcome-step-mark" aria-hidden="true">
+                {i < step ? '✓' : i + 1}
+              </span>
+              <span>
+                <strong aria-current={i === step ? 'step' : undefined}>{title}</strong>
+                <small>{note}</small>
+              </span>
+            </li>
+          ))}
+        </ol>
+      }
+    >
+      <p className="welcome-count">
+        Step {step + 1} of {WELCOME_STEPS.length}
       </p>
+      <div className="welcome-bar" aria-hidden="true">
+        {WELCOME_STEPS.map((_, i) => (
+          <span key={i} className={i <= step ? 'on' : undefined} />
+        ))}
+      </div>
+      <h2 id="signin-title" ref={heading} tabIndex={-1}>
+        {WELCOME_STEPS[step][0]}
+      </h2>
+      {step === 0 && (
+        <p className="signin-lede">
+          Signed in with Google as <strong>{pending.data.email}</strong>. Three short steps and your books are open.
+        </p>
+      )}
+      {/* Every step stays in the form (hidden when not shown), so the last step sends all of it at once. */}
       <form onSubmit={submit}>
-        <Field
-          label="Business name"
-          name="company"
-          autoComplete="organization"
-          required
-          minLength={2}
-          maxLength={180}
-        />
-        <Field
-          label="Your name"
-          name="name"
-          autoComplete="name"
-          required
-          minLength={2}
-          maxLength={120}
-          defaultValue={pending.data.name}
-        />
-        <Field
-          label="PAN (optional)"
-          name="pan"
-          inputMode="numeric"
-          pattern="\d{9}"
-          maxLength={9}
-          {...explain('A PAN is 9 digits. Leave it empty to add it later.')}
-          hint="The 9-digit PAN printed on your bills. You can add it later in Settings."
-        />
-        <Field label="Phone (optional)" name="phone" type="tel" autoComplete="tel" maxLength={40} />
-        <Field label="Address (optional)" name="address" autoComplete="street-address" maxLength={300} />
-        <label className="check-row">
-          <input type="checkbox" name="vat_registered" />
-          This business is registered for VAT
-        </label>
-        <fieldset className="welcome-opening">
-          <legend>Money you have today</legend>
+        <div className="welcome-page" hidden={step !== 0}>
+          <Field
+            label="Business name"
+            name="company"
+            autoComplete="organization"
+            required
+            minLength={2}
+            maxLength={180}
+            hint="As it appears on your bills."
+          />
+          <Field
+            label="Your name"
+            name="name"
+            autoComplete="name"
+            required
+            minLength={2}
+            maxLength={120}
+            defaultValue={pending.data.name}
+          />
+        </div>
+        <div className="welcome-page" hidden={step !== 1}>
+          <p className="signin-help">All optional. You can fill these in later in Settings.</p>
+          <div className="welcome-pair">
+            <Field
+              label="PAN"
+              name="pan"
+              inputMode="numeric"
+              pattern="\d{9}"
+              maxLength={9}
+              {...explain('A PAN is 9 digits. Leave it empty to add it later.')}
+              hint="The 9 digits on your bills."
+            />
+            <Field label="Phone" name="phone" type="tel" autoComplete="tel" maxLength={40} />
+          </div>
+          <Field label="Address" name="address" autoComplete="street-address" maxLength={300} />
+          <label className="check-row">
+            <input type="checkbox" name="vat_registered" />
+            This business is registered for VAT
+          </label>
+        </div>
+        <div className="welcome-page" hidden={step !== 2}>
           <p className="signin-help">
             These become your opening balances. Leave them at 0 if you’d rather enter them later.
           </p>
-          <Field
-            label="Cash in hand (Rs)"
-            name="cash_opening"
-            inputMode="decimal"
-            pattern={MONEY}
-            defaultValue="0"
-            hint="For example 25000 or 1,00,000.50"
-            {...explain('Enter an amount in rupees, like 25000 or 1,00,000.50')}
-          />
-          <Field
-            label="Bank balance (Rs)"
-            name="bank_opening"
-            inputMode="decimal"
-            pattern={MONEY}
-            defaultValue="0"
-            hint="The total across your business bank accounts."
-            {...explain('Enter an amount in rupees, like 25000 or 1,00,000.50')}
-          />
-        </fieldset>
+          <div className="welcome-pair">
+            <Field
+              label="Cash in hand (Rs)"
+              name="cash_opening"
+              inputMode="decimal"
+              pattern={MONEY}
+              defaultValue="0"
+              hint="For example 25000 or 1,00,000.50"
+              {...explain('Enter an amount in rupees, like 25000 or 1,00,000.50')}
+            />
+            <Field
+              label="Bank balance (Rs)"
+              name="bank_opening"
+              inputMode="decimal"
+              pattern={MONEY}
+              defaultValue="0"
+              hint="All your business bank accounts together."
+              {...explain('Enter an amount in rupees, like 25000 or 1,00,000.50')}
+            />
+          </div>
+        </div>
         <ErrorNotice error={error} />
         {error instanceof ApiError && error.status === 409 && (
           <p className="signin-switch">
@@ -639,9 +695,16 @@ export function Welcome() {
             </Link>
           </p>
         )}
-        <Button type="submit" busy={busy}>
-          {busy ? 'Opening your books…' : 'Open my books'}
-        </Button>
+        <div className="welcome-actions">
+          {step > 0 && (
+            <button type="button" className="button quiet" onClick={() => setStep(step - 1)} disabled={busy}>
+              Back
+            </button>
+          )}
+          <Button type="submit" busy={busy}>
+            {last ? (busy ? 'Opening your books…' : 'Open my books') : 'Continue'}
+          </Button>
+        </div>
       </form>
     </AuthLayout>
   );
