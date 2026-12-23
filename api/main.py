@@ -165,7 +165,8 @@ def create_app(database_url=None, testing=False, registration_enabled=None, stat
         "pay_request": limit("pay_request", 6, 3600),  # payment requests a company starts in an hour
         "proof_tenant": limit("proof_tenant", 10, 3600),  # screenshots one company uploads in an hour
         "proof_ip": limit("proof_ip", 20, 3600),  # screenshots from one address in an hour
-        "totp": limit("totp", 5),  # wrong authenticator codes for one super admin
+        "totp": limit("totp", 5),  # authenticator code attempts for one super admin, cleared by a right one
+        "totp_day": limit("totp_day", 20, 86400),  # the same, per UTC day, so slow guessing also stops
     }
     challenge_on = settings.auth_challenge and not testing
     challenge_secret = settings.auth_challenge_secret or _secrets.token_hex(32)

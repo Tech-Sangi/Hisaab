@@ -92,6 +92,9 @@ def create_job(data: dict, db: DB, user: FIN, warehouse: WAREHOUSE):
     kind = data.get("kind")
     if kind not in {"insights", "pdf", "import"}:
         raise HTTPException(422, "Choose insights, pdf, or import")
+    # A read-only company reaches this route only so it can still print PDFs (deps.READ_ONLY_ALLOWED).
+    if kind != "pdf" and (reason := billing.read_only_reason(db, user.tenant_id)):
+        raise HTTPException(402, reason)
     if kind in ("insights", "import"):
         billing.require_feature(db, user.tenant_id, "insights" if kind == "insights" else "imports")
     if kind == "pdf":

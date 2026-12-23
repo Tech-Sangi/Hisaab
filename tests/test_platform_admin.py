@@ -92,6 +92,31 @@ def test_a_code_works_once_and_wrong_codes_are_limited(client):
         assert len(failed) == 5
 
 
+def test_every_code_attempt_is_counted_before_it_is_checked(client, monkeypatch):
+    """Parallel guesses queue on the admin row lock; each must already see the ones before it."""
+    secret, _ = make_admin(client)
+    user_id = client.get("/api/v1/me").json()["id"]
+    limits = client.app.state.limits
+    seen = []
+    real = totp.matching_step
+    monkeypatch.setattr(
+        totp, "matching_step", lambda *a, **k: seen.append(limits["totp"].count(user_id)) or real(*a, **k)
+    )
+    client.post("/api/v1/admin/step-up", json={"code": "000000"})
+    client.post("/api/v1/admin/step-up", json={"code": "000000"})
+    assert seen == [1, 2]
+
+
+def test_wrong_codes_are_capped_per_day(client):
+    secret, _ = make_admin(client)
+    user_id = client.get("/api/v1/me").json()["id"]
+    for _ in range(20):
+        client.app.state.limits["totp_day"].fail(user_id)
+    r = client.post("/api/v1/admin/step-up", json={"code": current_code(secret)})
+    assert r.status_code == 429 and "tomorrow" in r.json()["detail"]
+    assert int(r.headers["Retry-After"]) > 0
+
+
 def test_a_recovery_code_works_once(client):
     _, codes = make_admin(client)
     r = client.post("/api/v1/admin/step-up", json={"code": codes[0].upper()})

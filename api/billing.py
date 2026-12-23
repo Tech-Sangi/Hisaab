@@ -19,6 +19,7 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from fastapi import HTTPException
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 
 from . import models as m
 from .config import settings
@@ -164,7 +165,6 @@ def subscription(db, tenant_id, lock=False):
     row = db.scalar(query)
     if row is None:
         keep_free(db, db.get(m.Tenant, tenant_id))
-        db.flush()
         row = db.scalar(query)
     return row
 
@@ -172,8 +172,29 @@ def subscription(db, tenant_id, lock=False):
 def keep_free(db, tenant):
     """A company with no subscription row predates plans: every sign-up path (create_company) starts the
     trial itself. So it keeps working as before, complimentary with no end date, and never goes read-only
-    because plans arrived. Migration 016 does the same for every company that exists when it runs."""
-    db.add(m.Subscription(tenant_id=tenant.id, plan="complimentary", starts_at=now(), ends_at=None, updated_at=now()))
+    because plans arrived. Migration 016 does the same for every company that exists when it runs.
+    Two first requests can race here; the loser's insert fails inside its savepoint and it reads the
+    winner's row instead of returning a 500."""
+    try:
+        with db.begin_nested():
+            db.add(
+                m.Subscription(
+                    tenant_id=tenant.id, plan="complimentary", starts_at=now(), ends_at=None, updated_at=now()
+                )
+            )
+    except IntegrityError:
+        pass
+
+
+def read_only_reason(db, tenant_id):
+    """Why this company can't make changes right now, or None when it can."""
+    plan = entitlement(db, tenant_id)
+    if plan["status"] == "suspended":
+        return "This company's account is paused. Contact Tech Sangi to turn it back on."
+    if plan["status"] == "expired":
+        ended = nepal_date(plan["ends_at"])
+        return f"Your plan ended on {ended}. You can still view and export everything; renew to make changes."
+    return None
 
 
 def status_of(row, at=None):

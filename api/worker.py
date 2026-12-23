@@ -5,7 +5,7 @@ import logging
 import time
 from datetime import timedelta
 from sqlalchemy import select
-from . import models as m, imports, insights
+from . import billing, models as m, imports, insights
 from .config import settings
 from .accounting import owned, tenant_lock
 from .security import READ_COSTS
@@ -51,6 +51,9 @@ def run_one(factory):
                 elif job.kind == "import":
                     if user.role not in {"Owner", "Accountant"}:
                         raise ValueError("Import permission was revoked")
+                    # The plan may have ended or been paused since the job was queued.
+                    if billing.read_only_reason(db, job.tenant_id):
+                        raise ValueError("The company is read-only")
                     batch = imports.commit(db, user, job.payload["batch_id"], f"job-import-{job.id}")
                     job.result = {"batch_id": batch.id, "rows": len(batch.rows)}
                 job.status = "completed"

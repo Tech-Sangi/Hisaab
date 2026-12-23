@@ -55,14 +55,9 @@ def refuse_if_read_only(request: Request, db, user):
     path = request.url.path
     if any(p.match(path) for p in READ_ONLY_ALLOWED):
         return
-    plan = billing.entitlement(db, user.tenant_id)
-    if plan["status"] == "suspended":
-        raise HTTPException(402, "This company's account is paused. Contact Tech Sangi to turn it back on.")
-    if plan["status"] == "expired":
-        ended = billing.nepal_date(plan["ends_at"])
-        raise HTTPException(
-            402, f"Your plan ended on {ended}. You can still view and export everything; renew to make changes."
-        )
+    reason = billing.read_only_reason(db, user.tenant_id)
+    if reason:
+        raise HTTPException(402, reason)
 
 
 def current_user(request: Request, db: DB):

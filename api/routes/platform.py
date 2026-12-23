@@ -110,8 +110,20 @@ def admin_session(request: Request, db: DB, who=Depends(signed_in_admin)):
 @router.post("/api/v1/admin/step-up")
 def step_up(data: StepUp, request: Request, db: DB, who=Depends(signed_in_admin)):
     user, session_row = who
-    refuse_if_blocked(request, ("totp", user.id))
+    limits = request.app.state.limits
+    # Checked and counted while holding the admin row lock, so parallel guesses queue up behind each
+    # other and each one sees the attempts before it. Every attempt counts before the code is checked;
+    # a right code clears both counters.
     admin = db.scalar(select(m.PlatformAdmin).where(m.PlatformAdmin.user_id == user.id).with_for_update())
+    if limits["totp_day"].blocked(user.id):
+        raise HTTPException(
+            429,
+            "Too many wrong codes today. Try again tomorrow, or ask another super admin to reset your authenticator.",
+            headers={"Retry-After": str(limits["totp_day"].retry_after())},
+        )
+    refuse_if_blocked(request, ("totp", user.id))
+    limits["totp"].fail(user.id)
+    limits["totp_day"].fail(user.id)
     secret = billing.decrypt("totp", admin.totp_secret).decode()
     step = totp.matching_step(secret, data.code, admin.last_totp_step)
     method = "authenticator"
@@ -123,11 +135,11 @@ def step_up(data: StepUp, request: Request, db: DB, who=Depends(signed_in_admin)
             admin.recovery_hashes = [h for h in admin.recovery_hashes if h != hashed]
             method = "recovery code"
         else:
-            request.app.state.limits["totp"].fail(user.id)
             record(db, request, user, "admin.step_up_failed")
             db.commit()  # keep the failed attempt in the trail even though the request fails
             raise HTTPException(422, "That code didn't match. Enter the 6-digit code your authenticator shows now.")
-    request.app.state.limits["totp"].clear(user.id)
+    limits["totp"].clear(user.id)
+    limits["totp_day"].clear(user.id)
     session_row.admin_verified_at = billing.now()
     record(db, request, user, "admin.step_up", details={"method": method, "recovery_left": len(admin.recovery_hashes)})
     return {"verified": True, "recovery_left": len(admin.recovery_hashes)}

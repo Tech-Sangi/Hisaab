@@ -405,3 +405,38 @@ def test_a_company_without_a_subscription_row_is_kept_free(client):
         db.execute(delete(m.Subscription).where(m.Subscription.tenant_id == tenant_id(client)))
     plan = client.get("/api/v1/me").json()["plan"]
     assert plan["plan"] == "complimentary" and plan["read_only"] is False and plan["ends_at"] is None
+
+
+def test_a_read_only_company_cannot_import_through_a_background_job(client):
+    """/jobs stays open to read-only companies only for PDFs: no import or insights job may be queued, and an
+    import queued before the plan ended doesn't run either."""
+    from api.worker import run_one
+
+    preview = client.post("/api/v1/imports/preview", json={"kind": "products", "csv": "name\nRice"})
+    assert preview.status_code == 200, preview.text
+    batch_id = preview.json()["id"]
+    queued = client.post("/api/v1/jobs", json={"kind": "import", "batch_id": batch_id})
+    assert queued.status_code == 201, queued.text
+
+    expire(client, tenant_id(client))
+    refused = client.post("/api/v1/jobs", json={"kind": "import", "batch_id": batch_id})
+    assert refused.status_code == 402 and "renew" in refused.json()["detail"]
+    assert client.post("/api/v1/jobs", json={"kind": "insights"}).status_code == 402
+
+    factory = client.app.state.session_factory
+    assert run_one(factory)
+    with factory() as db:
+        assert db.get(m.Job, queued.json()["id"]).status == "failed"
+        assert db.scalars(select(m.Product).where(m.Product.tenant_id == tenant_id(client))).all() == []
+
+
+def test_two_first_requests_racing_to_keep_a_company_free_both_succeed(client):
+    tid = tenant_id(client)
+    with db_of(client).begin() as db:
+        db.execute(delete(m.Subscription).where(m.Subscription.tenant_id == tid))
+    with db_of(client).begin() as db:
+        billing.keep_free(db, db.get(m.Tenant, tid))  # the first request's insert
+        billing.keep_free(db, db.get(m.Tenant, tid))  # the second one loses and carries on
+        rows = db.scalars(select(m.Subscription).where(m.Subscription.tenant_id == tid)).all()
+        assert [r.plan for r in rows] == ["complimentary"]
+    assert client.get("/api/v1/me").status_code == 200
