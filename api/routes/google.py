@@ -17,19 +17,23 @@ import base64
 import hashlib
 import hmac
 import json
+import re
 import secrets
 import time
+from decimal import Decimal
 from urllib.parse import urlencode
 
 import httpx
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 
+from .. import accounting as a
 from .. import models as m
 from .. import schemas as s
 from ..admin import CompanyExists, create_company
+from ..calendar import today
 from ..config import settings
 from ..deps import DB
 from ..session import client_ip, refuse_if_blocked, start_session
@@ -43,6 +47,8 @@ STATE_COOKIE = "hisaab_google"
 STATE_SECONDS = 600
 APP_CODE_SECONDS = 120
 APP_REDIRECT = "hisaab://google"
+NEW_COOKIE = "hisaab_google_new"
+ONBOARD_SECONDS = 1800
 
 
 def enabled():
@@ -163,30 +169,39 @@ def google_start(request: Request, client: str = "", challenge: str = ""):
     return response
 
 
+def signup_open(request: Request):
+    """New companies from Google: where self sign-up is open, or GOOGLE_SIGNUP_ENABLED is set."""
+    return bool(request.app.state.registration_open or settings.google_signup_enabled)
+
+
 def person_for(db, request: Request, claims: dict):
-    """The Hisaab user for these Google claims, or a reason code why there is none."""
+    """The Hisaab user for these Google claims, or a reason code why there is none.
+    "new" means a verified email with no account where sign-up is open: it goes to onboarding."""
     email = str(claims.get("email", "")).strip().lower()
     if claims.get("email_verified") not in (True, "true") or not email:
         return None, "unverified"
     user = db.scalar(select(m.User).where(m.User.email == email))
     if user:
         return (user, None) if user.active else (None, "inactive")
-    if not request.app.state.registration_open:
-        return None, "no_account"
+    return None, ("new" if signup_open(request) else "no_account")
+
+
+def onboarding_ticket(claims: dict, app_challenge: str) -> str:
+    email = str(claims["email"]).strip().lower()
     name = (str(claims.get("name") or "").strip() or email.split("@")[0])[:120]
-    if len(name) < 2:
-        name = email[:120]
-    data = s.Register(
-        company=f"{name}'s business"[:180],
-        name=name,
-        email=email,
-        # Unusable: nobody knows it. "Forgot password" sets a real one if they want it.
-        password=secrets.token_urlsafe(48)[:64],
+    return sign(
+        {"use": "onboard", "email": email, "name": name, "app": app_challenge, "exp": time.time() + ONBOARD_SECONDS}
     )
-    try:
-        return create_company(db, data), None
-    except CompanyExists:
-        return None, "no_account"
+
+
+def read_ticket(ticket: str, verifier: str = ""):
+    saved = unsign(ticket)
+    if not saved or saved.get("use") != "onboard":
+        return None
+    # A phone's ticket is bound to that app's PKCE verifier; a browser's lives in an HttpOnly cookie.
+    if saved.get("app") and not hmac.compare_digest(challenge_of(verifier or "x"), saved["app"]):
+        return None
+    return saved
 
 
 @router.get("/api/v1/auth/google/callback")
@@ -216,6 +231,27 @@ def google_callback(request: Request, db: DB, state: str = "", code: str = "", e
         request.app.state.limits["ip"].fail(ip)
         return back_to_sign_in("failed", mobile)
     user, reason = person_for(db, request, claims)
+    if reason == "new":
+        ticket = onboarding_ticket(claims, saved.get("app", ""))
+        if mobile:
+            response = RedirectResponse(f"{APP_REDIRECT}?{urlencode({'onboard': ticket})}", status_code=303)
+        else:
+            response = HTMLResponse(
+                '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=/welcome">'
+                '<title>Set up your business</title><p><a href="/welcome">Set up your business</a></p>'
+            )
+            response.headers["Cache-Control"] = "no-store"
+            response.set_cookie(
+                NEW_COOKIE,
+                ticket,
+                max_age=ONBOARD_SECONDS,
+                httponly=True,
+                secure=settings.cookie_secure and not request.app.state.testing,
+                samesite="strict",
+                path="/api/v1/auth/google",
+            )
+        response.delete_cookie(STATE_COOKIE, path="/api/v1/auth/google")
+        return response
     if not user:
         request.app.state.limits["ip"].fail(ip)
         return back_to_sign_in(reason, mobile)
@@ -253,4 +289,97 @@ def google_exchange(data: AppExchange, request: Request, response: Response, db:
     user = db.get(m.User, saved.get("user"))
     if not user or not user.active:
         raise HTTPException(401, "This Google sign-in has expired. Try again.")
+    return start_session(request, response, db, user)
+
+
+@router.get("/api/v1/auth/google/pending")
+def google_pending(request: Request):
+    """Who is setting up a business after Google sign-in in this browser, for the onboarding page."""
+    saved = read_ticket(request.cookies.get(NEW_COOKIE, ""))
+    if not saved or saved.get("app"):
+        raise HTTPException(404, "Start again with Continue with Google.")
+    return {"email": saved["email"], "name": saved["name"]}
+
+
+MONEY = re.compile(r"^\d{1,12}(\.\d{1,2})?$")
+
+
+class OnboardIn(BaseModel):
+    company: str = Field(min_length=2, max_length=180)
+    name: str = Field(min_length=2, max_length=120)
+    pan: str = Field(default="", max_length=20)
+    phone: str = Field(default="", max_length=40)
+    address: str = Field(default="", max_length=300)
+    vat_registered: bool = False
+    cash_opening: str = Field(default="0", max_length=24)
+    bank_opening: str = Field(default="0", max_length=24)
+    # The phone app sends its ticket and PKCE verifier; the browser's ticket is in its cookie.
+    ticket: str = Field(default="", max_length=2000)
+    verifier: str = Field(default="", max_length=128)
+
+    @field_validator("pan")
+    @classmethod
+    def nine_digits(cls, value: str) -> str:
+        value = value.strip()
+        if value and not (len(value) == 9 and value.isascii() and value.isdigit()):
+            raise ValueError("a PAN is 9 digits; leave it empty to add it later")
+        return value
+
+    @field_validator("cash_opening", "bank_opening")
+    @classmethod
+    def amount(cls, value: str) -> str:
+        # People write 1,00,000 or 100,000; the commas carry no meaning here.
+        value = value.strip().replace(",", "") or "0"
+        if not MONEY.match(value):
+            raise ValueError("enter an amount in rupees, like 25000 or 25000.50")
+        return value
+
+
+@router.post("/api/v1/auth/google/onboard", status_code=201)
+def google_onboard(data: OnboardIn, request: Request, response: Response, db: DB):
+    """Create the company for a Google-verified email, with its details and opening cash and bank."""
+    ip = client_ip(request)
+    refuse_if_blocked(request, ("register", ip))
+    saved = read_ticket(data.ticket or request.cookies.get(NEW_COOKIE, ""), data.verifier)
+    if not saved or not signup_open(request):
+        request.app.state.limits["register"].fail(ip)
+        raise HTTPException(401, "This Google sign-in has expired. Start again with Continue with Google.")
+    request.app.state.limits["register"].fail(ip)  # every company created counts, as with register
+    try:
+        user = create_company(
+            db,
+            s.Register(
+                company=data.company.strip(),
+                name=data.name.strip(),
+                email=saved["email"],
+                # Unusable: nobody knows it. "Forgot password" sets a real one if they want it.
+                password=secrets.token_urlsafe(48)[:64],
+            ),
+        )
+    except CompanyExists:
+        raise HTTPException(409, "This Google account already has a Hisaab company. Sign in instead.")
+    tenant = db.get(m.Tenant, user.tenant_id)
+    tenant.pan, tenant.phone, tenant.address = data.pan, data.phone.strip(), data.address.strip()
+    tenant.email, tenant.vat_registered = saved["email"], data.vat_registered
+    cash, bank = Decimal(data.cash_opening), Decimal(data.bank_opening)
+    if cash or bank:
+        entries = [{"account": "1000", "debit": str(cash), "credit": "0"}] if cash else []
+        entries += [{"account": "1010", "debit": str(bank), "credit": "0"}] if bank else []
+        entries.append({"account": "3000", "debit": "0", "credit": str(cash + bank)})
+        doc = a.create_document(
+            db,
+            user,
+            s.DocumentIn.model_validate(
+                {
+                    "kind": "opening_balance",
+                    "date": today().isoformat(),
+                    "warehouse_id": a.first_warehouse(db, user.tenant_id),
+                    "entries": entries,
+                    "notes": "Opening cash and bank, entered at sign-up",
+                }
+            ),
+        )
+        a.post_document(db, user, doc.id, f"onboard-{user.id}")
+    a.audit(db, user, "company.onboarded", tenant.id, {"via": "google"})
+    response.delete_cookie(NEW_COOKIE, path="/api/v1/auth/google")
     return start_session(request, response, db, user)

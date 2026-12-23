@@ -74,6 +74,9 @@ class Settings(BaseSettings):
     # authorised redirect URI is APP_URL + /api/v1/auth/google/callback. Unset = no Google button.
     google_client_id: str = ""
     google_client_secret: str = ""
+    # Let a Google-verified email with no account set up a new company, even where password
+    # sign-up is closed. Off by default: the live site creates accounts by invitation.
+    google_signup_enabled: bool = False
 
     @field_validator("*", mode="before")
     @classmethod

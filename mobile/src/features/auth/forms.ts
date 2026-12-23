@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import * as Haptics from 'expo-haptics';
 import { useQuery } from '@tanstack/react-query';
+import { router } from 'expo-router';
 import { api, ApiError, type AuthOptions } from '../../lib/api';
 import { prepareHumanCheck } from '../../lib/humancheck';
 import { useSession } from '../../lib/session';
@@ -39,7 +40,7 @@ export function useSignInForm() {
   const [googleBusy, setGoogleBusy] = useState(false);
   async function google() {
     setGoogleBusy(true); setError(null);
-    try { await signInWithGoogle(); }
+    try { if ((await signInWithGoogle()) === 'new') router.push('/google-welcome'); }
     catch (e) { fail(e); }
     finally { setGoogleBusy(false); }
   }
@@ -81,4 +82,41 @@ export function useSignUpForm() {
     catch (e) { setBusy(false); setError(e); setFailures(n => n + 1); buzz(); }
   }
   return { form, set, problems, errorFor, check, busy, error, failures, submit };
+}
+
+const MONEY = /^\d{1,12}(\.\d{1,2})?$/;
+
+/* After Google sign-in with an email that has no company yet: the business's details and opening cash and bank. */
+export function useGoogleWelcomeForm() {
+  const { googleSignup, finishGoogleSignup, t } = useSession();
+  const [form, setForm] = useState({ company: '', name: googleSignup?.name ?? '', pan: '', phone: '', address: '', cash_opening: '', bank_opening: '' });
+  const [vat, setVat] = useState(false);
+  const [shown, setShown] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const [failures, setFailures] = useState(0);
+  const set = (k: keyof typeof form) => (v: string) => setForm(f => ({ ...f, [k]: v }));
+  const money = (v: string) => (v.trim() && !MONEY.test(v.trim().replace(/,/g, '')) ? t('Enter an amount like 25000 or 25000.50.', '25000 वा 25000.50 जस्तो रकम लेख्नुहोस्।') : '');
+  const problems = {
+    company: form.company.trim().length < 2 ? t('Enter your business name.', 'व्यवसायको नाम लेख्नुहोस्।') : '',
+    name: form.name.trim().length < 2 ? t('Enter your name.', 'आफ्नो नाम लेख्नुहोस्।') : '',
+    pan: form.pan.trim() && !/^\d{9}$/.test(form.pan.trim()) ? t('A PAN has 9 digits.', 'PAN मा ९ अंक हुन्छ।') : '',
+    cash_opening: money(form.cash_opening),
+    bank_opening: money(form.bank_opening),
+  };
+  const errorFor = (k: keyof typeof problems) => (shown ? problems[k] : '');
+
+  async function submit() {
+    setShown(true);
+    if (Object.values(problems).some(Boolean)) { setFailures(n => n + 1); buzz(); return; }
+    setBusy(true); setError(null);
+    const amount = (v: string) => v.trim().replace(/,/g, '') || '0';
+    try {
+      await finishGoogleSignup({
+        company: form.company.trim(), name: form.name.trim(), pan: form.pan.trim(), phone: form.phone.trim(), address: form.address.trim(),
+        vat_registered: vat, cash_opening: amount(form.cash_opening), bank_opening: amount(form.bank_opening),
+      });
+    } catch (e) { setBusy(false); setError(e); setFailures(n => n + 1); buzz(); }
+  }
+  return { email: googleSignup?.email ?? '', ready: !!googleSignup, form, set, vat, setVat, errorFor, busy, error, failures, submit };
 }

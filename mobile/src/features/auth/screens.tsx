@@ -5,10 +5,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronLeft } from 'lucide-react-native';
 import { API_URL } from '../../lib/api';
 import { useSession } from '../../lib/session';
-import { Button, ErrorNotice, Field, Notice, PasswordField, Txt, type InputRef } from '../../ui/kit';
+import { Button, ErrorNotice, Field, Notice, PasswordField, SwitchRow, Txt, type InputRef } from '../../ui/kit';
 import { Logo } from '../../ui/Logo';
 import { space } from '../../ui/theme';
-import { useAuthOptions, useSignInForm, useSignUpForm, type SignUpKey } from './forms';
+import { useAuthOptions, useGoogleWelcomeForm, useSignInForm, useSignUpForm, type SignUpKey } from './forms';
 import { LanguagePill, useReveal, useShake, useStagger } from './motion';
 
 /*
@@ -148,6 +148,43 @@ export function SignUp() {
           <Txt size="small" color={colors.muted}>{t('Creating an account means you accept how Hisaab handles your data, set out in the privacy policy.', 'खाता बनाउँदा Hisaab ले तपाईंको डेटा कसरी राख्छ भन्ने गोपनीयता नीति स्वीकार गर्नुहुन्छ।')}</Txt>
         </>}
       </Animated.View>
+    </Animated.View>
+  </Page>;
+}
+
+/* A Google email with no company yet: one page that opens the books, with today's cash and bank as opening balances. */
+export function GoogleWelcome() {
+  const { t, colors } = useSession();
+  const f = useGoogleWelcomeForm();
+  const shake = useShake(f.failures);
+  if (!f.ready) {
+    return <Page onBack={toSignIn}>
+      <Txt size="display" weight="heavy" accessibilityRole="header">{t('Start again with Google', 'Google बाट फेरि सुरु गर्नुहोस्')}</Txt>
+      <Txt color={colors.muted}>{t('Setting up a business needs a fresh Google sign-in. Go back and tap Continue with Google.', 'व्यवसाय खोल्न नयाँ Google साइन इन चाहिन्छ। पछाडि गएर Google बाट जारी राख्नुहोस् थिच्नुहोस्।')}</Txt>
+      <Button onPress={() => toSignIn()} title={t('Back to sign in', 'साइन इनमा फर्कनुहोस्')}/>
+    </Page>;
+  }
+  return <Page onBack={toSignIn} footer={<View style={{ gap: space.md }}>
+    <ErrorNotice error={f.error}/>
+    <Button title={f.busy ? t('Opening your books…', 'खाता खोल्दै…') : t('Open my books', 'मेरो खाता खोल्नुहोस्')} busy={f.busy} onPress={f.submit}/>
+  </View>}>
+    <View style={{ gap: space.sm }}>
+      <Txt size="display" weight="heavy" accessibilityRole="header">{t('Set up your business', 'आफ्नो व्यवसाय खोल्नुहोस्')}</Txt>
+      <Txt color={colors.muted}>{t(`Signed in with Google as ${f.email}.`, `Google बाट ${f.email} को रूपमा साइन इन।`)}</Txt>
+    </View>
+    <Animated.View style={[{ gap: space.lg }, shake]}>
+      <Field label={t('Business name', 'व्यवसायको नाम')} value={f.form.company} onChangeText={f.set('company')} autoCapitalize="words" error={f.errorFor('company')} maxLength={180}/>
+      <Field label={t('Your name', 'तपाईंको नाम')} value={f.form.name} onChangeText={f.set('name')} autoCapitalize="words" autoComplete="name" error={f.errorFor('name')} maxLength={120}/>
+      <Field label={t('PAN (optional)', 'PAN (ऐच्छिक)')} value={f.form.pan} onChangeText={f.set('pan')} keyboardType="number-pad" maxLength={9} error={f.errorFor('pan')} hint={t('The 9-digit PAN on your bills.', 'बिलमा भएको ९ अंकको PAN।')}/>
+      <Field label={t('Phone (optional)', 'फोन (ऐच्छिक)')} value={f.form.phone} onChangeText={f.set('phone')} keyboardType="phone-pad" autoComplete="tel" maxLength={40}/>
+      <Field label={t('Address (optional)', 'ठेगाना (ऐच्छिक)')} value={f.form.address} onChangeText={f.set('address')} maxLength={300}/>
+      <SwitchRow label={t('Registered for VAT', 'VAT मा दर्ता')} value={f.vat} onChange={f.setVat}/>
+      <View style={{ gap: space.xs }}>
+        <Txt weight="bold">{t('Money you have today', 'आज भएको रकम')}</Txt>
+        <Txt size="small" color={colors.muted}>{t('These become your opening balances. Leave them empty to enter later.', 'यी सुरुको मौज्दात हुन्छन्। पछि लेख्न खाली छोड्नुहोस्।')}</Txt>
+      </View>
+      <Field label={t('Cash in hand (Rs)', 'हातमा नगद (रु)')} value={f.form.cash_opening} onChangeText={f.set('cash_opening')} keyboardType="decimal-pad" placeholder="0" error={f.errorFor('cash_opening')} maxLength={16}/>
+      <Field label={t('Bank balance (Rs)', 'बैंक मौज्दात (रु)')} value={f.form.bank_opening} onChangeText={f.set('bank_opening')} keyboardType="decimal-pad" placeholder="0" error={f.errorFor('bank_opening')} maxLength={16}/>
     </Animated.View>
   </Page>;
 }

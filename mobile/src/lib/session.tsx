@@ -12,14 +12,31 @@ import { dark, light, type Palette } from '../ui/theme';
 export type Language = 'en' | 'ne';
 export type Calendar = 'ad' | 'bs';
 export type ThemeChoice = 'light' | 'dark' | 'system';
+export type GoogleSignup = { ticket: string; verifier: string; email: string; name: string };
+export type GoogleDetails = { company: string; name: string; pan: string; phone: string; address: string; vat_registered: boolean; cash_opening: string; bank_opening: string };
+
+/* The server signs the ticket; the app only reads its email and name to show them. */
+function ticketPerson(ticket: string): { email: string; name: string } {
+  try {
+    const body = ticket.split('.')[0].replace(/-/g, '+').replace(/_/g, '/');
+    const bytes = Uint8Array.from(atob(body + '='.repeat((4 - (body.length % 4)) % 4)), c => c.charCodeAt(0));
+    const data = JSON.parse(new TextDecoder().decode(bytes));
+    return { email: String(data.email ?? ''), name: String(data.name ?? '') };
+  } catch {
+    return { email: '', name: '' };
+  }
+}
 
 type Session = {
   status: 'starting' | 'signed-out' | 'signed-in';
   me: Me | null;
   expired: boolean;
   signIn: (email: string, password: string) => Promise<void>;
-  /* Opens Google in an in-app browser. Resolves false when the person closes it without signing in. */
-  signInWithGoogle: () => Promise<boolean>;
+  /* Opens Google in an in-app browser. Resolves false when the person closes it without signing in, and
+     'new' when the Google email has no company yet: googleSignup then holds what onboarding needs. */
+  signInWithGoogle: () => Promise<boolean | 'new'>;
+  googleSignup: GoogleSignup | null;
+  finishGoogleSignup: (details: GoogleDetails) => Promise<void>;
   register: (data: { company: string; name: string; email: string; password: string }) => Promise<void>;
   /* True right after this phone created a company, until the welcome screen is dismissed. */
   fresh: boolean; clearFresh: () => void;
@@ -42,6 +59,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [hasToken, setHasToken] = useState(false);
   const [expired, setExpired] = useState(false);
   const [fresh, setFresh] = useState(false);
+  const [googleSignup, setGoogleSignup] = useState<GoogleSignup | null>(null);
   const [language, setLanguageState] = useState<Language>('en');
   const [calendar, setCalendarState] = useState<Calendar>('ad');
   const [themeChoice, setThemeState] = useState<ThemeChoice>('system');
@@ -115,9 +133,22 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const query = new URLSearchParams(result.url.split('?')[1] || '');
     const reason = query.get('error');
     if (reason) throw new ApiError(401, googleProblem(reason));
+    const ticket = query.get('onboard');
+    if (ticket) {
+      setGoogleSignup({ ticket, verifier, ...ticketPerson(ticket) });
+      return 'new' as const;
+    }
     await begin(await send<Me>('/auth/google/exchange', { code: query.get('code') || '', verifier }));
     return true;
   }, [begin]);
+  const finishGoogleSignup = useCallback(async (details: GoogleDetails) => {
+    if (!googleSignup) throw new ApiError(401, 'This Google sign-in has expired. Start again with Continue with Google.');
+    setFresh(true);
+    try {
+      await begin(await send<Me>('/auth/google/onboard', { ...details, ticket: googleSignup.ticket, verifier: googleSignup.verifier }));
+      setGoogleSignup(null);
+    } catch (e) { setFresh(false); throw e; }
+  }, [begin, googleSignup]);
   const register = useCallback(async (data: { company: string; name: string; email: string; password: string }) => {
     const proof = await humanProof();
     setFresh(true);
@@ -131,14 +162,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const scheme: 'light' | 'dark' = themeChoice === 'system' ? (device === 'dark' ? 'dark' : 'light') : themeChoice;
   const value = useMemo<Session>(() => ({
     status: !ready || (hasToken && meQuery.isPending) ? 'starting' : me ? 'signed-in' : 'signed-out',
-    me, expired, signIn, signInWithGoogle, register, fresh, clearFresh: () => setFresh(false), signOut, forget: () => endLocal(false),
+    me, expired, signIn, signInWithGoogle, googleSignup, finishGoogleSignup, register, fresh, clearFresh: () => setFresh(false), signOut, forget: () => endLocal(false),
     language, setLanguage: v => { setLanguageState(v); setPref('language', v); },
     calendar, setCalendar: v => { setCalendarState(v); setPref('calendar', v); },
     themeChoice, setTheme: v => { setThemeState(v); setPref('theme', v); },
     colors: scheme === 'dark' ? dark : light, scheme,
     warehouse, setWarehouse,
     t: (en, ne) => language === 'ne' && ne ? ne : en,
-  }), [ready, hasToken, meQuery.isPending, me, expired, signIn, signInWithGoogle, register, fresh, signOut, endLocal, language, calendar, themeChoice, scheme, warehouse, setWarehouse]);
+  }), [ready, hasToken, meQuery.isPending, me, expired, signIn, signInWithGoogle, googleSignup, finishGoogleSignup, register, fresh, signOut, endLocal, language, calendar, themeChoice, scheme, warehouse, setWarehouse]);
   // A start-up failure that isn't "signed out" (no connection) is shown by the root layout from meQuery.
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

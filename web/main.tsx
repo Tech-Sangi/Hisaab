@@ -12,7 +12,7 @@ import './style.css';
 import './site.css';
 import './landing.css';
 import { pages } from './shell/routes';
-import { ResetPassword, SignIn } from './shell/auth';
+import { ResetPassword, SignIn, Welcome } from './shell/auth';
 import { Shell } from './shell/Shell';
 import { client } from './shell/queryClient';
 
@@ -97,6 +97,9 @@ function App() {
     return () => clearTimeout(id);
   }, [path]);
   if (resetting) return <ResetPassword />;
+  // Google sign-up: a new business fills in its details here, before it has a session.
+  if (path === '/welcome' && !session.data) return session.isPending && hinted() ? <Splash /> : <Welcome />;
+  if (path === '/welcome') return <Navigate to="/" replace />;
   if (expired) return <SignIn expired />;
   // Public pages never wait for the session. "/" becomes the dashboard once a signed-in session is confirmed.
   if (isPublic(path) && path !== '/') return <PublicSite signedIn={!!session.data} />;

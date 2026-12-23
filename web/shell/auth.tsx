@@ -491,3 +491,158 @@ function PasswordField({
     </div>
   );
 }
+
+type Pending = { email: string; name: string };
+// Commas allowed: people write 1,00,000. The server strips them.
+const MONEY = '^[\\d,]{1,16}(\\.\\d{1,2})?$';
+/* Replaces the browser's vague "match the requested format" with what to type instead. */
+const explain = (message: string) => ({
+  onInvalid: (e: React.FormEvent<HTMLInputElement>) => e.currentTarget.setCustomValidity(message),
+  onInput: (e: React.FormEvent<HTMLInputElement>) => e.currentTarget.setCustomValidity(''),
+});
+
+/* After "Continue with Google" with an email that has no company yet: set the business up. */
+export function Welcome() {
+  const navigate = useNavigate();
+  const pending = useQuery({
+    queryKey: ['google-pending'],
+    queryFn: () => api<Pending>('/auth/google/pending'),
+    retry: false,
+    staleTime: Infinity,
+  });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    const form = new FormData(e.currentTarget);
+    const text = (key: string) => String(form.get(key) ?? '').trim();
+    try {
+      const me = await send<Me>('/auth/google/onboard', {
+        company: text('company'),
+        name: text('name'),
+        pan: text('pan'),
+        phone: text('phone'),
+        address: text('address'),
+        vat_registered: form.get('vat_registered') === 'on',
+        cash_opening: text('cash_opening') || '0',
+        bank_opening: text('bank_opening') || '0',
+      });
+      client.removeQueries({ predicate: query => query.queryKey[0] !== 'me' });
+      client.setQueryData(['me'], me);
+      window.dispatchEvent(new Event('hisaab:signed-in'));
+      navigate('/', { replace: true });
+    } catch (failure) {
+      setError(failure);
+      setBusy(false);
+    }
+  }
+
+  if (pending.isPending)
+    return (
+      <AuthLayout>
+        <h2 id="signin-title">Setting up your business</h2>
+        <p className="signin-lede">Checking your Google sign-in…</p>
+      </AuthLayout>
+    );
+
+  if (pending.isError)
+    return (
+      <AuthLayout>
+        <h2 id="signin-title">This sign-up link has expired</h2>
+        <p className="signin-lede">
+          Setting up a business needs a fresh Google sign-in, and each one lasts 30 minutes. Start again to continue.
+        </p>
+        <a className="button" href="/api/v1/auth/google/start">
+          <GoogleMark />
+          Continue with Google
+        </a>
+        <p className="signin-switch">
+          Already have a workspace?{' '}
+          <Link className="text-button" to="/login">
+            Sign in
+          </Link>
+        </p>
+      </AuthLayout>
+    );
+
+  return (
+    <AuthLayout>
+      <h2 id="signin-title">Set up your business</h2>
+      <p className="signin-lede">
+        Signed in with Google as <strong>{pending.data.email}</strong>. Tell us about your business to open its books.
+      </p>
+      <form onSubmit={submit}>
+        <Field
+          label="Business name"
+          name="company"
+          autoComplete="organization"
+          required
+          minLength={2}
+          maxLength={180}
+        />
+        <Field
+          label="Your name"
+          name="name"
+          autoComplete="name"
+          required
+          minLength={2}
+          maxLength={120}
+          defaultValue={pending.data.name}
+        />
+        <Field
+          label="PAN (optional)"
+          name="pan"
+          inputMode="numeric"
+          pattern="\d{9}"
+          maxLength={9}
+          {...explain('A PAN is 9 digits. Leave it empty to add it later.')}
+          hint="The 9-digit PAN printed on your bills. You can add it later in Settings."
+        />
+        <Field label="Phone (optional)" name="phone" type="tel" autoComplete="tel" maxLength={40} />
+        <Field label="Address (optional)" name="address" autoComplete="street-address" maxLength={300} />
+        <label className="check-row">
+          <input type="checkbox" name="vat_registered" />
+          This business is registered for VAT
+        </label>
+        <fieldset className="welcome-opening">
+          <legend>Money you have today</legend>
+          <p className="signin-help">
+            These become your opening balances. Leave them at 0 if you’d rather enter them later.
+          </p>
+          <Field
+            label="Cash in hand (Rs)"
+            name="cash_opening"
+            inputMode="decimal"
+            pattern={MONEY}
+            defaultValue="0"
+            hint="For example 25000 or 1,00,000.50"
+            {...explain('Enter an amount in rupees, like 25000 or 1,00,000.50')}
+          />
+          <Field
+            label="Bank balance (Rs)"
+            name="bank_opening"
+            inputMode="decimal"
+            pattern={MONEY}
+            defaultValue="0"
+            hint="The total across your business bank accounts."
+            {...explain('Enter an amount in rupees, like 25000 or 1,00,000.50')}
+          />
+        </fieldset>
+        <ErrorNotice error={error} />
+        {error instanceof ApiError && error.status === 409 && (
+          <p className="signin-switch">
+            <Link className="text-button" to="/login">
+              Go to sign in
+            </Link>
+          </p>
+        )}
+        <Button type="submit" busy={busy}>
+          {busy ? 'Opening your books…' : 'Open my books'}
+        </Button>
+      </form>
+    </AuthLayout>
+  );
+}

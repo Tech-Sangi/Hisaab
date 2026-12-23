@@ -6012,6 +6012,14 @@ a.workspace span {
 }
 .signin-top .brand {
   font-size: 1.75rem;
+  min-height: 44px;
+}
+/* Tap targets on the sign-in card reach 44px without changing how the text sits. */
+.signin-forgot .text-button,
+.signin-switch .text-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }
 .signin-story {
   grid-area: story;
@@ -6146,6 +6154,30 @@ a.workspace span {
   font-weight: 600;
   color: var(--color-forest);
 }
+/* Google sign-up: opening cash and bank, set apart as the one money question on the page. */
+.welcome-opening {
+  margin: 8px 0 20px;
+  padding: 16px 16px 0;
+  border: 1px solid var(--color-rule);
+  border-radius: 8px;
+}
+.welcome-opening legend {
+  padding: 0 6px;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.welcome-opening .signin-help {
+  margin: 0 0 16px;
+}
+.signin-card > .check-row {
+  margin-bottom: 20px;
+}
+.signin-card form > .check-row {
+  display: flex;
+  gap: 10px;
+  min-height: 44px;
+  margin-bottom: 12px;
+}
 .signin-help {
   margin: -8px 0 24px;
   font-size: 0.875rem;
@@ -6196,7 +6228,6 @@ a.workspace span {
 .signin-switch .text-button {
   color: var(--color-forest);
   font-weight: 600;
-  min-height: 24px;
 }
 .signin-foot {
   grid-area: foot;
