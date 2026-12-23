@@ -1,4 +1,4 @@
-import { View } from 'react-native';
+import { Alert, View } from 'react-native';
 import { router } from 'expo-router';
 import { CalendarClock, Printer } from 'lucide-react-native';
 import type { Doc } from '../../lib/api';
@@ -50,6 +50,15 @@ export function JobCard({ doc, nameOf, canMove, moving, sharing, onMove, onDate,
       {canMove && <Button small variant="ghost" title={doc.delivery_date ? t('Change date', 'मिति बदल्नुहोस्') : t('Set date', 'मिति राख्नुहोस्')} onPress={onDate}/>}
       <Button small variant="ghost" title={t('Job ticket', 'काम टिकट')} busy={sharing} onPress={onTicket} accessibilityLabel={t(`Share job ticket for ${number}`, `${number} को काम टिकट पठाउनुहोस्`)}
         icon={sharing ? undefined : <Printer size={16} color={colors.link}/>}/>
+      {doc.kind === 'quotation' && !doc.converted_to && stage !== 'cancelled' && (me.document_kinds as string[]).includes('sale') &&
+        <Button small variant="ghost" title={t('Turn into an invoice', 'बीजकमा बदल्नुहोस्')} onPress={() => router.push({ pathname: '/new/[kind]', params: { kind: 'sale', quote: doc.id } })}/>}
+      {doc.kind === 'quotation' && !doc.converted_to && stage !== 'cancelled' && (me.document_kinds as string[]).includes('receipt') &&
+        <Button small variant="ghost" title={Number(doc.advance_paid) > 0 ? t(`Take more advance (${npr(doc.advance_paid)} paid)`, `थप अग्रिम (${npr(doc.advance_paid)} लिइसकेको)`) : t('Take an advance', 'अग्रिम लिनुहोस्')}
+          onPress={() => router.push({ pathname: '/new/[kind]', params: { kind: 'receipt', advance: doc.id } })}/>}
+      {canMove && (stage === 'cancelled' || stage === 'delivered'
+        ? <Button small variant="ghost" title={t('Reopen job', 'काम फेरि खोल्नुहोस्')} busy={moving} onPress={() => onMove('received')}/>
+        : <Button small variant="ghost" title={t('Cancel job', 'काम रद्द')} onPress={() => Alert.alert(t('Cancel this job?', 'यो काम रद्द गर्ने?'), t('The invoice itself is not changed. You can reopen the job later.', 'बीजक परिवर्तन हुँदैन। पछि फेरि खोल्न सकिन्छ।'),
+            [{ text: t('Keep it', 'राख्नुहोस्'), style: 'cancel' }, { text: t('Cancel job', 'काम रद्द'), style: 'destructive', onPress: () => onMove('cancelled') }])}/>)}
     </View>
   </Card>;
 }

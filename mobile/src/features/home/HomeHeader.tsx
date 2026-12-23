@@ -4,13 +4,12 @@ import { router } from 'expo-router';
 import { Bell, Check, Warehouse } from 'lucide-react-native';
 import { useApp } from '../../lib/session';
 import { Header, IconButton, Sheet, Txt, useDateLabel } from '../../ui/kit';
-import { NewEntryButton } from '../../ui/nav';
 import { space } from '../../ui/theme';
 import { useNotices } from './notices';
 
 /*
  * Home's navigation bar: a large "Today" title that tucks into the bar on scroll, with the warehouse switch
- * (Owner/Accountant with several), reminders and + in the toolbar. The company and date sit at the top of the
+ * (Owner/Accountant with several), and reminders in the toolbar (+ lives on the floating tab bar). The company and date sit at the top of the
  * hero card (useHomeLine), because Apple's guidance is to keep titles short and not to title a view with a name.
  */
 export function HomeHeader() {
@@ -28,7 +27,6 @@ export function HomeHeader() {
         <Warehouse size={22} color={colors.link} strokeWidth={warehouse ? 2.6 : 2}/>
       </IconButton>}
       <IconButton label={bellLabel} badge={items.length} onPress={() => router.push('/notifications')}><Bell size={22} color={colors.link}/></IconButton>
-      <NewEntryButton/>
     </>}/>
     {canPick && <Sheet visible={picking} onClose={() => setPicking(false)} title={t('Show figures for', 'कुन गोदामको हिसाब हेर्ने')}>
       <View style={{ paddingBottom: space.sm }}>

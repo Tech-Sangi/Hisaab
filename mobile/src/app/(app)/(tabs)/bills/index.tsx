@@ -6,16 +6,16 @@ import { Search } from 'lucide-react-native';
 import { api, withWarehouse, type Doc } from '../../../../lib/api';
 import { useApp, useSession } from '../../../../lib/session';
 import { docState, isFinance, kindLabel, purchaseKinds, salesKinds } from '../../../../lib/kinds';
-import { npr } from '../../../../lib/format';
+import { daysBetween, npr } from '../../../../lib/format';
 import { Button, Chip, ChipRow, Empty, ErrorNotice, Header, IconButton, Screen, SearchBox, Segmented, Skeleton, StatTile, Txt, useDebounced } from '../../../../ui/kit';
 import { DayBook } from '../../../../ui/docs';
-import { NewEntryButton } from '../../../../ui/nav';
 import { space } from '../../../../ui/theme';
 import { OutboxBanner } from '../../../../features/outbox/OutboxBanner';
 
 type Side = 'sales' | 'purchases';
 type Filter = 'all' | 'due' | 'overdue' | 'draft' | string;
 const PAGE = 100;
+const LATE = { late1: ['1–30 days late', '१–३० दिन ढिलो'], late30: ['31–60 days late', '३१–६० दिन ढिलो'], late60: ['Over 60 days late', '६० दिनभन्दा ढिलो'] } as const;
 
 /* Every bill in one day book: sales on one side, purchases on the other, with the money still owed on top. */
 export default function Bills() {
@@ -46,15 +46,18 @@ export default function Bills() {
   });
   const all = useMemo(() => query.data?.pages.flat() ?? [], [query.data]);
 
+  // How late an overdue bill is, in the website's age groups.
+  const bucketOf = (d: Doc) => { const days = d.due_date ? daysBetween(d.due_date, me.today) : 0; return days > 60 ? 'late60' : days > 30 ? 'late30' : 'late1'; };
   const shown = useMemo(() => all.filter(d => {
     const state = docState(d, me.today);
     if (filter === 'due' && !(d.kind === invoiceKind && (state === 'open' || state === 'overdue'))) return false;
     if (filter === 'overdue' && state !== 'overdue') return false;
     if (filter === 'draft' && d.status !== 'draft') return false;
-    if (!['all', 'due', 'overdue', 'draft'].includes(filter) && d.kind !== filter) return false;
+    if (filter in LATE && (state !== 'overdue' || bucketOf(d) !== filter)) return false;
+    if (!['all', 'due', 'overdue', 'draft'].includes(filter) && !(filter in LATE) && d.kind !== filter) return false;
     if (term && !`${d.number ?? ''} ${d.contact_name ?? ''} ${d.payload.vat_bill_number ?? ''}`.toLowerCase().includes(term)) return false;
     return true;
-  }), [all, filter, term, me.today, invoiceKind]);
+  }), [all, filter, term, me.today, invoiceKind]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const owed = all.filter(d => d.kind === invoiceKind && d.status === 'posted').reduce((s, d) => s + Number(d.outstanding || 0), 0);
   const late = all.filter(d => docState(d, me.today) === 'overdue');
@@ -65,7 +68,7 @@ export default function Bills() {
 
   return <>
     <Header title={t('Bills', 'बिल')} back={false} large
-      actions={<><IconButton label={t('Search everything', 'सबै खोज्नुहोस्')} onPress={() => router.push('/search')}><Search size={22} color={colors.link}/></IconButton><NewEntryButton/></>}/>
+      actions={<><IconButton label={t('Search everything', 'सबै खोज्नुहोस्')} onPress={() => router.push('/search')}><Search size={22} color={colors.link}/></IconButton></>}/>
     <Screen refreshing={query.isRefetching} onRefresh={() => query.refetch()}>
       <OutboxBanner/>
       {showSales && showPurchases && <Segmented<Side> value={side} onChange={v => { setSide(v); setFilter('all'); }}
@@ -86,6 +89,10 @@ export default function Bills() {
         <Chip label={t('All', 'सबै')} selected={filter === 'all'} onPress={() => setFilter('all')}/>
         {canSeeMoney && owed <= 0 && <Chip label={side === 'sales' ? t('Unpaid', 'नतिरेको') : t('To pay', 'तिर्न बाँकी')} selected={filter === 'due'} onPress={() => setFilter('due')}/>}
         {canSeeMoney && owed <= 0 && late.length > 0 && <Chip label={t('Overdue', 'म्याद नाघेको')} count={late.length} selected={filter === 'overdue'} onPress={() => setFilter('overdue')}/>}
+        {canSeeMoney && late.length > 0 && (Object.keys(LATE) as (keyof typeof LATE)[]).map(b => {
+          const n = late.filter(d => bucketOf(d) === b).length;
+          return n > 0 ? <Chip key={b} label={t(LATE[b][0], LATE[b][1])} count={n} selected={filter === b} onPress={() => setFilter(filter === b ? 'all' : b)}/> : null;
+        })}
         {drafts > 0 && <Chip label={t('Drafts', 'मस्यौदा')} count={drafts} selected={filter === 'draft'} onPress={() => setFilter('draft')}/>}
         {presentKinds.length > 1 && presentKinds.map(k => <Chip key={k} label={t(...(kindLabel[k] ?? [k, k]))} selected={filter === k} onPress={() => setFilter(k)}/>)}
       </ChipRow>

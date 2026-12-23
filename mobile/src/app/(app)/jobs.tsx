@@ -54,7 +54,7 @@ export default function Jobs() {
         if (!jobs.length) return <Empty title={t('No jobs yet', 'अहिलेसम्म काम छैन')}
           description={t('Open a sales invoice or quotation and choose “Start tracking as a job”. It will show up here by stage.', 'कुनै बीजक वा मूल्य प्रस्ताव खोलेर “कामको रूपमा ट्र्याक गर्नुहोस्” छान्नुहोस्। यहाँ चरणअनुसार देखिन्छ।')}
           action={<Button variant="quiet" title={t('Go to sales', 'बिक्रीमा जानुहोस्')} onPress={() => router.push('/bills')}/>}/>;
-        const stages: Stage[] = showDone ? [...STAGES] : ACTIVE;
+        const stages: Stage[] = showDone ? [...STAGES, 'cancelled'] : ACTIVE;
         const count = (s: Stage) => jobs.filter(j => j.job_status === s).length;
         const shown = only && stages.includes(only) ? [only] : stages;
         const late = jobs.filter(j => ACTIVE.includes(j.job_status as Stage) && j.delivery_date && j.delivery_date < me.today).length;
@@ -78,7 +78,7 @@ export default function Jobs() {
                     onTicket={() => ticket(j)}/>)}
             </View>;
           })}
-          <SwitchRow label={t('Show delivered jobs', 'हस्तान्तरण भएका पनि देखाउनुहोस्')} value={showDone} onChange={v => { setShowDone(v); if (!v && only === 'delivered') setOnly(''); }}/>
+          <SwitchRow label={t('Show delivered and cancelled jobs', 'हस्तान्तरण र रद्द भएका पनि देखाउनुहोस्')} value={showDone} onChange={v => { setShowDone(v); if (!v && (only === 'delivered' || only === 'cancelled')) setOnly(''); }}/>
         </>;
       }}</QueryView>
     </Screen>

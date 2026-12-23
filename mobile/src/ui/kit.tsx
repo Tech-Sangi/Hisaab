@@ -11,6 +11,7 @@ import * as Haptics from 'expo-haptics';
 import { useSession } from '../lib/session';
 import { api, ApiError } from '../lib/api';
 import { adLabel, bsLabel, initials, npr } from '../lib/format';
+import { useTabInset } from './tabInset';
 import { avatarTones, fonts, radius, space, type as scale, weights } from './theme';
 import { useQuery } from '@tanstack/react-query';
 
@@ -34,10 +35,11 @@ export function Screen({ children, refreshing, onRefresh, padded = true, footer,
 }) {
   const { colors } = useSession();
   const insets = useSafeAreaInsets();
+  const tabInset = useTabInset();
   const body = scroll
-    ? <ScrollView keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[padded && { padding: space.lg, gap: space.lg }, { paddingBottom: (footer ? space.lg : insets.bottom + space.xxl) }]}
+    ? <ScrollView keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[padded && { padding: space.lg, gap: space.lg }, { paddingBottom: tabInset ? tabInset + space.lg : (footer ? space.lg : insets.bottom + space.xxl) }]}
         refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={colors.forest} colors={[colors.forest]}/> : undefined}>{children}</ScrollView>
-    : <View style={[{ flex: 1 }, padded && { padding: space.lg }]}>{children}</View>;
+    : <View style={[{ flex: 1 }, padded && { padding: space.lg }, tabInset > 0 && { paddingBottom: tabInset }]}>{children}</View>;
   const content = <View style={{ flex: 1, backgroundColor: colors.paper }}>{body}{footer && <View style={{ paddingBottom: insets.bottom }}>{footer}</View>}</View>;
   return keyboard ? <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>{content}</KeyboardAvoidingView> : content;
 }
@@ -73,15 +75,15 @@ export function Card({ children, style, onPress, accessibilityLabel, tone }: { c
   return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={onPress} android_ripple={{ color: colors.rule2 }} style={({ pressed }) => [base, pressed && Platform.OS !== 'android' && { backgroundColor: tone === 'forest' ? colors.forestPressed : colors.paper3 }, style]}>{children}</Pressable>;
 }
 
-export function Button({ title, onPress, variant = 'primary', busy, disabled, icon, style, small, accessibilityLabel }: {
-  title: string; onPress?: () => void; variant?: 'primary' | 'quiet' | 'danger' | 'ghost' | 'light' | 'outlineLight'; busy?: boolean; disabled?: boolean; icon?: ReactNode; style?: StyleProp<ViewStyle>; small?: boolean; accessibilityLabel?: string;
+export function Button({ title, onPress, variant = 'primary', busy, disabled, icon, style, small, accessibilityLabel, testID }: {
+  title: string; testID?: string; onPress?: () => void; variant?: 'primary' | 'quiet' | 'danger' | 'ghost' | 'light' | 'outlineLight'; busy?: boolean; disabled?: boolean; icon?: ReactNode; style?: StyleProp<ViewStyle>; small?: boolean; accessibilityLabel?: string;
 }) {
   const { colors } = useSession();
   const off = disabled || busy;
   // light / outlineLight sit on the forest-green bill strip.
   const bg = variant === 'primary' ? colors.forest : variant === 'danger' ? colors.error : variant === 'quiet' ? colors.paper3 : variant === 'light' ? '#ffffff' : 'transparent';
   const fg = variant === 'primary' || variant === 'danger' || variant === 'outlineLight' ? colors.onForest : variant === 'ghost' ? colors.link : variant === 'light' ? '#1f5f41' : colors.ink;
-  return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? title} accessibilityState={{ disabled: !!off, busy: !!busy }} disabled={off}
+  return <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? title} accessibilityState={{ disabled: !!off, busy: !!busy }} disabled={off}
     onPress={() => { if (variant === 'primary' || variant === 'light') Haptics.selectionAsync().catch(() => undefined); onPress?.(); }}
     android_ripple={{ color: variant === 'primary' || variant === 'danger' ? 'rgba(255,255,255,0.22)' : colors.rule2 }}
     style={({ pressed }) => [{ minHeight: small ? 40 : 50, paddingHorizontal: small ? space.md : space.lg, borderRadius: small ? radius.md : 12, overflow: 'hidden', backgroundColor: pressed && variant === 'primary' ? colors.forestPressed : pressed && variant === 'quiet' ? colors.rule2 : bg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, opacity: off && !busy ? 0.45 : pressed ? 0.9 : 1 },

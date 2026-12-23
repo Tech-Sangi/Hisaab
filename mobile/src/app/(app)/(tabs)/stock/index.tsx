@@ -6,6 +6,7 @@ import type { Stock } from '../../../../lib/api';
 import { useApp, useData } from '../../../../lib/session';
 import { npr, num } from '../../../../lib/format';
 import { Button, Chip, ChipRow, Empty, ErrorNotice, Header, IconButton, SearchBox, Skeleton, Txt, useDebounced } from '../../../../ui/kit';
+import { useTabInset } from '../../../../ui/tabInset';
 import { radius, space } from '../../../../ui/theme';
 import { canEditProducts, groupStock, type EditableProduct, type StockGroup } from '../../../../features/stock/model';
 
@@ -14,6 +15,7 @@ type Item = { kind: 'group'; group: StockGroup } | { kind: 'heading'; title: str
 
 export default function StockTab() {
   const { t, me, colors, warehouse } = useApp();
+  const tabInset = useTabInset();
   const stock = useData<Stock[]>('/stock');
   const products = useData<EditableProduct[]>('/products');
   const [search, setSearch] = useState('');
@@ -73,7 +75,7 @@ export default function StockTab() {
             {failed ? <><ErrorNotice error={failed}/><Button variant="quiet" title={t('Try again', 'फेरि प्रयास गर्नुहोस्')} onPress={refetch}/></> : <Skeleton rows={6}/>}
           </View>
         : <FlatList data={items} keyExtractor={(x, i) => x.kind === 'group' ? x.group.id : `h${i}`} keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ padding: space.lg, paddingBottom: space.xxl * 2 }}
+            contentContainerStyle={{ padding: space.lg, paddingBottom: tabInset + space.xxl }}
             ListHeaderComponent={header}
             ItemSeparatorComponent={() => <View style={{ height: space.sm }}/>}
             refreshControl={<RefreshControl refreshing={stock.isRefetching || products.isRefetching} onRefresh={refetch} tintColor={colors.forest} colors={[colors.forest]}/>}
