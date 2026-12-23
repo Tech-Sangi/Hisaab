@@ -505,22 +505,30 @@ export function LedgerTransformation() {
          * ScrollTrigger measures where the section starts and ends once, then again only when the window is resized.
          * Anything that changes the page's height afterwards (late fonts, the pre-rendered page being hidden or shown
          * around sign-in, content above the section growing) would leave those numbers stale, and a scene measured
-         * too far down stays on step 1 however far you scroll. So measure again whenever the page's height changes.
+         * too far down stays on step 1 however far you scroll. So measure again whenever the section moves or changes
+         * size, or the page's height changes, and once the web fonts have loaded. (The scene is set up after
+         * hydration, so React has already shown the page by the time it first measures.)
          */
+        const section = root.current!;
+        const where = () => {
+          const r = section.getBoundingClientRect();
+          return `${Math.round(r.top + window.scrollY)} ${Math.round(r.height)} ${document.documentElement.scrollHeight}`;
+        };
         let frame = 0;
-        let height = document.documentElement.scrollHeight;
-        const remeasure = () => {
+        let last = where();
+        const remeasure = (always = false) => {
           cancelAnimationFrame(frame);
           frame = requestAnimationFrame(() => {
-            const now = document.documentElement.scrollHeight;
-            if (now === height) return;
-            height = now;
+            const now = where();
+            if (now === last && !always) return;
+            last = now;
             ScrollTrigger.refresh();
           });
         };
-        const ro = new ResizeObserver(remeasure);
+        const ro = new ResizeObserver(() => remeasure());
         ro.observe(document.body);
-        document.fonts?.ready.then(remeasure);
+        ro.observe(section);
+        document.fonts?.ready.then(() => remeasure(true));
         return () => {
           ro.disconnect();
           cancelAnimationFrame(frame);
