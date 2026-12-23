@@ -131,8 +131,11 @@ export default function Editor() {
       if (Number(price) !== Number(x.unit_price ?? 0)) changed += 1;
       return { ...blankLine(), product_id: String(x.product_id || ''), quantity, unit, description: String(x.description || ''), sizes: x.sizes as Line['sizes'], tax_rate: vatOn ? '13' : '0', unit_price: price };
     });
+    // Paid the same way as before: a credit sale stays on the customer's account, a cash or QR sale stays paid at once.
+    const paidNow = Boolean(q.payload.cash_sale);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the old sale's contents arrive from the server
-    setDraft(d => ({ ...d, repeat_of: q.id, repeat_changed: changed, contact_id: q.contact_id || '', warehouse_id: q.warehouse_id || d.warehouse_id, lines }));
+    setDraft(d => ({ ...d, repeat_of: q.id, repeat_changed: changed, contact_id: q.contact_id || '', warehouse_id: q.warehouse_id || d.warehouse_id, lines,
+      cash_sale: paidNow, ...(paidNow ? { account: q.payload.account === '1010' ? '1010' : '1000' } : {}) }));
   }, [source.data, products.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const referenceKind = kind === 'sale_return' ? 'sale' : kind === 'purchase_bill' || kind === 'purchase_return' ? 'goods_receipt' : kind === 'journal' ? 'journal' : null;
