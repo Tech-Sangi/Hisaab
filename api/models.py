@@ -461,7 +461,7 @@ class PlatformAdmin(Base):
 
     __tablename__ = "platform_admins"
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), primary_key=True)
-    totp_secret: Mapped[bytes] = mapped_column(LargeBinary)  # encrypted
+    totp_secret: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)  # encrypted; None = no authenticator
     recovery_hashes: Mapped[list] = mapped_column(JSON, default=list)
     last_totp_step: Mapped[int] = mapped_column(Integer, default=0)  # a code is accepted once
     active: Mapped[bool] = mapped_column(Boolean, default=True)

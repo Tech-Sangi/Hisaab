@@ -14,8 +14,9 @@ commands; nothing in the app can grant the role:
     python -m api.admin reset-superadmin-totp --email someone@techsangi.com.np
     python -m api.admin revoke-superadmin --email someone@techsangi.com.np
 
-grant and reset print an authenticator secret and ten recovery codes once. Add the secret to an
-authenticator app, keep the codes somewhere safe, and clear the terminal.
+grant lets the person open /admin after signing in. The authenticator (two-step code) is optional:
+the admin sets it up from inside the panel. reset turns a lost authenticator off, so they can sign in
+and set up a new one.
 """
 
 import argparse
@@ -71,7 +72,7 @@ def main(argv=None):
     fill.add_argument("--rename", help="New name for the demo company")
     for name, text_ in [
         ("grant-superadmin", "Let an existing user open the platform admin panel"),
-        ("reset-superadmin-totp", "Give a super admin a new authenticator secret and recovery codes"),
+        ("reset-superadmin-totp", "Turn off a super admin's authenticator, for a lost phone"),
         ("revoke-superadmin", "Take away a user's platform admin access"),
     ]:
         command = commands.add_parser(name, help=text_)
@@ -111,11 +112,12 @@ def main(argv=None):
     return 0
 
 
-def grant_superadmin(db, email, note="", reset=False):
-    """Make (or re-key) a super admin. Returns the authenticator secret and recovery codes to show once."""
+def grant_superadmin(db, email, note="", reset=False, two_factor=True):
+    """Make (or re-key) a super admin. With two_factor, returns a new authenticator secret and recovery
+    codes to show once; without, the admin has no authenticator until they set one up in the panel."""
     from . import billing, totp
 
-    if not billing.configured():
+    if two_factor and not billing.configured():
         raise CompanyExists("Set BILLING_SECRET_KEY first: it encrypts the authenticator secret")
     user = db.scalar(select(m.User).where(m.User.email == email.lower()))
     if not user or not user.active:
@@ -123,11 +125,11 @@ def grant_superadmin(db, email, note="", reset=False):
     admin = db.get(m.PlatformAdmin, user.id)
     if reset and not admin:
         raise CompanyExists(f"{email} is not a super admin")
-    secret, codes = totp.new_secret(), totp.recovery_codes()
+    secret, codes = (totp.new_secret(), totp.recovery_codes()) if two_factor else ("", [])
     if not admin:
         admin = m.PlatformAdmin(user_id=user.id, note=note[:200])
         db.add(admin)
-    admin.totp_secret = billing.encrypt("totp", secret.encode())
+    admin.totp_secret = billing.encrypt("totp", secret.encode()) if two_factor else None
     admin.recovery_hashes = [totp.recovery_hash(c) for c in codes]
     admin.last_totp_step = 0
     admin.active = True
@@ -155,8 +157,6 @@ def revoke_superadmin(db, email):
 
 
 def superadmin_command(args):
-    from . import totp
-
     _, factory = m.database(settings.database_url)
     try:
         with factory.begin() as db:
@@ -164,20 +164,14 @@ def superadmin_command(args):
                 user = revoke_superadmin(db, args.email)
                 print(f"{user.email} can no longer open the admin panel.")
                 return 0
-            user, secret, codes = grant_superadmin(
-                db, args.email, args.note, reset=args.command == "reset-superadmin-totp"
+            user, _, _ = grant_superadmin(
+                db, args.email, args.note, reset=args.command == "reset-superadmin-totp", two_factor=False
             )
     except CompanyExists as error:
         print(str(error), file=sys.stderr)
         return 1
-    print(f"{user.email} can open /admin after entering an authenticator code.\n")
-    print("Add this to an authenticator app (Aegis, Google or Microsoft Authenticator, 1Password):")
-    print(f"  Secret key:  {secret}")
-    print(f"  Or as a link: {totp.otpauth_uri(secret, user.email)}\n")
-    print("Recovery codes, each works once if the phone is lost. Store them offline:")
-    for code in codes:
-        print(f"  {code}")
-    print("\nThis is the only time these are shown. Clear the terminal when you have saved them.")
+    print(f"{user.email} can open /admin after signing in. No authenticator is set up.")
+    print("To add one: /admin > Your sign-in > Set up an authenticator.")
     return 0
 
 

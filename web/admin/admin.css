@@ -469,3 +469,20 @@
     flex-direction: column;
   }
 }
+
+/* Your sign-in: the setup key and the one-time recovery codes, read off and copied by hand. */
+.admin-secret {
+  font-size: 1.05rem;
+  letter-spacing: 0.04em;
+  word-break: break-all;
+}
+.admin-recovery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+.admin-recovery code {
+  font-size: 1rem;
+}

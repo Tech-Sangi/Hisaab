@@ -12,7 +12,7 @@ import { rupees, StatusLabel, type PaymentRequest } from '../billing';
 import '../billing/billing.css';
 import './admin.css';
 
-type Session = { name: string; email: string; verified: boolean; verified_until: string | null };
+type Session = { name: string; email: string; verified: boolean; verified_until: string | null; two_factor: boolean };
 type QueueItem = PaymentRequest & { company: string; possible_duplicate_of: string[] };
 type RequestDetail = QueueItem & {
   proof: { width: number; height: number; size: number } | null;
@@ -178,6 +178,7 @@ const TABS = [
   ['companies', 'Companies', ''],
   ['audit', 'Audit trail', ''],
   ['settings', 'Checkout settings', ''],
+  ['security', 'Your sign-in', ''],
 ] as const;
 
 function Panel({ session }: { session: Session }) {
@@ -193,7 +194,7 @@ function Panel({ session }: { session: Session }) {
       if (e.key === '?') {
         e.preventDefault();
         setHelp(true);
-      } else if (['1', '2', '3', '4'].includes(e.key)) {
+      } else if (['1', '2', '3', '4', '5'].includes(e.key)) {
         e.preventDefault();
         setParams({ tab: TABS[Number(e.key) - 1][0] });
       }
@@ -212,7 +213,9 @@ function Panel({ session }: { session: Session }) {
         <div>
           <p className="admin-brand">Hisaab admin</p>
           <p className="admin-who">
-            {session.name}, verified until {when(session.verified_until)}
+            {session.two_factor
+              ? `${session.name}, verified until ${when(session.verified_until)}`
+              : `${session.name}, signed in without an authenticator`}
           </p>
         </div>
         <div className="admin-header-tools">
@@ -231,6 +234,7 @@ function Panel({ session }: { session: Session }) {
         {tab === 'companies' && <Companies />}
         {tab === 'audit' && <Audit />}
         {tab === 'settings' && <SettingsForm />}
+        {tab === 'security' && <TwoFactor on={session.two_factor} />}
       </main>
       {help && <Shortcuts onClose={() => setHelp(false)} />}
     </div>
@@ -239,7 +243,7 @@ function Panel({ session }: { session: Session }) {
 
 function Shortcuts({ onClose }: { onClose: () => void }) {
   const rows = [
-    ['1 – 4', 'Switch section'],
+    ['1 – 5', 'Switch section'],
     ['j / ↓', 'Next payment'],
     ['k / ↑', 'Previous payment'],
     ['v', 'View the screenshot full size'],
@@ -1204,6 +1208,122 @@ function SettingsForm() {
           </form>
         )}
       </QueryState>
+    </section>
+  );
+}
+
+/* ---- Your sign-in: the optional authenticator --------------------------------------------------------- */
+
+/* Off by default. Setting it up shows a key to add to an authenticator app; nothing is saved until a
+   code from that app is entered, so a mistyped key can't lock anyone out. */
+function TwoFactor({ on }: { on: boolean }) {
+  const cache = useQueryClient();
+  const [setup, setSetup] = useState<{ secret: string; uri: string } | null>(null);
+  const [codes, setCodes] = useState<string[] | null>(null);
+  const refresh = () => cache.invalidateQueries({ queryKey: ['admin-session'] });
+  const start = useAdminAction(() => send<{ secret: string; uri: string }>('/admin/two-factor/new', {}), setSetup);
+  const enable = useAdminAction(
+    (code: string) => send<{ recovery_codes: string[] }>('/admin/two-factor/on', { secret: setup?.secret, code }),
+    out => {
+      setSetup(null);
+      setCodes(out.recovery_codes);
+      refresh();
+    },
+  );
+  const disable = useAdminAction((code: string) => send('/admin/two-factor/off', { code }), refresh);
+  const code = (e: FormEvent<HTMLFormElement>) => String(new FormData(e.currentTarget).get('code'));
+  return (
+    <section aria-labelledby="security-title">
+      <div className="admin-section-heading">
+        <h1 id="security-title">Your sign-in</h1>
+      </div>
+      <div className="panel form-panel admin-form">
+        <h2>Authenticator app</h2>
+        {codes ? (
+          <>
+            <Success>The authenticator is on. From now on this panel asks for its code every 12 hours.</Success>
+            <p>Recovery codes. Each works once if you lose the phone. Write them down now; they are not shown again.</p>
+            <ul className="admin-recovery">
+              {codes.map(c => (
+                <li key={c}>
+                  <code>{c}</code>
+                </li>
+              ))}
+            </ul>
+            <Button type="button" onClick={() => setCodes(null)}>
+              I have saved them
+            </Button>
+          </>
+        ) : on ? (
+          <form
+            onSubmit={e => {
+              e.preventDefault();
+              disable.mutate(code(e));
+            }}
+          >
+            <p>On. The panel asks for a code from your authenticator app every 12 hours.</p>
+            <Field
+              label="Code from the app, or a recovery code, to turn it off"
+              name="code"
+              required
+              autoComplete="one-time-code"
+              minLength={6}
+              maxLength={20}
+            />
+            <ErrorNotice error={disable.error} />
+            <Button type="submit" busy={disable.isPending}>
+              Turn off the authenticator
+            </Button>
+          </form>
+        ) : setup ? (
+          <form
+            onSubmit={e => {
+              e.preventDefault();
+              enable.mutate(code(e));
+            }}
+          >
+            <p>
+              In your authenticator app (Google or Microsoft Authenticator, Aegis, 1Password) choose to add an account
+              with a setup key, and enter this key:
+            </p>
+            <p>
+              <code className="admin-secret">{setup.secret.replace(/(.{4})/g, '$1 ').trim()}</code>
+            </p>
+            <p>
+              On this phone? <a href={setup.uri}>Open it in the authenticator app</a>.
+            </p>
+            <Field
+              label="Then enter the 6-digit code the app shows"
+              name="code"
+              required
+              autoFocus
+              autoComplete="one-time-code"
+              inputMode="numeric"
+              pattern="[0-9 ]{6,7}"
+              minLength={6}
+              maxLength={7}
+            />
+            <ErrorNotice error={enable.error} />
+            <Button type="submit" busy={enable.isPending}>
+              Turn on the authenticator
+            </Button>
+            <button type="button" className="link-button" onClick={() => setSetup(null)}>
+              Cancel
+            </button>
+          </form>
+        ) : (
+          <>
+            <p>
+              Off. Anyone who signs in to your Hisaab account can open this panel. An authenticator adds a code from
+              your phone, so a stolen password alone isn't enough.
+            </p>
+            <ErrorNotice error={start.error} />
+            <Button type="button" busy={start.isPending} onClick={() => start.mutate(undefined)}>
+              Set up an authenticator
+            </Button>
+          </>
+        )}
+      </div>
     </section>
   );
 }
