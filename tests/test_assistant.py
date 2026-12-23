@@ -190,6 +190,32 @@ def test_locked_period_is_refused_at_proposal(client, trading, script):
     assert "locked" in script.bodies[1]["messages"][-1]["content"]
 
 
+def test_walk_in_sale_makes_the_counter_customer_only_on_approval(client, trading, script):
+    post_doc(
+        client,
+        "goods_receipt",
+        trading,
+        lines=[{"product_id": trading["product"], "quantity": "10", "unit_price": "1000"}],
+        contact_id=trading["supplier"],
+    )
+    script.call("propose_document", kind="sale", lines=[{"product_id": trading["product"], "quantity": 1}])
+    script.say("A counter sale of 1 bag is ready.")
+    names = lambda: [c["name"] for c in client.get("/api/v1/contacts").json()]  # noqa: E731
+    assert "Walk-in customer" not in names()
+    r = ask(client, "walk-in customer bought 1 bag of rice")
+    assert r.status_code == 200, r.text
+    proposal = r.json()["proposals"][0]
+    assert proposal["preview"]["contact"] == {"id": None, "name": "Walk-in customer"}
+    assert proposal["preview"]["cash_sale"] is True
+    # Drafting wrote nothing, not even the contact.
+    assert "Walk-in customer" not in names()
+    done = client.post(f"/api/v1/assistant/proposals/{proposal['id']}/approve", json={"expected_total": "1500.00"})
+    assert done.status_code == 200, done.text
+    doc = client.get(f"/api/v1/documents/{done.json()['result_id']}").json()
+    assert doc["status"] == "posted" and doc["contact_name"] == "Walk-in customer"
+    assert names().count("Walk-in customer") == 1
+
+
 def test_sales_role_gets_only_its_tools_and_cannot_propose_purchases(client, trading, script):
     as_role(client, "Sales")
     script.call(

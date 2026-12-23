@@ -78,7 +78,24 @@ stays outside AWS and is reached over TLS.
    ```
 
    Optional, as on Vercel: `RESEND_API_KEY` (then deploy with `--set MailBackend=resend
-   --set "MailFrom=Hisaab <no-reply@your-domain>"`), `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL`.
+   --set "MailFrom=Hisaab <no-reply@your-domain>"`).
+
+   **AI (Nebius Token Factory)**, set on staging on 2026-12-23. The key is a secret you type; the rest are plain
+   `String` parameters. The model and prices were chosen with `scripts/assistant_eval.py` (60 cases: 98% correct,
+   about $0.0007 a request); prices are USD per million tokens from Nebius's `/v1/models?verbose=true`.
+
+   ```powershell
+   aws ssm put-parameter --region $region --type SecureString --name "$p/AI_API_KEY" --value (Read-Host "Nebius API key") --overwrite
+   aws ssm put-parameter --region $region --type String --name "$p/AI_BASE_URL" --value "https://api.tokenfactory.nebius.com/v1" --overwrite
+   aws ssm put-parameter --region $region --type String --name "$p/AI_MODEL" --value "deepseek-ai/DeepSeek-V4.1-Flash-1017" --overwrite
+   aws ssm put-parameter --region $region --type String --name "$p/AI_AGENT_ENABLED" --value "true" --overwrite
+   aws ssm put-parameter --region $region --type String --name "$p/AI_PRICE_INPUT" --value "0.3" --overwrite
+   aws ssm put-parameter --region $region --type String --name "$p/AI_PRICE_CACHED" --value "0.006" --overwrite
+   aws ssm put-parameter --region $region --type String --name "$p/AI_PRICE_OUTPUT" --value "1.2" --overwrite
+   ```
+
+   The function reads parameters at a cold start, so a change applies after the next deploy. Each company's
+   Owner still turns the assistant on in **Settings → Assistant**.
 
 ## Deploy
 

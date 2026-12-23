@@ -82,7 +82,8 @@ def schemas(user):
             fn(
                 "propose_document",
                 "Propose a record for the person to approve. Never claims it is saved. Use ids from find_*. "
-                "Omit unit_price to use the product price (sales) or last purchase rate (purchases).",
+                "Omit unit_price to use the product price (sales) or last purchase rate (purchases). "
+                "A sale with no named customer: omit contact_id; it is a cash counter sale to the walk-in customer.",
                 {
                     "kind": {"type": "string", "enum": kinds},
                     "contact_id": STR,
