@@ -8,7 +8,7 @@ import { Button, Txt } from '../../ui/kit';
 import { Perforation } from '../../ui/Perforation';
 import { space } from '../../ui/theme';
 import { LanguagePill } from '../auth/motion';
-import { BillScene, OfflineScene, SyncScene } from './scenes';
+import { BillScene, OfflineScene, SCENE_H, SyncScene } from './scenes';
 
 /* Set once the welcome pages have been seen or skipped on this phone; read by the root gate. */
 export const ONBOARDED = 'onboarded';
@@ -37,6 +37,8 @@ export function Welcome() {
       body: t('Bills wait safely on the phone and send themselves when the signal comes back. Nothing is typed twice.', 'बिल फोनमै सुरक्षित पर्खन्छन् र नेटवर्क फर्केपछि आफैँ पठाइन्छन्। केही दोहोर्‍याएर लेख्नु पर्दैन।') },
   ];
   const last = page === pages.length - 1;
+  // Short phones (640 dp and less) get a smaller drawing so the words and the buttons never overlap.
+  const k = height < 720 ? 0.78 : 1;
 
   const finish = () => {
     setPref(ONBOARDED, '1').catch(() => undefined);
@@ -56,13 +58,13 @@ export function Welcome() {
       {pages.map((p, i) => {
         const Scene = p.scene;
         return <View key={i} style={{ width, flex: 1 }} accessibilityElementsHidden={i !== page} importantForAccessibility={i === page ? 'auto' : 'no-hide-descendants'}>
-          <View style={{ backgroundColor: colors.forest, paddingTop: insets.top + 56, paddingBottom: space.xl, minHeight: Math.min(height * 0.56, 520), justifyContent: 'center' }}>
-            <Scene active={i === page}/>
+          <View style={{ backgroundColor: colors.forest, paddingTop: insets.top + (k < 1 ? 48 : 56), paddingBottom: k < 1 ? space.sm : space.xl, minHeight: k < 1 ? undefined : Math.min(height * 0.56, 520), justifyContent: 'center' }}>
+            <View style={{ height: SCENE_H * k, justifyContent: 'center' }}><View style={{ transform: [{ scale: k }] }}><Scene active={i === page}/></View></View>
           </View>
           <View style={{ backgroundColor: colors.forest }}><Perforation hole={10}/></View>
-          <View style={{ paddingHorizontal: space.xl, paddingTop: space.xl, gap: space.md, maxWidth: 560 }}>
-            <Txt size="display" weight="heavy" accessibilityRole="header">{p.title}</Txt>
-            <Txt color={colors.ink2}>{p.body}</Txt>
+          <View style={{ paddingHorizontal: space.xl, paddingTop: k < 1 ? space.lg : space.xl, gap: k < 1 ? space.sm : space.md, maxWidth: 560 }}>
+            <Txt size={k < 1 ? 'title' : 'display'} weight="heavy" accessibilityRole="header">{p.title}</Txt>
+            <Txt size={k < 1 ? 'small' : 'body'} color={colors.ink2}>{p.body}</Txt>
           </View>
         </View>;
       })}
@@ -76,7 +78,7 @@ export function Welcome() {
       </Pressable>}
     </View>
 
-    <View style={{ paddingHorizontal: space.xl, paddingBottom: insets.bottom + space.lg, gap: space.lg }}>
+    <View style={{ paddingHorizontal: space.xl, paddingBottom: insets.bottom + space.lg, paddingTop: space.sm, gap: k < 1 ? space.md : space.lg }}>
       <Dots count={pages.length} x={x} width={width} page={page}/>
       <Button testID={last ? 'onboarding-sign-in' : 'onboarding-next'} title={last ? t('Get started', 'सुरु गर्नुहोस्') : t('Next', 'अर्को')} onPress={() => (last ? finish() : go(page + 1))}/>
     </View>
