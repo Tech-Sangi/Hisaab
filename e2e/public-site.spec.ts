@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 // The public pages: landing at /, features, one page per feature, and the way into the app.
 test('signed-out visitors see the landing page and can reach sign-in', async ({ page }) => {
@@ -129,4 +129,77 @@ test('moving between public pages keeps working, including Back', async ({ page 
   await page.goBack();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Plans and pricing');
   expect(errors).toEqual([]);
+});
+
+/*
+ * The signature scroll scene: scrolling through "From scattered records to financial clarity" on a wide screen
+ * steps through all five stages, forward and back, and the overview is on screen at the end.
+ */
+const scrollScene = async (page: Page, direction: 1 | -1, stopAt: number) => {
+  const target = page.locator('.ltx-steps li').nth(stopAt);
+  for (let i = 0; i < 120 && !(await target.evaluate(li => li.classList.contains('is-now'))); i++) {
+    await page.mouse.wheel(0, 150 * direction);
+    await page.waitForTimeout(30);
+  }
+};
+
+/* Wheels down through the section and lists the stages shown while its sticky scene is still on screen. */
+const stagesWhileOnScreen = async (page: Page) => {
+  const seen: number[] = [];
+  for (let i = 0; i < 120; i++) {
+    await page.mouse.wheel(0, 150);
+    await page.waitForTimeout(30);
+    const { now, inView } = await page.evaluate(() => ({
+      now: [...document.querySelectorAll('.ltx-steps li')].findIndex(li => li.classList.contains('is-now')),
+      inView: document.querySelector('.ltx')!.getBoundingClientRect().bottom >= innerHeight,
+    }));
+    if (!inView) break;
+    if (seen[seen.length - 1] !== now) seen.push(now);
+    if (now === 4) break;
+  }
+  return seen;
+};
+
+test.describe('the ledger scroll scene', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test('steps through every stage forward and back', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto('/');
+    const steps = page.locator('.ltx-steps li');
+    await expect(steps).toHaveCount(5);
+    await expect(steps.first()).toHaveClass('is-now');
+    await page.locator('.ltx').scrollIntoViewIfNeeded();
+    expect(await stagesWhileOnScreen(page)).toEqual([0, 1, 2, 3, 4]);
+    // Scroll on to the end of the section: the overview has faded in over the scene.
+    for (let i = 0; i < 8; i++) await page.mouse.wheel(0, 150);
+    await expect(steps.nth(4)).toHaveClass('is-now');
+    await expect(page.locator('.ltx-scene .ltx-dash')).toHaveCSS('opacity', '1');
+    await scrollScene(page, -1, 0);
+    await expect(steps.first()).toHaveClass('is-now');
+    await expect(page.locator('.ltx-scene .ltx-dash')).toHaveCSS('opacity', '0');
+    expect(errors).toEqual([]);
+  });
+
+  test('still steps through when the page above it shrinks after it was measured', async ({ page }) => {
+    // Extra height above the section while ScrollTrigger first measures it (outside React's root, so hydration is
+    // untouched), taken away afterwards: the same as a hidden page being shown or a block above it shrinking.
+    await page.addInitScript(() =>
+      document.addEventListener('DOMContentLoaded', () => {
+        const spacer = document.createElement('div');
+        spacer.id = 'e2e-spacer';
+        spacer.style.height = '3000px';
+        document.body.prepend(spacer);
+      }),
+    );
+    await page.goto('/');
+    await page.waitForFunction(() =>
+      performance.getEntriesByType('resource').some(e => /ScrollTrigger-.*\.js/.test(e.name)),
+    );
+    await page.waitForTimeout(500);
+    await page.evaluate(() => document.getElementById('e2e-spacer')!.remove());
+    await page.locator('.ltx').scrollIntoViewIfNeeded();
+    expect(await stagesWhileOnScreen(page)).toEqual([0, 1, 2, 3, 4]);
+  });
 });

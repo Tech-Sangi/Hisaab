@@ -32,12 +32,20 @@ export function useInView<T extends Element>(threshold = 0.35) {
       setVisible(true);
       return;
     }
+    /*
+     * `threshold` is a share of the element, which an element taller than the viewport divided by it can never show
+     * (an 825px feature card at 40% on a phone held sideways, 320px tall). So it also counts as in view once it fills
+     * that share of the viewport. The extra thresholds make the observer report often enough to notice either.
+     */
     const io = new IntersectionObserver(
       ([entry]) => {
-        setVisible(entry.isIntersecting);
-        if (entry.isIntersecting) setSeen(true);
+        const shown = entry.intersectionRect.height;
+        const viewport = entry.rootBounds?.height ?? window.innerHeight;
+        const inView = entry.isIntersecting && (entry.intersectionRatio >= threshold || shown >= viewport * threshold);
+        setVisible(inView);
+        if (inView) setSeen(true);
       },
-      { threshold },
+      { threshold: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1].filter(t => t <= threshold).concat(threshold) },
     );
     io.observe(el);
     return () => io.disconnect();

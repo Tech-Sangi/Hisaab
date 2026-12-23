@@ -500,7 +500,32 @@ export function LedgerTransformation() {
         tl.to(el.labels, { opacity: 0, duration: 0.4 }, at(4));
         tl.to(el.dash, { opacity: 1, duration: 0.7 }, at(4) + 0.4);
         tl.to({}, { duration: 0.8 }); // hold the overview before the section scrolls away
-        return () => setStage(0);
+
+        /*
+         * ScrollTrigger measures where the section starts and ends once, then again only when the window is resized.
+         * Anything that changes the page's height afterwards (late fonts, the pre-rendered page being hidden or shown
+         * around sign-in, content above the section growing) would leave those numbers stale, and a scene measured
+         * too far down stays on step 1 however far you scroll. So measure again whenever the page's height changes.
+         */
+        let frame = 0;
+        let height = document.documentElement.scrollHeight;
+        const remeasure = () => {
+          cancelAnimationFrame(frame);
+          frame = requestAnimationFrame(() => {
+            const now = document.documentElement.scrollHeight;
+            if (now === height) return;
+            height = now;
+            ScrollTrigger.refresh();
+          });
+        };
+        const ro = new ResizeObserver(remeasure);
+        ro.observe(document.body);
+        document.fonts?.ready.then(remeasure);
+        return () => {
+          ro.disconnect();
+          cancelAnimationFrame(frame);
+          setStage(0);
+        };
       });
     };
     const onWide = () => wide.matches && start();
