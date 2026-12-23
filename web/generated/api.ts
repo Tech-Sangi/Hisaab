@@ -311,6 +311,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/google/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Google Pending
+         * @description Who is setting up a business after Google sign-in in this browser, for the onboarding page.
+         */
+        get: operations["google_pending_api_v1_auth_google_pending_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/google/onboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Google Onboard
+         * @description Create the company for a Google-verified email, with its details and opening cash and bank.
+         */
+        post: operations["google_onboard_api_v1_auth_google_onboard_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/demo-requests": {
         parameters: {
             query?: never;
@@ -1577,6 +1617,53 @@ export interface components {
             /** Document Id */
             document_id: string;
         };
+        /** OnboardIn */
+        OnboardIn: {
+            /** Company */
+            company: string;
+            /** Name */
+            name: string;
+            /**
+             * Pan
+             * @default
+             */
+            pan: string;
+            /**
+             * Phone
+             * @default
+             */
+            phone: string;
+            /**
+             * Address
+             * @default
+             */
+            address: string;
+            /**
+             * Vat Registered
+             * @default false
+             */
+            vat_registered: boolean;
+            /**
+             * Cash Opening
+             * @default 0
+             */
+            cash_opening: string;
+            /**
+             * Bank Opening
+             * @default 0
+             */
+            bank_opening: string;
+            /**
+             * Ticket
+             * @default
+             */
+            ticket: string;
+            /**
+             * Verifier
+             * @default
+             */
+            verifier: string;
+        };
         /** PasswordChange */
         PasswordChange: {
             /** Current Password */
@@ -2289,6 +2376,59 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    google_pending_api_v1_auth_google_pending_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    google_onboard_api_v1_auth_google_onboard_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnboardIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -68,13 +68,73 @@ def test_existing_user_signs_in(client, configured):
     assert client.get("/api/v1/me").json()["email"] == email
 
 
-def test_new_email_gets_a_company_when_sign_up_is_open(client, configured):
+def test_new_email_goes_to_onboarding_then_gets_its_company(client, configured):
     client.post("/api/v1/auth/logout")
     state, nonce = start(client)
     google_claims(configured, nonce, "new.owner@example.com")
-    assert callback(client, state).status_code == 200
+    r = callback(client, state)
+    assert r.status_code == 200 and "url=/welcome" in r.text
+    assert client.get("/api/v1/me").status_code == 401  # not signed in until the business is set up
+    assert client.get("/api/v1/auth/google/pending").json() == {"email": "new.owner@example.com", "name": "Sita Sharma"}
+    bad = client.post(
+        "/api/v1/auth/google/onboard", json={"company": "Sita Traders", "name": "Sita", "cash_opening": "1e3"}
+    )
+    assert bad.status_code == 422
+    r = client.post(
+        "/api/v1/auth/google/onboard",
+        json={
+            "company": "Sita Traders",
+            "name": "Sita Sharma",
+            "pan": "123456789",
+            "phone": "9800000000",
+            "cash_opening": "5000",
+            "bank_opening": "20000.50",
+        },
+    )
+    assert r.status_code == 201, r.text
     me = client.get("/api/v1/me").json()
     assert me["email"] == "new.owner@example.com" and me["role"] == "Owner"
+    assert me["company"]["name"] == "Sita Traders" and me["company"]["pan"] == "123456789"
+    summary = client.get("/api/v1/reports/summary").json()
+    assert float(summary["cash_in_hand"]) == 5000 and float(summary["bank"]) == 20000.5
+    assert summary["checks"]["journal_balanced"] is True
+    # The ticket is spent: the same browser can't make a second company with it.
+    again = client.post("/api/v1/auth/google/onboard", json={"company": "Again", "name": "Sita Sharma"})
+    assert again.status_code in {401, 409}
+
+
+def test_onboarding_needs_a_google_ticket(client, configured):
+    client.post("/api/v1/auth/logout")
+    r = client.post("/api/v1/auth/google/onboard", json={"company": "Sneaky", "name": "Some One"})
+    assert r.status_code == 401
+    assert client.get("/api/v1/auth/google/pending").status_code == 404
+
+
+def test_google_signup_setting_opens_onboarding_when_sign_up_is_closed(client, configured, monkeypatch):
+    client.app.state.registration_open = False
+    monkeypatch.setattr(settings, "google_signup_enabled", True)
+    client.post("/api/v1/auth/logout")
+    state, nonce = start(client)
+    google_claims(configured, nonce, "invited.later@example.com")
+    assert "url=/welcome" in callback(client, state).text
+
+
+def test_phone_app_onboarding_is_bound_to_its_verifier(client, configured):
+    client.post("/api/v1/auth/logout")
+    verifier = "w" * 64
+    state, nonce = start(client, client="mobile", challenge=google.challenge_of(verifier))
+    google_claims(configured, nonce, "phone.owner@example.com")
+    r = callback(client, state)
+    assert r.headers["location"].startswith("hisaab://google?onboard=")
+    ticket = parse_qs(urlsplit(r.headers["location"]).query)["onboard"][0]
+    body = {"company": "Phone Shop", "name": "Ram Thapa", "ticket": ticket}
+    mobile = {"X-Hisaab-Client": "mobile"}
+    assert (
+        client.post("/api/v1/auth/google/onboard", json={**body, "verifier": "z" * 64}, headers=mobile).status_code
+        == 401
+    )
+    r = client.post("/api/v1/auth/google/onboard", json={**body, "verifier": verifier}, headers=mobile)
+    assert r.status_code == 201 and r.json()["session_token"]
 
 
 def test_new_email_refused_when_sign_up_is_closed(client, configured):
