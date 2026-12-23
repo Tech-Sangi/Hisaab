@@ -9173,3 +9173,249 @@ html.keyboard-open .sticky-actions {
 .button.danger:disabled {
   opacity: 0.55;
 }
+
+/* ---------- Keyboard: command palette, shortcut sheet, key caps ---------- */
+kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.6em;
+  padding: 1px 6px;
+  border: 1px solid var(--color-rule-2);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--color-paper);
+  color: var(--color-ink-2);
+  font: 600 0.75rem/1.4 inherit;
+  font-family: inherit;
+}
+#main h1:focus {
+  outline: none;
+}
+#main h1:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 4px;
+}
+.palette-hint {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+  flex: none;
+  min-height: 32px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+}
+.palette-hint:hover kbd {
+  border-color: var(--color-ink-2);
+}
+.sidebar-bottom > .sidebar-keys {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: var(--color-ink-2);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 550;
+  text-align: left;
+  cursor: pointer;
+}
+.sidebar-bottom > .sidebar-keys:hover {
+  background: var(--color-paper-2);
+  color: var(--color-ink);
+}
+.sidebar-keys kbd {
+  min-width: 19px;
+  padding: 0 4px;
+}
+@media (max-width: 960px) {
+  .palette-hint,
+  .sidebar-bottom > .sidebar-keys {
+    display: none;
+  }
+}
+
+/* The palette sits high on the page, like a search box dropped down from the top bar. */
+.palette {
+  width: min(640px, calc(100% - 24px));
+  max-height: min(560px, 80dvh);
+  margin: 12vh auto auto;
+  padding: 0;
+  border: 1px solid var(--color-rule-2);
+  border-radius: 12px;
+  box-shadow: var(--shadow-modal);
+  background: var(--color-cotton);
+  color: var(--color-ink);
+  overflow: hidden;
+}
+.palette::backdrop {
+  background: var(--color-backdrop);
+}
+.palette-body {
+  display: flex;
+  flex-direction: column;
+  max-height: min(560px, 80dvh);
+}
+.palette-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px 6px 16px;
+  border-bottom: 1px solid var(--color-rule);
+  color: var(--color-muted);
+}
+.palette-search input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  font-size: 1rem;
+}
+.palette-search input:focus,
+.palette-search input:focus-visible {
+  outline: none;
+}
+.palette-search .icon-button {
+  min-width: 44px;
+  min-height: 44px;
+}
+.palette-list {
+  flex: 1;
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  list-style: none;
+}
+.palette-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.palette-option.first {
+  position: relative;
+  margin-top: 26px;
+}
+.palette-option.first:first-child {
+  margin-top: 22px;
+}
+.palette-option.first::before {
+  content: attr(data-group);
+  position: absolute;
+  top: -22px;
+  left: 10px;
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.palette-option[aria-selected='true'] {
+  background: var(--color-paper-2);
+  box-shadow: inset 3px 0 0 var(--color-accent-2);
+}
+.palette-label {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.palette-label small {
+  overflow: hidden;
+  color: var(--color-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.palette-enter {
+  color: var(--color-muted);
+}
+.palette-status {
+  margin: 0;
+  padding: 8px 16px 0;
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+}
+.palette-foot {
+  display: flex;
+  gap: 16px;
+  margin: 0;
+  padding: 8px 16px 12px;
+  color: var(--color-muted);
+  font-size: 0.75rem;
+}
+@media (max-width: 640px) {
+  .palette {
+    margin-top: 12px;
+  }
+  .palette-foot {
+    display: none;
+  }
+}
+
+.shortcut-sheet {
+  width: min(680px, calc(100% - 32px));
+  max-height: 88dvh;
+  padding: var(--space-panel);
+  border: 0;
+  border-radius: 12px;
+  box-shadow: var(--shadow-modal);
+  background: var(--color-cotton);
+  color: var(--color-ink);
+}
+.shortcut-sheet::backdrop {
+  background: var(--color-backdrop);
+}
+.shortcut-intro {
+  margin: 0 0 var(--space-lg);
+  color: var(--color-ink-2);
+}
+.shortcut-groups {
+  display: grid;
+  gap: var(--space-lg);
+}
+.shortcut-groups h3 {
+  margin: 0 0 var(--space-xs);
+  font-size: 0.9375rem;
+}
+.shortcut-groups dl {
+  display: grid;
+  margin: 0;
+}
+.shortcut-groups dl > div {
+  display: grid;
+  grid-template-columns: 9.5rem 1fr;
+  gap: var(--space-sm);
+  align-items: baseline;
+  padding: 7px 0;
+  border-top: 1px solid var(--color-rule);
+}
+.shortcut-groups dt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.shortcut-groups dd {
+  margin: 0;
+}
+@media (min-width: 900px) {
+  .shortcut-sheet {
+    width: min(880px, calc(100% - 32px));
+  }
+  .shortcut-groups {
+    grid-template-columns: 1fr 1fr;
+  }
+  .shortcut-groups section:first-child {
+    grid-row: span 2;
+  }
+}

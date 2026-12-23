@@ -31,6 +31,8 @@ import { NotificationBell } from '../bell';
 import { useLiveSync } from '../livesync';
 import { NewButton } from '../quick-actions';
 import { useKeyboardOpen } from './keyboard';
+import { GO, MOD, useShortcuts } from '../keys';
+import { CommandPalette, ShortcutSheet, type PaletteMode } from '../palette';
 import {
   Accounting,
   Contacts,
@@ -126,12 +128,38 @@ export function Shell() {
   const location = useLocation();
   const navigate = useNavigate();
   const closeRef = useRef<HTMLButtonElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const [palette, setPalette] = useState<PaletteMode | null>(null);
+  const [sheet, setSheet] = useState(false);
+  const [heard, setHeard] = useState('');
+  const firstPage = useRef(true);
   const moreRef = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
   useEffect(() => {
     wasOpen.current = false;
     setMobile(false);
     window.scrollTo(0, 0);
+    // After a move to another page, put keyboard and screen-reader focus on its heading and say
+    // where they are. Not on the first load: focus starts at the top of the document there.
+    if (firstPage.current) {
+      firstPage.current = false;
+      return;
+    }
+    let tries = 0;
+    const timer = window.setInterval(() => {
+      const heading = document.querySelector<HTMLElement>('#main h1');
+      if (heading || ++tries > 40) {
+        window.clearInterval(timer);
+        if (!heading) return;
+        // Leave focus alone if it is already in the page: a field that focuses itself, or the person got there first.
+        const now = document.activeElement;
+        if (now && now !== document.body && document.getElementById('main')?.contains(now)) return;
+        heading.tabIndex = -1;
+        heading.focus({ preventScroll: true });
+        setHeard(heading.textContent ?? '');
+      }
+    }, 50);
+    return () => window.clearInterval(timer);
   }, [location.pathname]);
   useEffect(() => {
     if (mobile) {
@@ -193,6 +221,26 @@ export function Shell() {
   );
   // Pages outside a role's menu send people to their own start page instead of a refusal.
   const home = finance ? '/' : me.role === 'Warehouse' ? '/inventory' : '/sales';
+  const may = (path: string) => path === '/settings' || allowed.some(([p]) => p === path);
+  useShortcuts({
+    palette: () => setPalette(p => (p ? null : 'all')),
+    sheet: () => setSheet(true),
+    search: () => {
+      setMobile(false);
+      searchRef.current?.focus();
+      searchRef.current?.select();
+    },
+    create: () => {
+      if (me.document_kinds.length) setPalette('new');
+    },
+    language: () => setLanguage(language === 'en' ? 'ne' : 'en'),
+    go: path => navigate(path),
+    allowed: may,
+  });
+  const palettePages = [
+    ...allowed.map(([path, en, ne]) => ({ path, en, ne, keys: GO.find(g => g.path === path)?.keys })),
+    { path: '/settings', en: 'Settings', ne: 'सेटिङ', keys: 'g t' },
+  ];
   const guard = (path: string, element: ReactElement) =>
     allowed.some(([p]) => p === path) ? element : <Navigate to={home} replace />;
   const tabs = allowed
@@ -203,7 +251,10 @@ export function Shell() {
       <button
         className="small-button"
         onClick={() => setCalendar(calendar === 'ad' ? 'bs' : 'ad')}
-        aria-label="Switch calendar"
+        aria-label={t(
+          `Switch calendar, now ${calendar === 'ad' ? 'AD' : 'BS'}`,
+          `पात्रो बदल्नुहोस्, अहिले ${calendar === 'ad' ? 'ई.सं.' : 'बि.सं.'}`,
+        )}
       >
         {calendar.toUpperCase()} <ChevronDown size={12} />
       </button>
@@ -219,7 +270,12 @@ export function Shell() {
       >
         {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
       </button>
-      <button className="language-button" onClick={() => setLanguage(language === 'en' ? 'ne' : 'en')}>
+      <button
+        className="language-button"
+        aria-keyshortcuts="Alt+L"
+        lang={language === 'en' ? 'ne' : 'en'}
+        onClick={() => setLanguage(language === 'en' ? 'ne' : 'en')}
+      >
         {language === 'en' ? 'नेपाली' : 'English'}
       </button>
     </>
@@ -242,6 +298,17 @@ export function Shell() {
   return (
     <div className="app-shell">
       <TopProgress />
+      <p className="sr-only" role="status" aria-live="polite">
+        {heard}
+      </p>
+      <CommandPalette
+        open={palette !== null}
+        mode={palette ?? 'all'}
+        onClose={() => setPalette(null)}
+        pages={palettePages}
+        onSheet={() => setSheet(true)}
+      />
+      <ShortcutSheet open={sheet} onClose={() => setSheet(false)} allowed={may} />
       <a className="skip-link" href="#main">
         {t('Skip to content', 'मुख्य सामग्रीमा जानुहोस्')}
       </a>
@@ -251,7 +318,7 @@ export function Shell() {
           <button
             ref={closeRef}
             className="icon-button mobile-only"
-            aria-label="Close navigation"
+            aria-label={t('Close navigation', 'मेनु बन्द गर्नुहोस्')}
             onClick={() => setMobile(false)}
           >
             <X size={20} />
@@ -271,7 +338,7 @@ export function Shell() {
             <span>{t('Company settings', 'कम्पनी सेटिङ')}</span>
           </div>
         </Link>
-        <nav aria-label="Main navigation">
+        <nav aria-label={t('Main navigation', 'मुख्य नेभिगेसन')}>
           {[
             [t('Menu', 'मेनु'), allowed.filter(([p]) => !books.includes(p))],
             [t('Books', 'लेखा'), allowed.filter(([p]) => books.includes(p))],
@@ -310,6 +377,10 @@ export function Shell() {
             <CircleHelp size={19} />
             {t('Help & getting started', 'सहयोग र सुरुवात')}
           </Link>
+          <button type="button" className="sidebar-keys" aria-keyshortcuts="Shift+Slash" onClick={() => setSheet(true)}>
+            <kbd aria-hidden="true">?</kbd>
+            {t('Keyboard shortcuts', 'किबोर्ड सर्टकट')}
+          </button>
           <div className="user-profile">
             <span className="avatar">
               {me.name
@@ -324,7 +395,7 @@ export function Shell() {
             </div>
             <button
               className="icon-button"
-              aria-label="Sign out"
+              aria-label={t('Sign out', 'साइन आउट')}
               onClick={async () => {
                 await send('/auth/logout');
                 client.clear();
@@ -358,10 +429,16 @@ export function Shell() {
           </button>
         </nav>
       )}
-      {mobile && <button className="mobile-backdrop" aria-label="Close menu" onClick={() => setMobile(false)} />}
+      {mobile && (
+        <button
+          className="mobile-backdrop"
+          aria-label={t('Close menu', 'मेनु बन्द गर्नुहोस्')}
+          onClick={() => setMobile(false)}
+        />
+      )}
       <div className="main-shell">
         <header className="topbar">
-          <Link to="/" className="topbar-mark mobile-only" aria-label="Hisaab home">
+          <Link to="/" className="topbar-mark mobile-only" aria-label={t('Hisaab home', 'Hisaab गृहपृष्ठ')}>
             <img src="/hisaab.svg" alt="" width="32" height="32" />
           </Link>
           <form
@@ -373,11 +450,24 @@ export function Shell() {
           >
             <Search size={18} />
             <input
-              aria-label="Search customers, products, invoices"
+              ref={searchRef}
+              aria-label={t('Search customers, products, invoices', 'ग्राहक, वस्तु वा बीजक खोज्नुहोस्')}
+              aria-keyshortcuts="/"
               placeholder={t('Search customers, products, invoices…', 'ग्राहक, वस्तु वा बीजक खोज्नुहोस्…')}
               value={search}
               onChange={e => setSearch(e.target.value)}
             />
+            <button
+              type="button"
+              className="palette-hint"
+              aria-keyshortcuts={MOD === '⌘' ? 'Meta+K' : 'Control+K'}
+              title={t('Find anything or run a command', 'जुनसुकै कुरा खोज्नुहोस् वा काम चलाउनुहोस्')}
+              onClick={() => setPalette('all')}
+            >
+              <kbd>{MOD}</kbd>
+              <kbd>K</kbd>
+              <span className="sr-only">{t('Open command palette', 'आदेश प्यालेट खोल्नुहोस्')}</span>
+            </button>
           </form>
           <div className="topbar-tools">
             {!phone && warehousePicker}

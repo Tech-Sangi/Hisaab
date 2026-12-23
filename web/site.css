@@ -1398,3 +1398,12 @@ html.site-menu-open {
 .site-faq summary h2 {
   max-width: none;
 }
+
+/* Focus lands on a page's heading after moving between pages; only keyboard users see a ring. */
+#site-main h1:focus {
+  outline: none;
+}
+#site-main h1:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 6px;
+}

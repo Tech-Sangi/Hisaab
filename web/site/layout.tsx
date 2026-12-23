@@ -58,13 +58,23 @@ export function usePageMeta(path: string, fallbackTitle?: string) {
   }, [path, fallbackTitle]);
 }
 
+/* Set after the first page shows: later page changes move keyboard and screen-reader focus to the new page's heading. */
+let arrived = false;
+
 function useTop() {
   const { pathname, hash } = useLocation();
   useEffect(() => {
     if (!hash) {
       window.scrollTo(0, 0);
+      const heading = arrived ? document.querySelector<HTMLElement>('#site-main h1') : null;
+      arrived = true;
+      if (heading) {
+        heading.tabIndex = -1;
+        heading.focus({ preventScroll: true });
+      }
       return;
     }
+    arrived = true;
     // Arriving on /faq#question from another page: bring that answer into view.
     document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView({ block: 'start' });
   }, [pathname, hash]);

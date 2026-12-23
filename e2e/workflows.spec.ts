@@ -76,7 +76,7 @@ test('invoice draft survives a reload and posts once', async ({ page }) => {
 test('reports and AI explanations open supporting records', async ({ page }) => {
   await page.getByRole('link', { name: 'Reports', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Profit & loss', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Inventory valuation', exact: true }).click();
+  await page.getByRole('tab', { name: 'Inventory valuation', exact: true }).click();
   await expect(page.getByText('Total inventory value', { exact: true })).toBeVisible();
   await page.getByRole('link', { name: /Insights/ }).click();
   await page.getByRole('button', { name: 'Which customers should I follow up with?' }).click();

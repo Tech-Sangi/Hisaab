@@ -407,3 +407,65 @@ function Pager({
     </nav>
   );
 }
+/** A row of tabs that the arrow keys, Home and End move through (the ARIA tabs pattern).
+    Only the selected tab is in the Tab order, so Tab goes straight on to the content. */
+export function TabBar({
+  items,
+  value,
+  onChange,
+  label,
+  className = 'page-tabs',
+  vertical = false,
+}: {
+  items: (readonly [string, string, string] | string[])[];
+  value: string;
+  onChange: (key: string) => void;
+  label: string;
+  className?: string;
+  vertical?: boolean;
+}) {
+  const { t } = useApp();
+  const ref = useRef<HTMLDivElement>(null);
+  const keys = items.map(([key]) => key);
+  const move = (e: React.KeyboardEvent) => {
+    const at = keys.indexOf(value);
+    const next =
+      e.key === (vertical ? 'ArrowDown' : 'ArrowRight')
+        ? (at + 1) % keys.length
+        : e.key === (vertical ? 'ArrowUp' : 'ArrowLeft')
+          ? (at - 1 + keys.length) % keys.length
+          : e.key === 'Home'
+            ? 0
+            : e.key === 'End'
+              ? keys.length - 1
+              : -1;
+    if (next < 0) return;
+    e.preventDefault();
+    onChange(keys[next]);
+    requestAnimationFrame(() => ref.current?.querySelectorAll<HTMLElement>('[role="tab"]')[next]?.focus());
+  };
+  return (
+    <div
+      ref={ref}
+      className={className}
+      role="tablist"
+      aria-label={label}
+      aria-orientation={vertical ? 'vertical' : 'horizontal'}
+      onKeyDown={move}
+    >
+      {items.map(([key, en, ne]) => (
+        <button
+          key={key}
+          type="button"
+          role="tab"
+          aria-selected={value === key}
+          tabIndex={value === key ? 0 : -1}
+          className={value === key ? 'selected' : ''}
+          onClick={() => onChange(key)}
+        >
+          {t(en, ne)}
+        </button>
+      ))}
+    </div>
+  );
+}
