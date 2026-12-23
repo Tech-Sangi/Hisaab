@@ -286,10 +286,8 @@
 .ledger-page__bill-title,
 .ledger-page__ledger-title {
   font-family: var(--font-display);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--color-muted);
   margin-bottom: 16px;
   display: flex;
@@ -358,9 +356,7 @@
   padding: 8px 12px;
   font-weight: 600;
   color: var(--color-muted);
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 13px;
   border-bottom: 2px solid var(--color-ink);
 }
 
@@ -388,6 +384,10 @@
 }
 
 @media (max-width: 640px) {
+  .ledger-page__bill,
+  .ledger-page__ledger {
+    padding: 20px 16px;
+  }
   .ledger-page__ledger-table th,
   .ledger-page__ledger-table td {
     padding: 8px 6px;

@@ -18,6 +18,7 @@ import {
   TO_COLLECT,
   rs,
 } from './demo';
+import { css } from './cssom';
 
 const W = 960;
 const H = 600;
@@ -136,13 +137,17 @@ const STAGES: { title: string; text: ReactNode }[] = [
   },
 ];
 
-/* Connector paths for stage 2, in design-space coordinates. */
+/*
+ * Connector paths for stage 2, in design-space coordinates. Each runs edge to edge between two record cards:
+ * sale to stock, sale to the QR account (arched under the column headings, over the stock card), sale to the job,
+ * stock to the purchase, and the cheque down to the due it reduces. Nothing ends in open space.
+ */
 const LINKS = [
   'M270 147 L355 147',
-  'M270 138 C330 40 640 50 690 117',
+  'M245 120 C300 88 640 88 690 112',
   'M145 174 L145 300',
   'M480 174 L480 300',
-  'M690 217 C655 240 655 295 690 317',
+  'M815 244 L815 290',
 ];
 
 const place = (s: S): CSSProperties => ({
@@ -247,11 +252,13 @@ function Stage({ stage, refs }: { stage: number; refs?: { current: Record<string
   const set = (k: string) => (el: Element | null) => {
     if (refs) refs.current[k] = el;
   };
+  // Every style below goes through css() (the CSSOM), not a style="" attribute the CSP would refuse.
+  const at = (k: string, style: Parameters<typeof css>[0]) => css(style, set(k));
   const paper = stage === 0;
   return (
-    <div className="ltx-canvas" ref={box} style={{ height: H * scale }} aria-hidden="true">
-      <div className="ltx-space" style={{ transform: `scale(${scale})` }}>
-        <div className="ltx-frame" ref={set('frame')} style={{ opacity: stage >= 3 ? 1 : 0 }}>
+    <div className="ltx-canvas" ref={css({ height: H * scale }, box)} aria-hidden="true">
+      <div className="ltx-space" ref={css({ transform: `scale(${scale})` })}>
+        <div className="ltx-frame" ref={at('frame', { opacity: stage >= 3 ? 1 : 0 })}>
           <div className="ltx-frame-side">
             <b>
               hisaab<span>.</span>
@@ -263,13 +270,13 @@ function Stage({ stage, refs }: { stage: number; refs?: { current: Record<string
             <i />
           </div>
           <div className="ltx-frame-top" />
-          <div className="ltx-frame-labels" ref={set('labels')} style={{ opacity: stage === 3 ? 1 : 0 }}>
-            <span style={{ left: 160, top: 64 }}>Stock</span>
-            <span style={{ left: 160, top: 174 }}>Jobs</span>
-            <span style={{ left: 160, top: 284 }}>To collect</span>
-            <span style={{ left: 490, top: 64 }}>Recent activity</span>
+          <div className="ltx-frame-labels" ref={at('labels', { opacity: stage === 3 ? 1 : 0 })}>
+            <span ref={css({ left: 160, top: 64 })}>Stock</span>
+            <span ref={css({ left: 160, top: 174 })}>Jobs</span>
+            <span ref={css({ left: 160, top: 284 })}>To collect</span>
+            <span ref={css({ left: 490, top: 64 })}>Recent activity</span>
           </div>
-          <div className="ltx-dash" ref={set('dash')} style={{ opacity: stage === 4 ? 1 : 0 }}>
+          <div className="ltx-dash" ref={at('dash', { opacity: stage === 4 ? 1 : 0 })}>
             <div className="ltx-dash-tile">
               <span>Cash and bank</span>
               <strong>{rs(CASH_AFTER)}</strong>
@@ -300,27 +307,26 @@ function Stage({ stage, refs }: { stage: number; refs?: { current: Record<string
           {LINKS.map((d, i) => (
             <path
               key={i}
-              ref={set(`link${i}`)}
+              ref={at(`link${i}`, { strokeDashoffset: stage === 2 ? 0 : 1, opacity: stage === 2 ? 1 : 0 })}
               d={d}
               pathLength={1}
-              style={{ strokeDashoffset: stage === 2 ? 0 : 1, opacity: stage === 2 ? 1 : 0 }}
             />
           ))}
         </svg>
-        <div className="ltx-heads" ref={set('heads')} style={{ opacity: stage === 2 ? 1 : 0 }}>
-          <span style={{ left: 20 }}>Sales and jobs</span>
-          <span style={{ left: 355 }}>Stock</span>
-          <span style={{ left: 690 }}>Money</span>
+        <div className="ltx-heads" ref={at('heads', { opacity: stage === 2 ? 1 : 0 })}>
+          <span ref={css({ left: 20 })}>Sales and jobs</span>
+          <span ref={css({ left: 355 })}>Stock</span>
+          <span ref={css({ left: 690 })}>Money</span>
         </div>
         {IDS.map(id => {
           const r = RECORDS[id];
           return (
-            <div key={id} className={`ltx-obj ltx-${id}`} ref={set(id)} style={place(STATES[id][stage])}>
-              <div className="ltx-paper" style={{ opacity: paper ? 1 : 0 }}>
+            <div key={id} className={`ltx-obj ltx-${id}`} ref={at(id, place(STATES[id][stage]))}>
+              <div className="ltx-paper" ref={css({ opacity: paper ? 1 : 0 })}>
                 <Paper id={id} />
               </div>
               {id !== 'calc' && (
-                <div className={`ltx-record tone-${r.tone}`} style={{ opacity: paper ? 0 : 1 }}>
+                <div className={`ltx-record tone-${r.tone}`} ref={css({ opacity: paper ? 0 : 1 })}>
                   <span className="ltx-kind">{r.kind}</span>
                   <span className="ltx-title">{r.title}</span>
                   <b>{r.value}</b>
@@ -424,7 +430,10 @@ export function LedgerTransformation() {
               {STAGES.map((s, i) => (
                 <li key={s.title} className={i === stage ? 'is-now' : i < stage ? 'is-past' : ''}>
                   <h3>{s.title}</h3>
-                  <p>{s.text}</p>
+                  {/* The inner span is the grid item that collapses (0fr) on wide screens; bare text can't. */}
+                  <p>
+                    <span>{s.text}</span>
+                  </p>
                   <div className="ltx-snap">
                     <Stage stage={i} />
                   </div>

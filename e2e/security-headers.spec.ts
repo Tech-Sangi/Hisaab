@@ -55,6 +55,21 @@ test('the main screens load under the security policy with nothing blocked', asy
   expect(blocked).toEqual([]);
 });
 
+// The public pages are prerendered HTML, so a React style={...} prop would arrive as a style="" attribute that the
+// policy refuses. Phone width, because that is where the home page's scroll scene shows its still frames.
+test('the public pages load under the security policy with nothing blocked', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const blocked = watchForBlocks(page);
+  for (const path of ['/', '/features', '/features/stock', '/pricing', '/about', '/contact', '/faq', '/security']) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    const html = await (await page.request.get(path)).text();
+    expect(html, `${path} is served without style="" attributes`).not.toMatch(/\sstyle="/);
+  }
+  expect(blocked).toEqual([]);
+});
+
 test.describe('printing', () => {
   test('Print (A4) prints from a hidden frame instead of opening a new tab', async ({ page, context }) => {
     const blocked = watchForBlocks(page);

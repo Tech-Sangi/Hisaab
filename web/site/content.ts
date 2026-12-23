@@ -284,10 +284,12 @@ export const FAQ: [string, string][] = [
 ];
 
 /* One entry per public page: used for <title>, description, canonical link, sitemap and llms.txt. */
-export type PageMeta = { path: string; title: string; description: string; priority: number };
+/** `name` is the page's short name, used in breadcrumbs (structured data) where the full title would be too long. */
+export type PageMeta = { path: string; name: string; title: string; description: string; priority: number };
 export const PAGES: PageMeta[] = [
   {
     path: '/',
+    name: 'Hisaab',
     title: 'Hisaab: billing, stock and accounting software for Nepal',
     description:
       'Billing, stock and double-entry accounting for shops, wholesalers and print shops in Nepal. English and Nepali, BS dates, lakh grouping, works on any phone.',
@@ -295,58 +297,75 @@ export const PAGES: PageMeta[] = [
   },
   {
     path: '/features',
-    title: 'Features · Hisaab',
+    name: 'Features',
+    title: 'Features: billing, stock, dues and reports · Hisaab',
     description:
       'Sales and billing, stock and warehouses, purchases, dues and collections, job orders, reports, Nepali and BS dates, and team roles: eight parts of one set of books.',
     priority: 0.9,
   },
   ...FEATURES.map(f => ({
     path: `/features/${f.slug}`,
-    title: `${f.name} · Hisaab`,
+    name: f.name,
+    title: `${f.name} for Nepali businesses · Hisaab`,
     description: `${f.lede}`.slice(0, 158),
     priority: 0.8,
   })),
   {
     path: '/pricing',
-    title: 'Pricing · Hisaab',
+    name: 'Pricing',
+    title: 'Pricing: plans from NPR 1,500 a month · Hisaab',
     description:
-      'Hisaab plans for Nepali businesses: Basic for a single shop, Pro for wholesalers and print shops with staff, and Enterprise for groups of companies.',
+      'Hisaab plans in Nepalese rupees: Basic (NPR 1,500 a month) for a single shop, Pro (NPR 3,500) for wholesalers and print shops with staff, Enterprise on quote.',
     priority: 0.9,
   },
   {
     path: '/about',
-    title: 'About Hisaab',
+    name: 'About',
+    title: 'About Hisaab and Tech Sangi',
     description:
       'Why Hisaab exists, who builds it, and what it deliberately does and does not do. Built in Nepal by Tech Sangi.',
     priority: 0.6,
   },
   {
     path: '/contact',
-    title: 'Contact · Hisaab',
-    description: 'Get a Hisaab workspace or help with your account. Hisaab is built and supported by Tech Sangi.',
+    name: 'Contact',
+    title: 'Contact and book a demo · Hisaab',
+    description:
+      'Book a demo of Hisaab, ask which plan suits your shop, or get help with your account. Hisaab is built and supported in Nepal by Tech Sangi.',
     priority: 0.6,
   },
   {
     path: '/faq',
-    title: 'Questions and answers · Hisaab',
+    name: 'Questions and answers',
+    title: 'Questions and answers about Hisaab',
     description:
       'Answers about Hisaab: Nepali and BS dates, IRD status, offline drafts, data safety, staff roles, imports and pricing.',
     priority: 0.7,
   },
   {
     path: '/security',
-    title: 'Security · Hisaab',
+    name: 'Security',
+    title: 'Security and backups · Hisaab',
     description:
       'How Hisaab protects your books: company isolation, roles, records that cannot be altered, encrypted nightly backups and secure sign-in.',
     priority: 0.5,
   },
   {
     path: '/privacy',
+    name: 'Privacy policy',
     title: 'Privacy policy · Hisaab',
-    description: 'What information Hisaab stores, why, where it is kept, and your choices.',
+    description:
+      'What information Hisaab, the accounting software from Tech Sangi, stores about you and your business, why, where it is kept, and the choices you have.',
     priority: 0.3,
   },
-  { path: '/terms', title: 'Terms of use · Hisaab', description: 'The terms for using Hisaab.', priority: 0.3 },
+  {
+    path: '/terms',
+    name: 'Terms of use',
+    title: 'Terms of use · Hisaab',
+    description:
+      'The terms for using Hisaab, Tech Sangi’s billing, stock and accounting software for businesses in Nepal: your account, your data, payment and availability.',
+    priority: 0.3,
+  },
 ];
 export const pageMeta = (path: string) => PAGES.find(p => p.path === path);
 export const PUBLIC_PATHS = PAGES.map(p => p.path);

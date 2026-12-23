@@ -20,7 +20,14 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(
 const ld = obj => `<script type="application/ld+json">${JSON.stringify(obj).replace(/</g, '\\u003c')}</script>`;
 const url = path => SITE_URL + (path === '/' ? '/' : path);
 
-const organization = { '@type': 'Organization', '@id': COMPANY.url + '/#org', name: COMPANY.name, url: COMPANY.url };
+const organization = {
+  '@type': 'Organization',
+  '@id': COMPANY.url + '/#org',
+  name: COMPANY.name,
+  url: COMPANY.url,
+  logo: SITE_URL + '/email-logo.png',
+  areaServed: { '@type': 'Country', name: 'Nepal' },
+};
 const software = {
   '@type': 'SoftwareApplication',
   '@id': SITE_URL + '/#app',
@@ -30,6 +37,12 @@ const software = {
   operatingSystem: 'Web browser',
   inLanguage: ['en', 'ne'],
   description: PAGES[0].description,
+  // Plain facts an answer engine can quote: who it is for, where, in which languages, and what it does.
+  audience: { '@type': 'BusinessAudience', audienceType: 'Small businesses in Nepal: shops, wholesalers and print shops' },
+  areaServed: { '@type': 'Country', name: 'Nepal' },
+  availableLanguage: ['English', 'Nepali'],
+  featureList: FEATURES.map(f => f.name),
+  screenshot: SITE_URL + '/site/overview.webp',
   publisher: { '@id': organization['@id'] },
   offers: PLANS.filter(p => p.monthly !== null).map(p => ({
     '@type': 'Offer',
@@ -66,7 +79,7 @@ function structured(page) {
   if (page.path !== '/') {
     const crumbs = [{ name: 'Hisaab', path: '/' }];
     if (page.path.startsWith('/features/')) crumbs.push({ name: 'Features', path: '/features' });
-    crumbs.push({ name: page.title.split(' · ')[0], path: page.path });
+    crumbs.push({ name: page.name, path: page.path });
     graph.push({
       '@type': 'BreadcrumbList',
       itemListElement: crumbs.map((c, i) => ({
@@ -80,10 +93,11 @@ function structured(page) {
   return ld({ '@context': 'https://schema.org', '@graph': graph });
 }
 
+const IMAGE_ALT = 'The Hisaab overview screen for a sample company: cash and bank, money to collect, and cash over the last 90 days.';
+
 function head(page, { robots } = {}) {
   const image = SITE_URL + '/site/overview.webp';
   return [
-    page.path === '/' ? `<link rel="preload" as="image" href="/site/overview.webp" fetchpriority="high" />` : '',
     `<title>${esc(page.title)}</title>`,
     `<meta name="description" content="${esc(page.description)}" />`,
     page.canonical !== false ? `<link rel="canonical" href="${url(page.path)}" />` : '',
@@ -94,8 +108,15 @@ function head(page, { robots } = {}) {
     `<meta property="og:description" content="${esc(page.description)}" />`,
     `<meta property="og:url" content="${url(page.path)}" />`,
     `<meta property="og:image" content="${image}" />`,
+    `<meta property="og:image:width" content="1600" />`,
+    `<meta property="og:image:height" content="1000" />`,
+    `<meta property="og:image:alt" content="${esc(IMAGE_ALT)}" />`,
     `<meta property="og:locale" content="en_NP" />`,
     `<meta name="twitter:card" content="summary_large_image" />`,
+    `<meta name="twitter:title" content="${esc(page.title)}" />`,
+    `<meta name="twitter:description" content="${esc(page.description)}" />`,
+    `<meta name="twitter:image" content="${image}" />`,
+    `<meta name="twitter:image:alt" content="${esc(IMAGE_ALT)}" />`,
     page.ld === false ? '' : structured(page),
   ]
     .filter(Boolean)

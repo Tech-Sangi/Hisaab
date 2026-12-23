@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useReducedMotion } from '../hooks/useReducedMotion';
+import { css } from './cssom';
 
 type Lang = 'en' | 'ne';
 
@@ -205,7 +206,7 @@ function LedgerPage() {
               {lines.map((line, i) => {
                 const delay = LINE_START + i * LINE_GAP;
                 return (
-                  <tr key={i} style={{ animationDelay: `${delay}ms` }}>
+                  <tr key={i} ref={css({ animationDelay: `${delay}ms` })}>
                     <td className={line.credit ? 'cr' : ''}>
                       {line.account}
                       <small>{line.note}</small>
@@ -238,7 +239,7 @@ function LedgerPage() {
             <p
               className={`ledger-page__stamp${balanced ? '' : ' is-off'}`}
               role="status"
-              style={{ animationDelay: `${stampAt}ms` }}
+              ref={css({ animationDelay: `${stampAt}ms` })}
             >
               <span className="ledger-page__stamp-word" lang="ne">
                 {balanced ? 'सन्तुलित' : 'असन्तुलित'}

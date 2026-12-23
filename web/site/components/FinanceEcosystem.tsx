@@ -5,6 +5,7 @@
  */
 import { useState } from 'react';
 import { RICE_PURCHASE, SALE, SALE_PROFIT, SALE_TOTAL, rs } from './demo';
+import { css } from './cssom';
 
 type Node = 'stock' | 'parties' | 'money' | 'ledger' | 'reports' | 'jobs';
 // Each node owns a cell of a 3×3 board (the entry sits in the middle cell), so a node can never spill out of
@@ -106,7 +107,7 @@ export function FinanceEcosystem() {
                   <li
                     key={n.id}
                     className={`eco-node${what ? ' is-on' : ''}`}
-                    style={{ gridColumn: n.col, gridRow: n.row }}
+                    ref={css({ gridColumn: n.col, gridRow: n.row })}
                   >
                     <b>{n.label}</b>
                     <span>{what ?? 'Not affected'}</span>
