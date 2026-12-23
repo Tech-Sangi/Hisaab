@@ -2,8 +2,9 @@
 plan changes. Separate from a company's own Owner role.
 
 Who gets in: only someone granted from the server's command line (`python -m api.admin
-grant-superadmin`), signed in with the browser cookie (not a phone app token), who has entered an
-authenticator code in this session within the last 12 hours. Anyone else gets 404, so the panel
+grant-superadmin`), signed in with the browser cookie (not a phone app token). An admin who has set
+up an authenticator must also have entered its code in this session within the last 12 hours; the
+authenticator is optional and is set up or turned off from inside the panel. Anyone else gets 404, so the panel
 doesn't announce itself. Every route here writes a platform_audit row, reads included.
 """
 
@@ -46,11 +47,16 @@ def verified(session_row) -> bool:
     return at is not None and billing.now() - at < VERIFIED_FOR
 
 
+def let_in(admin, session_row) -> bool:
+    """No authenticator set up: signing in is enough. With one: its code in this session, recently."""
+    return admin is not None and (not admin.totp_secret or verified(session_row))
+
+
 def is_verified_admin(db, user, request: Request) -> bool:
     if not admin_row(db, user) or not request.cookies.get("hisaab_session") or bearer_only(request):
         return False
     _, session_row = _session(request, db)
-    return verified(session_row)
+    return let_in(admin_row(db, user), session_row)
 
 
 def signed_in_admin(request: Request, db: DB):
@@ -67,7 +73,7 @@ def signed_in_admin(request: Request, db: DB):
 
 def superadmin(request: Request, db: DB, who=Depends(signed_in_admin)):
     user, session_row = who
-    if not verified(session_row):
+    if not let_in(admin_row(db, user), session_row):
         raise HTTPException(403, "step_up_required")
     request.state.admin = user
     return user
@@ -101,20 +107,29 @@ class StepUp(BaseModel):
 @router.get("/api/v1/admin/session")
 def admin_session(request: Request, db: DB, who=Depends(signed_in_admin)):
     user, session_row = who
-    is_verified = verified(session_row)
-    until = billing.aware(session_row.admin_verified_at) + VERIFIED_FOR if is_verified else None
+    two_factor = bool(admin_row(db, user).totp_secret)
+    code_entered = two_factor and verified(session_row)
+    until = billing.aware(session_row.admin_verified_at) + VERIFIED_FOR if code_entered else None
     record(db, request, user, "admin.session_checked")
-    return {"name": user.name, "email": user.email, "verified": is_verified, "verified_until": stamp(until)}
+    return {
+        "name": user.name,
+        "email": user.email,
+        "verified": code_entered or not two_factor,
+        "verified_until": stamp(until),
+        "two_factor": two_factor,
+    }
 
 
-@router.post("/api/v1/admin/step-up")
-def step_up(data: StepUp, request: Request, db: DB, who=Depends(signed_in_admin)):
-    user, session_row = who
+def check_code(db, request: Request, user, code: str):
+    """Check an authenticator or recovery code for this admin, counted against the limits. Returns
+    (admin row, method); raises 422 on a wrong code and 409 when no authenticator is set up."""
     limits = request.app.state.limits
     # Checked and counted while holding the admin row lock, so parallel guesses queue up behind each
     # other and each one sees the attempts before it. Every attempt counts before the code is checked;
     # a right code clears both counters.
     admin = db.scalar(select(m.PlatformAdmin).where(m.PlatformAdmin.user_id == user.id).with_for_update())
+    if not admin.totp_secret:
+        raise HTTPException(409, "No authenticator is set up for this account.")
     if limits["totp_day"].blocked(user.id):
         raise HTTPException(
             429,
@@ -125,12 +140,12 @@ def step_up(data: StepUp, request: Request, db: DB, who=Depends(signed_in_admin)
     limits["totp"].fail(user.id)
     limits["totp_day"].fail(user.id)
     secret = billing.decrypt("totp", admin.totp_secret).decode()
-    step = totp.matching_step(secret, data.code, admin.last_totp_step)
+    step = totp.matching_step(secret, code, admin.last_totp_step)
     method = "authenticator"
     if step is not None:
         admin.last_totp_step = step
     else:
-        hashed = totp.recovery_hash(data.code)
+        hashed = totp.recovery_hash(code)
         if hashed in (admin.recovery_hashes or []):
             admin.recovery_hashes = [h for h in admin.recovery_hashes if h != hashed]
             method = "recovery code"
@@ -140,9 +155,71 @@ def step_up(data: StepUp, request: Request, db: DB, who=Depends(signed_in_admin)
             raise HTTPException(422, "That code didn't match. Enter the 6-digit code your authenticator shows now.")
     limits["totp"].clear(user.id)
     limits["totp_day"].clear(user.id)
+    return admin, method
+
+
+@router.post("/api/v1/admin/step-up")
+def step_up(data: StepUp, request: Request, db: DB, who=Depends(signed_in_admin)):
+    user, session_row = who
+    admin, method = check_code(db, request, user, data.code)
     session_row.admin_verified_at = billing.now()
     record(db, request, user, "admin.step_up", details={"method": method, "recovery_left": len(admin.recovery_hashes)})
     return {"verified": True, "recovery_left": len(admin.recovery_hashes)}
+
+
+# ---- Setting up or turning off the authenticator, from inside the panel ---------------------------------------
+
+
+class TwoFactorOn(BaseModel):
+    model_config = {"extra": "forbid"}
+    secret: str = Field(pattern=r"^[A-Z2-7]{16,64}$")
+    code: str = Field(min_length=6, max_length=7)
+
+
+class TwoFactorOff(BaseModel):
+    model_config = {"extra": "forbid"}
+    code: str = Field(min_length=6, max_length=20)
+
+
+@router.post("/api/v1/admin/two-factor/new")
+def new_two_factor(request: Request, db: DB, admin=ADMIN):
+    """A fresh secret to scan. Nothing is saved until a code from it is entered (two-factor/on)."""
+    if admin_row(db, admin).totp_secret:
+        raise HTTPException(409, "An authenticator is already set up. Turn it off first to set up a new one.")
+    billing._subkey("totp")  # 503 now, rather than after scanning, when the server has no key
+    secret = totp.new_secret()
+    record(db, request, admin, "admin.two_factor_started")
+    return {"secret": secret, "uri": totp.otpauth_uri(secret, admin.email)}
+
+
+@router.post("/api/v1/admin/two-factor/on")
+def two_factor_on(data: TwoFactorOn, request: Request, db: DB, admin=ADMIN):
+    row = db.scalar(select(m.PlatformAdmin).where(m.PlatformAdmin.user_id == admin.id).with_for_update())
+    if row.totp_secret:
+        raise HTTPException(409, "An authenticator is already set up.")
+    step = totp.matching_step(data.secret, data.code.replace(" ", ""), 0)
+    if step is None:
+        raise HTTPException(422, "That code didn't match. Enter the 6-digit code the app shows now.")
+    codes = totp.recovery_codes()
+    row.totp_secret = billing.encrypt("totp", data.secret.encode())
+    row.recovery_hashes = [totp.recovery_hash(c) for c in codes]
+    row.last_totp_step = step
+    # This browser has just entered a code; every other session must enter one.
+    db.execute(m.AuthSession.__table__.update().where(m.AuthSession.user_id == admin.id).values(admin_verified_at=None))
+    _, session_row = _session(request, db)
+    session_row.admin_verified_at = billing.now()
+    record(db, request, admin, "admin.two_factor_on")
+    return {"recovery_codes": codes}
+
+
+@router.post("/api/v1/admin/two-factor/off")
+def two_factor_off(data: TwoFactorOff, request: Request, db: DB, admin=ADMIN):
+    row, method = check_code(db, request, admin, data.code)
+    row.totp_secret = None
+    row.recovery_hashes = []
+    row.last_totp_step = 0
+    record(db, request, admin, "admin.two_factor_off", details={"method": method})
+    return {"two_factor": False}
 
 
 # ---- Companies -------------------------------------------------------------------------------------------------

@@ -305,6 +305,16 @@ def test_every_admin_route_writes_the_audit_trail(admin):
             "/api/v1/admin/settings",
             {**client.get("/api/v1/admin/settings").json(), "reason": "Same values, saved again"},
         ),
+        lambda: ("POST", "/api/v1/admin/two-factor/off", {"code": admin["codes"][0]}),
+        lambda: ("POST", "/api/v1/admin/two-factor/new", None),
+        lambda: (
+            "POST",
+            "/api/v1/admin/two-factor/on",
+            {
+                "secret": (fresh := client.post("/api/v1/admin/two-factor/new").json()["secret"]),
+                "code": current_code(fresh),
+            },
+        ),
     ]
     covered = set()
     for call in calls + later:
@@ -333,3 +343,36 @@ def test_the_trail_cannot_be_edited_on_postgresql(admin):
         with pytest.raises(Exception, match="append-only"):
             db.execute(text("DELETE FROM platform_audit"))
             db.commit()
+
+
+def test_an_admin_without_an_authenticator_gets_in_after_signing_in(client):
+    with db_of(client).begin() as db:
+        grant_superadmin(db, "owner@test.np", "test", two_factor=False)
+    session = client.get("/api/v1/admin/session").json()
+    assert session["verified"] is True and session["two_factor"] is False
+    assert client.get("/api/v1/admin/overview").status_code == 200
+    assert client.post("/api/v1/admin/step-up", json={"code": "000000"}).status_code == 409
+
+
+def test_an_admin_sets_up_and_turns_off_the_authenticator_inside_the_panel(client):
+    with db_of(client).begin() as db:
+        grant_superadmin(db, "owner@test.np", "test", two_factor=False)
+    started = client.post("/api/v1/admin/two-factor/new").json()
+    secret = started["secret"]
+    assert started["uri"].startswith("otpauth://")
+    assert client.post("/api/v1/admin/two-factor/on", json={"secret": secret, "code": "000000"}).status_code == 422
+    on = client.post("/api/v1/admin/two-factor/on", json={"secret": secret, "code": current_code(secret)})
+    assert on.status_code == 200 and len(on.json()["recovery_codes"]) == 10
+    assert client.get("/api/v1/admin/session").json()["two_factor"] is True
+    assert client.get("/api/v1/admin/overview").status_code == 200  # this browser just entered a code
+    second = TestClient(client.app)
+    second.post("/api/v1/auth/login", json={"email": "owner@test.np", "password": PASSWORD})
+    assert second.get("/api/v1/admin/overview").status_code == 403  # another browser must enter one
+    assert client.post("/api/v1/admin/two-factor/new").status_code == 409
+    assert client.post("/api/v1/admin/two-factor/off", json={"code": "000000"}).status_code == 422
+    off = client.post("/api/v1/admin/two-factor/off", json={"code": on.json()["recovery_codes"][0]})
+    assert off.status_code == 200
+    assert second.get("/api/v1/admin/overview").status_code == 200
+    with db_of(client).begin() as db:
+        actions = set(db.scalars(select(m.PlatformAudit.action)).all())
+    assert {"admin.two_factor_on", "admin.two_factor_off"} <= actions

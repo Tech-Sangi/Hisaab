@@ -14,8 +14,7 @@ const PYTHON = process.env.HISAAB_PYTHON ?? 'python';
 const AXE = process.env.AXE_PATH;
 const company = 'Billing Test ' + randomUUID().slice(0, 8);
 const owner = { email: 'billing-' + randomUUID() + '@test.invalid', password: randomUUID() + '-Aa1' };
-let secret = '';
-let page: Page; // one signed-in page for the whole run: the admin code is asked once per session
+let page: Page; // one signed-in page for the whole run
 
 function cli(...args: string[]) {
   return execFileSync(PYTHON, ['-m', 'api.admin', ...args], {
@@ -129,22 +128,15 @@ async function payByKeyboard(page: Page, plan: 'basic' | 'pro') {
   await axe(page, 'checkout, sent');
 }
 
+// No authenticator is set up at first, so signing in is enough to open the panel.
 async function openAdmin(page: Page) {
   await page.goto('/admin');
-  const queue = page.getByRole('heading', { name: 'Payments to check' });
-  const code = page.getByLabel('Authenticator code');
-  await expect(queue.or(code)).toBeVisible();
-  if (await queue.isVisible()) return;
-  await expect(code).toBeFocused();
-  await page.keyboard.type(totp(secret));
-  await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Payments to check' })).toBeVisible();
 }
 
 test.beforeAll(async ({ browser }) => {
   cli('create-company', '--company', company, '--name', 'Billing Owner', '--email', owner.email);
-  const granted = cli('grant-superadmin', '--email', owner.email, '--note', 'browser test');
-  secret = /Secret key:\s+([A-Z2-7]+)/.exec(granted)![1];
+  cli('grant-superadmin', '--email', owner.email, '--note', 'browser test');
   page = await (await browser.newContext()).newPage();
   await signIn(page);
 });
@@ -194,6 +186,22 @@ test('an Owner pays by QR and an admin approves it by keyboard', async () => {
   await page.keyboard.press('4');
   await expect(page.getByRole('heading', { name: 'Checkout settings' })).toBeVisible();
   await axe(page, 'admin settings');
+
+  // The authenticator is set up from inside the panel, and turned off again with a recovery code.
+  await page.keyboard.press('5');
+  await expect(page.getByRole('heading', { name: 'Your sign-in' })).toBeVisible();
+  await page.getByRole('button', { name: 'Set up an authenticator' }).click();
+  const secret = (await page.locator('.admin-secret').innerText()).replace(/\s/g, '');
+  await expect(page.getByLabel('Then enter the 6-digit code the app shows')).toBeFocused();
+  await page.keyboard.type(totp(secret));
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('The authenticator is on.')).toBeVisible();
+  await axe(page, 'admin authenticator on');
+  const recovery = await page.locator('.admin-recovery code').first().innerText();
+  await page.getByRole('button', { name: 'I have saved them' }).click();
+  await page.getByLabel(/a recovery code, to turn it off/).fill(recovery);
+  await page.getByRole('button', { name: 'Turn off the authenticator' }).click();
+  await expect(page.getByRole('button', { name: 'Set up an authenticator' })).toBeVisible();
 
   await page.goto('/settings?tab=plan');
   await expect(page.getByText('Pro').first()).toBeVisible();
