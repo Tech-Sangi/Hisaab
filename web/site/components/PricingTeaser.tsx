@@ -33,7 +33,7 @@ export function PricingTeaser({ signedIn }: PricingTeaserProps) {
                 ))}
               </ul>
               <Link
-                className="pricing-card__cta"
+                className="site-button pricing-card__cta"
                 to={signedIn ? '/' : `/contact?plan=${encodeURIComponent(plan.name)}#demo`}
               >
                 {signedIn ? 'Open dashboard' : plan.cta}

@@ -179,14 +179,20 @@ def create_app(database_url=None, testing=False, registration_enabled=None, stat
                 page = (dist / clean / "index.html").resolve()
                 if clean and "." not in clean and page.is_relative_to(dist.resolve()) and page.is_file():
                     return await super().get_response(f"{clean}/index.html", scope)
+                shell = "app.html" if (dist / "app.html").exists() else "index.html"
+                is_route = "." not in path.rsplit("/", 1)[-1]
                 try:
-                    return await super().get_response(path, scope)
+                    response = await super().get_response(path, scope)
                 except StarletteHTTPException as error:
-                    if error.status_code == 404 and "." not in path.rsplit("/", 1)[-1]:
-                        return await super().get_response(
-                            "app.html" if (dist / "app.html").exists() else "index.html", scope
-                        )
+                    if error.status_code == 404 and is_route:
+                        return await super().get_response(shell, scope)
                     raise
+                # With html=True, Starlette answers a missing file with dist/404.html and a 404 status instead of
+                # raising, which sent /login, /sales and every other app address out as "not found". Those are the
+                # app's own routes: serve its shell with a 200, as vercel.json does.
+                if response.status_code == 404 and is_route:
+                    return await super().get_response(shell, scope)
+                return response
 
         app.mount("/", SPAFiles(directory=str(dist), html=True), name="web")
     return app

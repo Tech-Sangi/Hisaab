@@ -32,6 +32,7 @@ import {
 } from './demo';
 import { useCountUp, useInView } from './motion';
 import { InvoiceDemo } from './InvoiceDemo';
+import { css } from './cssom';
 
 function Tile({
   className,
@@ -73,8 +74,8 @@ function StockDemo({ live }: { live: boolean }) {
         <span>{rice.item}</span>
         <b>{qty} bags</b>
         <div className="sd-track">
-          <i style={{ ['--f' as string]: Math.min(1, qty / rice.max) }} />
-          <u style={{ left: `${(rice.reorder / rice.max) * 100}%` }} title="Reorder level" />
+          <i ref={css({ ['--f' as string]: Math.min(1, qty / rice.max) })} />
+          <u ref={css({ left: `${(rice.reorder / rice.max) * 100}%` })} title="Reorder level" />
         </div>
         <small>{low ? `Below reorder level of ${rice.reorder}` : `Reorder level ${rice.reorder}`}</small>
       </div>
@@ -97,7 +98,7 @@ function MoneyDemo() {
     <div className="md">
       <ul>
         {ACCOUNTS_AFTER.map((a, i) => (
-          <li key={a.name} style={{ ['--f' as string]: a.amount / CASH_AFTER, ['--i' as string]: i }}>
+          <li key={a.name} ref={css({ ['--f' as string]: a.amount / CASH_AFTER, ['--i' as string]: i })}>
             <span>{a.name}</span>
             <b>{rs(a.amount)}</b>
             <i />
@@ -120,7 +121,7 @@ function AgingDemo() {
           <i
             key={a.label}
             className={`ag-${i}`}
-            style={{ ['--f' as string]: a.amount / TO_COLLECT, ['--i' as string]: i }}
+            ref={css({ ['--f' as string]: a.amount / TO_COLLECT, ['--i' as string]: i })}
           />
         ))}
       </div>
@@ -159,7 +160,7 @@ function JournalDemo() {
         </thead>
         <tbody>
           {JOURNAL.map((j, i) => (
-            <tr key={j.account} style={{ ['--i' as string]: i }}>
+            <tr key={j.account} ref={css({ ['--i' as string]: i })}>
               <td>{j.account}</td>
               <td className="n">{j.dr ? amt(j.dr) : ''}</td>
               <td className="n">{j.cr ? amt(j.cr) : ''}</td>
@@ -221,10 +222,10 @@ function ReportDemo() {
     <div className="rp">
       <p className="rp-head">Profit and loss, Poush 2083</p>
       {rows.map(([label, v, kind], i) => (
-        <div key={label} className={`rp-row rp-${kind}`} style={{ ['--i' as string]: i }}>
+        <div key={label} className={`rp-row rp-${kind}`} ref={css({ ['--i' as string]: i })}>
           <span>{label}</span>
           <b>{v < 0 ? `(${amt(-v)})` : amt(v)}</b>
-          <i style={{ ['--f' as string]: Math.abs(v) / SALES_AFTER }} />
+          <i ref={css({ ['--f' as string]: Math.abs(v) / SALES_AFTER })} />
         </div>
       ))}
     </div>
@@ -257,7 +258,7 @@ function ExportDemo() {
   return (
     <ul className="ex">
       {files.map(({ icon: Icon, name, note }, i) => (
-        <li key={name} style={{ ['--i' as string]: i }}>
+        <li key={name} ref={css({ ['--i' as string]: i })}>
           <Icon size={22} aria-hidden="true" />
           <span>
             <b>{name}</b>

@@ -4,6 +4,7 @@
  */
 import { useState } from 'react';
 import { SALE, SALE_TOTAL, SHOP, TODAY_BS, TODAY_BS_NE, amt, lineTotal, toNepaliDigits } from './demo';
+import { css } from './cssom';
 
 const T = {
   en: {
@@ -75,7 +76,7 @@ export function InvoiceDemo({ live }: { live: boolean }) {
           </thead>
           <tbody>
             {SALE.lines.map((l, i) => (
-              <tr key={l.item} style={{ ['--i' as string]: i }}>
+              <tr key={l.item} ref={css({ ['--i' as string]: i })}>
                 <td>{lang === 'ne' ? l.itemNe : l.item}</td>
                 <td className="n">{n(String(l.qty))}</td>
                 <td className="n">{n(amt(l.rate))}</td>

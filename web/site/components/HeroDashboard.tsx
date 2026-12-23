@@ -25,6 +25,7 @@ import {
   rs,
 } from './demo';
 import { prefersReducedMotion, useCountUp, useInView } from './motion';
+import { css } from './cssom';
 
 /* How long each beat holds before the next one, in ms (index = current beat). */
 const HOLD = [700, 1500, 950, 950, 950, 950];
@@ -65,7 +66,7 @@ function StockRow({
       <b>
         {shown} {unit}
       </b>
-      <i style={{ ['--f' as string]: qty / max }} />
+      <i ref={css({ ['--f' as string]: qty / max })} />
       <em>{low ? `Below reorder level of ${reorder}` : `Reorder level ${reorder}`}</em>
     </div>
   );
@@ -169,7 +170,7 @@ export function HeroDashboard() {
           <table>
             <tbody>
               {SALE.lines.map((l, i) => (
-                <tr key={l.item} style={{ transitionDelay: `${i * 260}ms` }}>
+                <tr key={l.item} ref={css({ transitionDelay: `${i * 260}ms` })}>
                   <td>{l.item}</td>
                   <td className="n">
                     {l.qty} × {amt(l.rate)}
