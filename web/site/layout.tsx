@@ -8,6 +8,7 @@ import { flushSync } from 'react-dom';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
 import { COMPANY, SITE_URL, pageMeta, PUBLIC_PATHS } from './content';
+import { loadGuide } from './guide/load';
 
 /* Intrinsic sizes of public/site screenshots, so the page reserves their space and nothing jumps as they load. */
 const SHOT_SIZES: Record<string, [number, number]> = {
@@ -136,6 +137,9 @@ function SiteNav({ signedIn }: { signedIn: boolean }) {
           <NavLink to="/pricing" data-label="Pricing">
             Pricing
           </NavLink>
+          <NavLink to="/guide" data-label="Guide" onPointerEnter={loadGuide} onFocus={loadGuide}>
+            Guide
+          </NavLink>
           <NavLink to="/about" data-label="About">
             About
           </NavLink>
@@ -170,6 +174,8 @@ function SiteFooter() {
     ['/pricing', 'Pricing'],
     ['/about', 'About'],
     ['/contact', 'Contact'],
+    ['/guide', 'User guide'],
+    ['/ne/guide', 'प्रयोगकर्ता गाइड'],
     ['/faq', 'Questions'],
     ['/security', 'Security'],
     ['/privacy', 'Privacy'],
@@ -188,7 +194,9 @@ function SiteFooter() {
           <ul className="site-foot-links">
             {links.map(([to, label]) => (
               <li key={to}>
-                <Link to={to}>{label}</Link>
+                <Link to={to} lang={to.startsWith('/ne/') ? 'ne' : undefined}>
+                  {label}
+                </Link>
               </li>
             ))}
           </ul>

@@ -60,7 +60,19 @@ test('the main screens load under the security policy with nothing blocked', asy
 test('the public pages load under the security policy with nothing blocked', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   const blocked = watchForBlocks(page);
-  for (const path of ['/', '/features', '/features/stock', '/pricing', '/about', '/contact', '/faq', '/security']) {
+  for (const path of [
+    '/',
+    '/features',
+    '/features/stock',
+    '/pricing',
+    '/about',
+    '/contact',
+    '/faq',
+    '/security',
+    '/guide',
+    '/guide/selling',
+    '/ne/guide/money',
+  ]) {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await page.waitForLoadState('networkidle');

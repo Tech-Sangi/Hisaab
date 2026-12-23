@@ -1,9 +1,14 @@
+import { lazy, Suspense } from 'react';
 import { Link, Route, Routes } from 'react-router-dom';
 import { Landing } from './landing-new';
 import { FeaturePage, FeaturesIndex } from './features';
 import { About, Contact, Faq, Pricing, Security } from './company';
 import { Privacy, Terms } from './legal';
 import { Page, usePageMeta } from './layout';
+import { loadGuide } from './guide/load';
+
+const GuideIndex = lazy(() => loadGuide().then(m => ({ default: m.GuideIndex })));
+const GuideChapter = lazy(() => loadGuide().then(m => ({ default: m.GuideChapter })));
 
 export { PUBLIC_PATHS } from './content';
 
@@ -29,18 +34,25 @@ export function NotFound({ signedIn }: { signedIn: boolean }) {
 export function PublicRoutes({ signedIn }: { signedIn: boolean }) {
   const p = { signedIn };
   return (
-    <Routes>
-      <Route path="/" element={<Landing {...p} />} />
-      <Route path="/features" element={<FeaturesIndex {...p} />} />
-      <Route path="/features/:slug" element={<FeaturePage {...p} />} />
-      <Route path="/pricing" element={<Pricing {...p} />} />
-      <Route path="/about" element={<About {...p} />} />
-      <Route path="/contact" element={<Contact {...p} />} />
-      <Route path="/faq" element={<Faq {...p} />} />
-      <Route path="/security" element={<Security {...p} />} />
-      <Route path="/privacy" element={<Privacy {...p} />} />
-      <Route path="/terms" element={<Terms {...p} />} />
-      <Route path="*" element={<NotFound {...p} />} />
-    </Routes>
+    // The guide pages wait for their chunk here; a pre-rendered guide page keeps its HTML on screen meanwhile.
+    <Suspense fallback={null}>
+      <Routes>
+        <Route path="/" element={<Landing {...p} />} />
+        <Route path="/features" element={<FeaturesIndex {...p} />} />
+        <Route path="/features/:slug" element={<FeaturePage {...p} />} />
+        <Route path="/pricing" element={<Pricing {...p} />} />
+        <Route path="/about" element={<About {...p} />} />
+        <Route path="/contact" element={<Contact {...p} />} />
+        <Route path="/faq" element={<Faq {...p} />} />
+        <Route path="/security" element={<Security {...p} />} />
+        <Route path="/privacy" element={<Privacy {...p} />} />
+        <Route path="/terms" element={<Terms {...p} />} />
+        <Route path="/guide" element={<GuideIndex {...p} lang="en" />} />
+        <Route path="/guide/:slug" element={<GuideChapter {...p} lang="en" />} />
+        <Route path="/ne/guide" element={<GuideIndex {...p} lang="ne" />} />
+        <Route path="/ne/guide/:slug" element={<GuideChapter {...p} lang="ne" />} />
+        <Route path="*" element={<NotFound {...p} />} />
+      </Routes>
+    </Suspense>
   );
 }

@@ -12,8 +12,9 @@
       // signed-in app and light for the public pages.
       var app = /(^|; )hisaab_signed_in=1/.test(document.cookie);
       try { var saved = localStorage.getItem('hisaab.theme'); document.documentElement.dataset.theme = saved === 'dark' || saved === 'light' ? saved : saved === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : app ? 'dark' : 'light'; } catch (e) {}
-      // Signed in: "/" will open the dashboard, so hide any pre-rendered home page and show the splash.
-      if (app) document.documentElement.dataset.app = '1';
+      // Signed in on "/": the dashboard will open, so hide the pre-rendered home page and show the splash. Other public
+      // pages (pricing, the guide) stay visible to a signed-in person.
+      if (app && location.pathname === '/') document.documentElement.dataset.app = '1';
     </script>
   </head>
   <body>
