@@ -1466,7 +1466,11 @@ export function Editor() {
         {quick && (
           <div className="sticky-actions">
             <span className="sticky-total">
-              {t('Total', 'जम्मा')} <strong className="numeric">{npr(calc.total)}</strong>
+              {t('Total', 'जम्मा')}{' '}
+              {/* Keyed by the amount, so a change replays the tick and the eye catches the new total. */}
+              <strong className="numeric total-tick" key={calc.total}>
+                {npr(calc.total)}
+              </strong>
             </span>
             {actions}
           </div>
