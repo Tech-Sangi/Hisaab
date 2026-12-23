@@ -17,6 +17,7 @@ import base64
 import hashlib
 import hmac
 import json
+import re
 import secrets
 import time
 from decimal import Decimal
@@ -25,7 +26,7 @@ from urllib.parse import urlencode
 import httpx
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 
 from .. import accounting as a
@@ -300,21 +301,38 @@ def google_pending(request: Request):
     return {"email": saved["email"], "name": saved["name"]}
 
 
-MONEY = r"^\d{1,12}(\.\d{1,2})?$"
+MONEY = re.compile(r"^\d{1,12}(\.\d{1,2})?$")
 
 
 class OnboardIn(BaseModel):
     company: str = Field(min_length=2, max_length=180)
     name: str = Field(min_length=2, max_length=120)
-    pan: str = Field(default="", pattern=r"^(\d{9})?$")
+    pan: str = Field(default="", max_length=20)
     phone: str = Field(default="", max_length=40)
     address: str = Field(default="", max_length=300)
     vat_registered: bool = False
-    cash_opening: str = Field(default="0", pattern=MONEY)
-    bank_opening: str = Field(default="0", pattern=MONEY)
+    cash_opening: str = Field(default="0", max_length=24)
+    bank_opening: str = Field(default="0", max_length=24)
     # The phone app sends its ticket and PKCE verifier; the browser's ticket is in its cookie.
     ticket: str = Field(default="", max_length=2000)
     verifier: str = Field(default="", max_length=128)
+
+    @field_validator("pan")
+    @classmethod
+    def nine_digits(cls, value: str) -> str:
+        value = value.strip()
+        if value and not (len(value) == 9 and value.isascii() and value.isdigit()):
+            raise ValueError("a PAN is 9 digits; leave it empty to add it later")
+        return value
+
+    @field_validator("cash_opening", "bank_opening")
+    @classmethod
+    def amount(cls, value: str) -> str:
+        # People write 1,00,000 or 100,000; the commas carry no meaning here.
+        value = value.strip().replace(",", "") or "0"
+        if not MONEY.match(value):
+            raise ValueError("enter an amount in rupees, like 25000 or 25000.50")
+        return value
 
 
 @router.post("/api/v1/auth/google/onboard", status_code=201)

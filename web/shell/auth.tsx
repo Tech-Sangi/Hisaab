@@ -493,7 +493,13 @@ function PasswordField({
 }
 
 type Pending = { email: string; name: string };
-const MONEY = '^\\d{1,12}(\\.\\d{1,2})?$';
+// Commas allowed: people write 1,00,000. The server strips them.
+const MONEY = '^[\\d,]{1,16}(\\.\\d{1,2})?$';
+/* Replaces the browser's vague "match the requested format" with what to type instead. */
+const explain = (message: string) => ({
+  onInvalid: (e: React.FormEvent<HTMLInputElement>) => e.currentTarget.setCustomValidity(message),
+  onInput: (e: React.FormEvent<HTMLInputElement>) => e.currentTarget.setCustomValidity(''),
+});
 
 /* After "Continue with Google" with an email that has no company yet: set the business up. */
 export function Welcome() {
@@ -589,6 +595,7 @@ export function Welcome() {
           inputMode="numeric"
           pattern="\d{9}"
           maxLength={9}
+          {...explain('A PAN is 9 digits. Leave it empty to add it later.')}
           hint="The 9-digit PAN printed on your bills. You can add it later in Settings."
         />
         <Field label="Phone (optional)" name="phone" type="tel" autoComplete="tel" maxLength={40} />
@@ -608,7 +615,8 @@ export function Welcome() {
             inputMode="decimal"
             pattern={MONEY}
             defaultValue="0"
-            hint="Up to 2 decimal places, no commas."
+            hint="For example 25000 or 1,00,000.50"
+            {...explain('Enter an amount in rupees, like 25000 or 1,00,000.50')}
           />
           <Field
             label="Bank balance (Rs)"
@@ -617,9 +625,15 @@ export function Welcome() {
             pattern={MONEY}
             defaultValue="0"
             hint="The total across your business bank accounts."
+            {...explain('Enter an amount in rupees, like 25000 or 1,00,000.50')}
           />
         </fieldset>
         <ErrorNotice error={error} />
+        {error instanceof ApiError && error.status === 409 && (
+          <p className="signin-switch">
+            <Link to="/login">Go to sign in</Link>
+          </p>
+        )}
         <Button type="submit" busy={busy}>
           {busy ? 'Opening your books…' : 'Open my books'}
         </Button>

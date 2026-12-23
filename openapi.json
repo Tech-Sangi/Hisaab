@@ -4103,7 +4103,7 @@
           },
           "pan": {
             "type": "string",
-            "pattern": "^(\\d{9})?$",
+            "maxLength": 20,
             "title": "Pan",
             "default": ""
           },
@@ -4126,13 +4126,13 @@
           },
           "cash_opening": {
             "type": "string",
-            "pattern": "^\\d{1,12}(\\.\\d{1,2})?$",
+            "maxLength": 24,
             "title": "Cash Opening",
             "default": "0"
           },
           "bank_opening": {
             "type": "string",
-            "pattern": "^\\d{1,12}(\\.\\d{1,2})?$",
+            "maxLength": 24,
             "title": "Bank Opening",
             "default": "0"
           },

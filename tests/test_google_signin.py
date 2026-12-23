@@ -79,7 +79,11 @@ def test_new_email_goes_to_onboarding_then_gets_its_company(client, configured):
     bad = client.post(
         "/api/v1/auth/google/onboard", json={"company": "Sita Traders", "name": "Sita", "cash_opening": "1e3"}
     )
-    assert bad.status_code == 422
+    assert bad.status_code == 422 and "like 25000" in bad.text
+    bad_pan = client.post(
+        "/api/v1/auth/google/onboard", json={"company": "Sita Traders", "name": "Sita", "pan": "12345"}
+    )
+    assert bad_pan.status_code == 422 and "a PAN is 9 digits" in bad_pan.text
     r = client.post(
         "/api/v1/auth/google/onboard",
         json={
@@ -87,8 +91,8 @@ def test_new_email_goes_to_onboarding_then_gets_its_company(client, configured):
             "name": "Sita Sharma",
             "pan": "123456789",
             "phone": "9800000000",
-            "cash_opening": "5000",
-            "bank_opening": "20000.50",
+            "cash_opening": "5,000",
+            "bank_opening": "20,000.50",
         },
     )
     assert r.status_code == 201, r.text
