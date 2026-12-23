@@ -80,6 +80,11 @@ Keep local settings and secrets in `.env`, which Git ignores. Use server-side se
 | `STATEMENT_TIMEOUT_SECONDS` | Longest a single database query may run, default `25`, under Vercel's 30-second request limit. A query that runs longer is stopped, nothing is saved, and the user is told to try again. `0` turns the limit off. |
 | `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL` | Optional HTTPS OpenAI-compatible provider URL, server-side credential, and model identifier. Leave blank to use deterministic insights. |
 | `AI_DAILY_LIMIT` | Maximum AI requests per tenant per day; defaults to 25. |
+| `AI_AGENT_ENABLED` | `true` makes the bookkeeping assistant available. It also needs the provider above, and an Owner must turn it on for the company in **Settings → Assistant**. The assistant only drafts entries; a person approves each one before anything is recorded. Defaults to `false`. |
+| `AI_MODEL_SMALL` | Optional cheaper model for assistant turns. After two failed tool calls in a turn it hands over to `AI_MODEL`. The model must support OpenAI-style tool calling. |
+| `AI_AGENT_DAILY_TURNS`, `AI_AGENT_USER_PER_MINUTE` | Assistant messages allowed per company per day (default 200) and per person per minute (default 10). |
+| `AI_MONTHLY_TOKEN_BUDGET` | Tokens per company per month before the assistant pauses; defaults to 2,000,000. An Owner can set a company-specific budget in Settings. |
+| `AI_PRICE_INPUT`, `AI_PRICE_CACHED`, `AI_PRICE_OUTPUT` | USD per million input, cached-input and output tokens, copied from the provider's price page. Used only for the cost estimate in **Settings → Assistant**; 0 shows tokens without a cost. |
 | `APP_URL` | The address people open in their browser, for example `https://books.example.com`. Password reset links point here. |
 | `MAIL_BACKEND` | `console` (default) writes reset emails to the API log instead of sending them; use it only for development. `resend` sends them through Resend. `smtp` sends through any other provider's SMTP relay (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, STARTTLS on 587). The API refuses to start if the chosen backend is missing its settings. |
 | `RESEND_API_KEY` | Resend API key, created with **Sending access** only (it starts with `re_`). Keep it in `.env` or your host's secret store, never in frontend code. |
@@ -130,3 +135,6 @@ Browser tests cover contact creation, invoice draft recovery and posting, Englis
 
 To run the same browser suite against the built Docker application, set `$env:HISAAB_WEB_URL='http://127.0.0.1:8008'` before `npm test`. Latest observed results are recorded in [verification](verification.md).
 
+## Assistant eval
+
+`tests/eval/assistant_cases.jsonl` holds 60 requests in English, Nepali and Romanized Nepali with the proposal each should produce (or none, for unclear and out-of-scope requests). `python scripts/assistant_eval.py --offline` checks the runner without calling a model. `python scripts/assistant_eval.py --yes` sends every case to the configured provider, so it costs money; it reports correct proposals (target 90%), records written without approval (must be 0), p95 latency (target under 10 s), tokens and estimated cost. Run it on staging before turning the assistant on for a company, and after changing `AI_MODEL`.

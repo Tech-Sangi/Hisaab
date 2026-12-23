@@ -41,6 +41,18 @@ class Settings(BaseSettings):
     ai_api_key: str = ""
     ai_model: str = ""
     ai_daily_limit: int = 25
+    # The assistant (proposes records; a person approves each one). Off unless set; each company also opts in.
+    ai_agent_enabled: bool = False
+    # Optional cheaper model for the assistant's first try; it hands over to AI_MODEL when it gets stuck.
+    ai_model_small: str = ""
+    ai_agent_daily_turns: int = 200
+    ai_agent_user_per_minute: int = 10
+    # Tokens a company may use a month unless its owner sets a lower budget.
+    ai_monthly_token_budget: int = 2_000_000
+    # Prices per million tokens in USD, copied from the provider's console, for the usage estimate.
+    ai_price_input: float = 0.0
+    ai_price_cached: float = 0.0
+    ai_price_output: float = 0.0
     session_hours: int = 12
     # The mobile app stays signed in longer (30 days): a phone is personal and locked, and the token
     # lives in Android's encrypted storage. Signing out, password changes and deactivation still end it.

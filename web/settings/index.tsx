@@ -8,6 +8,7 @@ import { Periods } from './Periods';
 import { AuditLog } from './AuditLog';
 import { MyAccount } from './MyAccount';
 import { DeleteAccount } from './DeleteAccount';
+import { Assistant } from './Assistant';
 
 // Pricing by size sets these, so the server keeps them in every list.
 export const AREA_UNITS = ['sq ft', 'sq m'];
@@ -30,7 +31,12 @@ export default function SettingsPage() {
           ['periods', 'Fiscal periods', 'लेखा अवधि'],
         ]
       : []),
-    ...(me.role === 'Owner' ? [['audit', 'Audit history', 'अभिलेख इतिहास']] : []),
+    ...(me.role === 'Owner'
+      ? [
+          ['audit', 'Audit history', 'अभिलेख इतिहास'],
+          ['assistant', 'Assistant', 'सहायक'],
+        ]
+      : []),
     ['account', 'My account', 'मेरो खाता'],
     ['help', 'Getting started', 'सुरुवात'],
   ];
@@ -56,6 +62,8 @@ export default function SettingsPage() {
         <Periods />
       ) : tab === 'audit' && me.role === 'Owner' ? (
         <AuditLog />
+      ) : tab === 'assistant' && me.role === 'Owner' ? (
+        <Assistant />
       ) : tab === 'account' ? (
         <>
           <MyAccount />

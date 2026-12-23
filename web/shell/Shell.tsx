@@ -23,7 +23,8 @@ import {
   X,
 } from 'lucide-react';
 import { send, type Me } from '../api';
-import { useApp } from '../context';
+import { useApp, useData } from '../context';
+import { AssistantDialog, type AssistantStatus } from '../assistant';
 import { Button, ErrorNotice } from '../components';
 import { PageSkeleton, TopProgress } from '../progress';
 import { Overview } from '../overview';
@@ -131,6 +132,8 @@ export function Shell() {
   const searchRef = useRef<HTMLInputElement>(null);
   const [palette, setPalette] = useState<PaletteMode | null>(null);
   const [sheet, setSheet] = useState(false);
+  const [assistant, setAssistant] = useState(false);
+  const assistantOn = useData<AssistantStatus>('/assistant/status').data?.enabled ?? false;
   const [heard, setHeard] = useState('');
   const firstPage = useRef(true);
   const moreRef = useRef<HTMLButtonElement>(null);
@@ -233,6 +236,7 @@ export function Shell() {
     create: () => {
       if (me.document_kinds.length) setPalette('new');
     },
+    assistant: assistantOn ? () => setAssistant(true) : undefined,
     language: () => setLanguage(language === 'en' ? 'ne' : 'en'),
     go: path => navigate(path),
     allowed: may,
@@ -307,8 +311,10 @@ export function Shell() {
         onClose={() => setPalette(null)}
         pages={palettePages}
         onSheet={() => setSheet(true)}
+        onAssistant={assistantOn ? () => setAssistant(true) : undefined}
       />
       <ShortcutSheet open={sheet} onClose={() => setSheet(false)} allowed={may} />
+      <AssistantDialog open={assistant} onClose={() => setAssistant(false)} />
       <a className="skip-link" href="#main">
         {t('Skip to content', 'मुख्य सामग्रीमा जानुहोस्')}
       </a>

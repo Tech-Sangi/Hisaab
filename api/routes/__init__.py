@@ -1,6 +1,19 @@
 """The API's routes, one router per area. create_app() includes them in this order."""
 
-from . import accounting, auth, company, contacts, documents, enquiries, google, imports, inventory, reports, system
+from . import (
+    accounting,
+    assistant,
+    auth,
+    company,
+    contacts,
+    documents,
+    enquiries,
+    google,
+    imports,
+    inventory,
+    reports,
+    system,
+)
 
 ROUTERS = [
     system.router,
@@ -14,4 +27,5 @@ ROUTERS = [
     accounting.router,
     reports.router,
     imports.router,
+    assistant.router,
 ]
