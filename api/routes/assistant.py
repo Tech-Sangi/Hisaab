@@ -58,14 +58,31 @@ def href(row):
     return f"/documents/{row.result_id}"
 
 
-def shown(row):
+MONEY = ("unit_price", "discount", "total")
+
+
+def without_money(preview):
+    """Warehouse staff don't see prices. A stored preview may have been worked out for an owner."""
+    if not isinstance(preview, dict):
+        return preview
+    return {
+        **preview,
+        "net": None,
+        "tax": None,
+        "total": None,
+        "lines": [{k: v for k, v in x.items() if k not in MONEY} for x in preview.get("lines") or []],
+    }
+
+
+def shown(row, user=None):
+    preview = without_money(row.preview) if user is not None and user.role == "Warehouse" else row.preview
     return {
         "id": row.id,
         "action": row.action,
         "kind": row.kind,
         "status": row.status,
         "posted": row.posted,
-        "preview": row.preview,
+        "preview": preview,
         "reason": row.reason,
         "result_id": row.result_id,
         "href": href(row),
@@ -121,7 +138,7 @@ def turn(data: TurnIn, db: DB, user: USER, warehouse: WAREHOUSE):
         raise HTTPException(403, "The assistant is not turned on for your company.")
     conversation = conversation_for(db, user, data.conversation_id, data.language)
     reply, made = agent.run_turn(db, user, warehouse, conversation, data.message, data.language)
-    return {"conversation_id": conversation.id, "reply": reply, "proposals": [shown(x) for x in made]}
+    return {"conversation_id": conversation.id, "reply": reply, "proposals": [shown(x, user) for x in made]}
 
 
 @router.get("/api/v1/assistant/conversations/{conversation_id}")
@@ -142,18 +159,18 @@ def conversation(conversation_id: str, db: DB, user: USER):
     return {
         "id": row.id,
         "messages": [{"role": s.role, "content": s.content, "at": stamp(s.created_at)} for s in steps],
-        "proposals": [shown(x) for x in found],
+        "proposals": [shown(x, user) for x in found],
     }
 
 
 @router.post("/api/v1/assistant/proposals/{proposal_id}/approve")
 def approve(proposal_id: str, data: ApproveIn, db: DB, user: USER):
-    return shown(p.approve(db, user, proposal_id, data.post, data.expected_total))
+    return shown(p.approve(db, user, proposal_id, data.post, data.expected_total), user)
 
 
 @router.post("/api/v1/assistant/proposals/{proposal_id}/reject")
 def reject(proposal_id: str, data: RejectIn, db: DB, user: USER):
-    return shown(p.reject(db, user, proposal_id, data.reason))
+    return shown(p.reject(db, user, proposal_id, data.reason), user)
 
 
 @router.get("/api/v1/assistant/log")
@@ -198,7 +215,7 @@ def log(db: DB, user: USER, limit: int = Query(30, ge=1, le=200)):
             "first_message": first.get(x.id, ""),
             "tokens": int(tokens.get(x.id) or 0),
             "proposals": [
-                {**shown(r), "decided_by": names.get(r.decided_by)}
+                {**shown(r, user), "decided_by": names.get(r.decided_by)}
                 for r in sorted(by.get(x.id, []), key=lambda r: r.created_at)
             ],
         }

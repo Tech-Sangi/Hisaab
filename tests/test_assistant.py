@@ -358,12 +358,10 @@ def test_old_text_is_removed_but_decisions_stay(client, trading, script):
 
 
 def test_provider_outage_is_a_clear_error(client, trading, script, monkeypatch):
-    real = httpx.Client
-    monkeypatch.setattr(
-        provider.httpx, "Client", lambda **kw: real(transport=httpx.MockTransport(lambda r: httpx.Response(503)), **kw)
-    )
+    calls = []
+    monkeypatch.setattr(script, "handler", lambda r: calls.append(r) or httpx.Response(503))
     r = ask(client, "hello")
-    assert r.status_code == 503
+    assert r.status_code == 503 and len(calls) == 1
     assert client.get("/api/v1/insights").status_code == 200
 
 
@@ -373,3 +371,80 @@ def test_tool_loop_stops_after_the_round_limit(client, trading, script):
     body = ask(client, "loop forever").json()
     assert len(script.bodies) == agent.ROUNDS
     assert body["reply"]
+
+
+def test_owner_cannot_raise_the_budget_above_the_server_ceiling(client, trading, script, monkeypatch):
+    monkeypatch.setattr(settings, "ai_monthly_token_budget", 5000)
+    r = client.put("/api/v1/assistant/settings", json={"enabled": True, "token_budget": 100_000_000})
+    assert r.json()["budget"] == 5000
+    assert client.put("/api/v1/assistant/settings", json={"enabled": True, "token_budget": 10}).json()["budget"] == 10
+
+
+def test_daily_turn_cap_is_reserved_before_the_model_is_called(client, trading, script, monkeypatch):
+    monkeypatch.setattr(settings, "ai_agent_daily_turns", 1)
+    script.say("Hello.")
+    assert ask(client, "hello").status_code == 200
+    calls = len(script.bodies)
+    assert ask(client, "hello again").status_code == 429
+    assert len(script.bodies) == calls  # refused before any tokens were spent
+    assert client.get("/api/v1/assistant/usage").json()["turns"] == 1
+
+
+def test_a_later_failure_keeps_the_record_of_tokens_already_spent(client, trading, script, monkeypatch):
+    calls = []
+    scripted = script.call("find_products", query="Rice").handler
+
+    def flaky(request):
+        calls.append(request)
+        return scripted(request) if len(calls) == 1 else httpx.Response(503)
+
+    monkeypatch.setattr(script, "handler", flaky)
+    r = ask(client, "find rice")
+    assert r.status_code == 200, (len(calls), r.text)
+    assert r.json()["proposals"] == []
+    usage = client.get("/api/v1/assistant/usage").json()
+    assert usage["turns"] == 1 and usage["tokens_in"] == 1000
+
+
+def test_sales_staff_are_not_told_suppliers(client, trading, script):
+    post_doc(
+        client,
+        "goods_receipt",
+        trading,
+        contact_id=trading["supplier"],
+        lines=[{"product_id": trading["product"], "quantity": "3", "unit_price": "1100"}],
+    )
+    as_role(client, "Sales")
+    script.call("low_stock").say("Low stock listed.")
+    ask(client, "what is low")
+    low = json.loads(script.bodies[1]["messages"][-1]["content"])["data"]
+    assert low and all(x["last_supplier"] is None for x in low)
+
+
+def test_warehouse_staff_never_get_prices_from_a_stored_preview():
+    from types import SimpleNamespace
+
+    from api.routes.assistant import shown
+
+    row = SimpleNamespace(
+        id="p",
+        action="document",
+        kind="goods_receipt",
+        status="pending",
+        posted=False,
+        reason="",
+        result_id=None,
+        created_at=None,
+        decided_at=None,
+        payload={},
+        preview={
+            "net": "100",
+            "tax": "13",
+            "total": "113",
+            "lines": [{"name": "Rice", "quantity": "1", "unit_price": "100", "discount": "0", "total": "100"}],
+        },
+    )
+    seen = shown(row, SimpleNamespace(role="Warehouse"))["preview"]
+    assert seen["total"] is None and seen["net"] is None and seen["tax"] is None
+    assert seen["lines"] == [{"name": "Rice", "quantity": "1"}]
+    assert shown(row, SimpleNamespace(role="Owner"))["preview"]["total"] == "113"

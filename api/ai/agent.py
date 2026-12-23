@@ -12,6 +12,7 @@ from decimal import Decimal
 
 from fastapi import HTTPException
 from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 
 from .. import models as m
 from ..calendar import today
@@ -65,26 +66,49 @@ def month_tokens(db, tenant_id):
 
 
 def budget(tenant):
-    return tenant.ai_token_budget or settings.ai_monthly_token_budget
+    """The server's monthly budget is the ceiling: an owner can only lower it for their company."""
+    ceiling = settings.ai_monthly_token_budget
+    return min(tenant.ai_token_budget, ceiling) if tenant.ai_token_budget else ceiling
 
 
 def usage_row(db, tenant_id):
-    row = db.scalar(select(m.AIUsage).where(m.AIUsage.tenant_id == tenant_id, m.AIUsage.date == today()))
+    found = select(m.AIUsage).where(m.AIUsage.tenant_id == tenant_id, m.AIUsage.date == today())
+    row = db.scalar(found)
     if row is None:
-        row = m.AIUsage(
-            tenant_id=tenant_id, date=today(), requests=0, turns=0, tokens_in=0, tokens_cached=0, tokens_out=0, cost=0
-        )
-        db.add(row)
-        db.flush()
+        try:
+            with db.begin_nested():  # two first turns of the day can race to make the row
+                row = m.AIUsage(
+                    tenant_id=tenant_id,
+                    date=today(),
+                    requests=0,
+                    turns=0,
+                    tokens_in=0,
+                    tokens_cached=0,
+                    tokens_out=0,
+                    cost=0,
+                )
+                db.add(row)
+                db.flush()
+        except IntegrityError:
+            row = db.scalar(found)
     return row
 
 
 def check_limits(db, user, tenant):
+    """Reserve today's turn first, in one UPDATE. On Postgres that also locks the company's usage row until this
+    request ends, so turns sent at once run one after another, and each sees the tokens the last one spent."""
+    row = usage_row(db, tenant.id)
+    reserved = db.execute(
+        update(m.AIUsage)
+        .where(m.AIUsage.id == row.id, m.AIUsage.turns < settings.ai_agent_daily_turns)
+        .values(turns=m.AIUsage.turns + 1)
+        .execution_options(synchronize_session=False)
+    ).rowcount
+    db.refresh(row)
+    if not reserved:
+        raise HTTPException(429, "The assistant's daily limit for your company is reached. Try again tomorrow.")
     if month_tokens(db, tenant.id) >= budget(tenant):
         raise HTTPException(429, "This month's assistant budget is used up. Numeric insights still work.")
-    row = usage_row(db, tenant.id)
-    if (row.turns or 0) >= settings.ai_agent_daily_turns:
-        raise HTTPException(429, "The assistant's daily limit for your company is reached. Try again tomorrow.")
     recent = db.scalar(
         select(func.count(m.AIStep.id)).where(
             m.AIStep.tenant_id == tenant.id,
@@ -141,7 +165,6 @@ def run_turn(db, user, warehouse, conversation, text, language):
     tenant = db.get(m.Tenant, user.tenant_id)
     purge_old_text(db, tenant.id)
     usage = check_limits(db, user, tenant)
-    usage.turns = (usage.turns or 0) + 1
     note = f"(Today is {today().isoformat()}. Reply in {'Nepali' if language == 'ne' else 'English'}.)"
     messages = [
         {"role": "system", "content": system_prompt(user)},
@@ -152,7 +175,7 @@ def run_turn(db, user, warehouse, conversation, text, language):
     schema = tools.schemas(user)
     model = settings.ai_model_small or settings.ai_model
     started, made, failures, reply = time.monotonic(), [], 0, ""
-    for _ in range(ROUNDS):
+    for round_number in range(ROUNDS):
         left = DEADLINE - (time.monotonic() - started)
         if left < 3:
             break
@@ -160,8 +183,8 @@ def run_turn(db, user, warehouse, conversation, text, language):
             answer = provider.chat(messages, schema, model, timeout=min(15.0, left))
         except provider.ProviderError as error:
             step(db, user, conversation, "assistant", model=model, error=str(error)[:300])
-            if made:
-                break
+            if made or round_number:
+                break  # tokens were already spent this turn: keep their record rather than roll it back
             raise HTTPException(503, "The assistant can't reach its AI service right now. Try again shortly.")
         price = provider.cost(answer["tokens_in"], answer["tokens_cached"], answer["tokens_out"])
         usage.tokens_in = (usage.tokens_in or 0) + answer["tokens_in"]

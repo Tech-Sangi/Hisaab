@@ -17,7 +17,7 @@ from .. import models as m
 from .. import reports
 from .. import scope as sc
 from ..calendar import today
-from ..security import READ_COSTS, can_read_document
+from ..security import FINANCE, READ_COSTS, can_read_document
 from . import proposals as p
 
 LIMIT = 8
@@ -228,7 +228,8 @@ def low_stock(db, user, warehouse, args):
     names = dict(db.execute(select(m.Contact.id, m.Contact.name).where(m.Contact.tenant_id == user.tenant_id)).all())
     result = []
     for x in alerts:
-        supplier = last_supplier(db, user.tenant_id, x["id"])
+        # Suppliers and purchases are for the finance roles, as on the purchase pages.
+        supplier = last_supplier(db, user.tenant_id, x["id"]) if user.role in FINANCE else None
         level, have = Decimal(x["reorder_level"]), Decimal(x["quantity"])
         result.append(
             {
