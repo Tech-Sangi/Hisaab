@@ -188,6 +188,7 @@
   color: var(--color-accent-2);
   font-size: var(--text-md);
   letter-spacing: 0.06em;
+  white-space: nowrap;
   transform: rotate(-2deg);
 }
 .bill-slip-terms {

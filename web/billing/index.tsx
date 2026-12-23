@@ -110,7 +110,8 @@ export function PlanPanel() {
         <>
           <section className="panel form-panel plan-current" aria-labelledby="plan-current-title">
             <h2 id="plan-current-title">
-              {t('Your plan', 'तपाईंको योजना')}: {data.plan.plan_name} <StatusLabel status={data.plan.status} />
+              {t('Your plan', 'तपाईंको योजना')}: {data.plan.plan_name}{' '}
+              {data.plan.status !== 'trial' && <StatusLabel status={data.plan.status} />}
             </h2>
             <p>
               {data.plan.status === 'complimentary'

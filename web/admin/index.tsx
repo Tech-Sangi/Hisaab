@@ -377,6 +377,7 @@ function Queue() {
                     aria-selected={row.id === current?.id}
                     tabIndex={row.id === current?.id ? 0 : -1}
                     onClick={() => setSelected(row.id)}
+                    onFocus={() => setSelected(row.id)}
                   >
                     <span className="admin-queue-company">{row.company}</span>
                     <span className="admin-queue-meta">
@@ -432,8 +433,14 @@ function Desk({ id, onDialog }: { id: string; onDialog: (d: 'approve' | 'reject'
               <div>
                 <h2>{row.company}</h2>
                 <p>
-                  {row.plan_name}, {row.period === 'year' ? '1 year' : '1 month'}. Now on {row.current_plan.plan_name}{' '}
-                  <StatusLabel status={row.current_plan.status} />
+                  {row.plan_name}, {row.period === 'year' ? '1 year' : '1 month'}. Now on {row.current_plan.plan_name}
+                  {row.current_plan.ends_on ? ` until ${row.current_plan.ends_on}` : ''}
+                  {['expired', 'suspended'].includes(row.current_plan.status) && (
+                    <>
+                      {' '}
+                      <StatusLabel status={row.current_plan.status} />
+                    </>
+                  )}
                 </p>
               </div>
               <StatusLabel status={row.status} />
@@ -452,8 +459,8 @@ function Desk({ id, onDialog }: { id: string; onDialog: (d: 'approve' | 'reject'
               <div className="notice warning" role="status">
                 <AlertTriangle size={18} aria-hidden="true" />
                 <p>
-                  This screenshot looks the same as one another company sent ({row.possible_duplicate_of.join(', ')}).
-                  Check the transaction ID on both before approving.
+                  This screenshot looks the same as the one sent with {row.possible_duplicate_of.join(', ')}. Compare
+                  the transaction IDs before approving.
                 </p>
               </div>
             )}
@@ -666,6 +673,17 @@ function RejectDialog({
   );
 }
 
+// The plan's name, with its state only when the name doesn't already say it ("Free trial" twice reads oddly).
+function PlanName({ name, status }: { name: string; status: string }) {
+  return status === 'trial' ? (
+    <>{name}</>
+  ) : (
+    <>
+      {name} <StatusLabel status={status} />
+    </>
+  );
+}
+
 /* ---- Companies --------------------------------------------------------------------------------------- */
 
 function Companies() {
@@ -765,7 +783,7 @@ function Companies() {
                         </th>
                         <td>{org.owner_email}</td>
                         <td>
-                          {org.plan_name} <StatusLabel status={org.status} />
+                          <PlanName name={org.plan_name} status={org.status} />
                         </td>
                         <td>{day(org.ends_at)}</td>
                         <td className="numeric">{org.users}</td>
@@ -819,7 +837,7 @@ function OrgDialog({ id, onClose }: { id: string; onClose: () => void }) {
         {org => (
           <div className="admin-org">
             <p>
-              {org.plan_name} <StatusLabel status={org.status} />{' '}
+              <PlanName name={org.plan_name} status={org.status} />{' '}
               {org.subscription.ends_on ? `until ${org.subscription.ends_on}` : 'with no end date'}
               {org.subscription.suspended_reason && `. Paused: ${org.subscription.suspended_reason}`}
             </p>

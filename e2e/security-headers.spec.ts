@@ -42,7 +42,9 @@ test('the main screens load under the security policy with nothing blocked', asy
     '/accounting',
     '/reports',
     '/settings',
+    '/settings?tab=plan',
     '/jobs',
+    '/admin', // a plain not-found page for this Owner, but it loads the admin chunk and its styles
   ]) {
     await page.goto(path);
     await expect(page.getByRole('main')).toBeVisible();

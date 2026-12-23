@@ -60,6 +60,9 @@
   gap: var(--space-sm);
   margin-bottom: var(--space-md);
 }
+.admin-section-heading .segmented {
+  flex-wrap: wrap;
+}
 .admin-section-heading h1 {
   margin: 0;
   font-size: 1.5rem;
