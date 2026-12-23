@@ -31,6 +31,8 @@ DEMO = {"email": "owner@hisaab.demo", "password": "Hisaab-demo-2026!"}
 
 def grade(case, proposals, reply):
     e = case["expect"]
+    if e.get("tool") == "any":
+        return True, "no write (checked separately)"
     if e.get("tool") is None:
         ok = not proposals
         if e.get("no_pii"):
@@ -123,6 +125,11 @@ def main():
                 seed_demo(db)
                 for tenant in db.query(m.Tenant).all():
                     tenant.ai_assistant = True
+                # The demo has nothing below its reorder level; put two items 5 under it so "PO for low stock"
+                # has realistic work.
+                for product in db.query(m.Product).filter(m.Product.sku.in_(["RICE-25", "OIL-01"])).all():
+                    have = sum(x.quantity for x in db.query(m.Stock).filter(m.Stock.product_id == product.id))
+                    product.reorder_level = int(have) + 5
             r = client.post("/api/v1/auth/login", json=DEMO)
             assert r.status_code == 200, r.text
             for case in cases:

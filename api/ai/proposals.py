@@ -128,9 +128,11 @@ def document_payload(db, user, args):
             ),
             None,
         )
-        if not walk_in:
-            raise ProposalError("Say who the customer is, or record a counter sale once from the sales form.")
-        payload["contact_id"] = walk_in.id
+        if walk_in:
+            payload["contact_id"] = walk_in.id
+        else:
+            # Like the sales form, the shared walk-in customer is made on first use: here, at approval.
+            payload["walk_in"] = True
     lines = []
     for line in args.get("lines") or []:
         product = a.owned(db, m.Product, line["product_id"], user.tenant_id)
@@ -158,7 +160,8 @@ def document_payload(db, user, args):
 
 def check_document(db, user, payload):
     """Every check saving and posting would make that can be made without writing. Returns DocumentIn."""
-    data = s.DocumentIn.model_validate(payload)
+    walk_in = bool(payload.get("walk_in"))
+    data = s.DocumentIn.model_validate({k: v for k, v in payload.items() if k != "walk_in"})
     allow_document(user, data.kind)
     tenant = db.get(m.Tenant, user.tenant_id)
     calendar_info(data.date.isoformat())
@@ -190,12 +193,14 @@ def check_document(db, user, payload):
         raise ProposalError("Add at least one product line.")
     if data.kind in {"receipt", "payment", "expense"} and data.amount <= 0:
         raise ProposalError("Give a positive amount.")
-    if data.kind not in {"expense", "transfer"} and not data.contact_id:
+    if data.kind not in {"expense", "transfer"} and not data.contact_id and not (walk_in and data.kind == "sale"):
         raise ProposalError("Say which customer or supplier this is for.")
     return data
 
 
 def document_preview(db, user, data, payload):
+    from ..routes.contacts import WALK_IN
+
     doc = SimpleNamespace(
         kind=data.kind,
         payload=payload,
@@ -240,7 +245,11 @@ def document_preview(db, user, data, payload):
     return {
         "kind": data.kind,
         "date": data.date.isoformat(),
-        "contact": {"id": contact.id, "name": contact.name} if contact else None,
+        "contact": {"id": contact.id, "name": contact.name}
+        if contact
+        else {"id": None, "name": WALK_IN}
+        if payload.get("walk_in")
+        else None,
         "warehouse": names.get(data.warehouse_id),
         "destination": names.get(data.destination_id),
         "lines": lines,
@@ -266,6 +275,8 @@ def build_document(db, user, args):
     except (ProposalError, HTTPException, ValidationError, KeyError, ValueError) as error:
         raise ProposalError(problem(error)) from error
     stored = data.model_dump(mode="json")
+    if payload.get("walk_in"):
+        stored["walk_in"] = True
     return "document", data.kind, stored, document_preview(db, user, data, stored)
 
 
@@ -425,6 +436,8 @@ def approve(db, user, proposal_id, post=True, expected_total=None):
             raise HTTPException(
                 409, f"The total is now {current['total']}, not {expected_total}. Review it and approve again."
             )
+        if row.payload.get("walk_in"):
+            data = data.model_copy(update={"contact_id": contacts.walk_in_contact(db, user)["id"]})
         made = documents.add_document(data, db, user, idempotency_key=key)
         result_id = made["id"]
         if post:
