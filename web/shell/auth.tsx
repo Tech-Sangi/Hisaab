@@ -560,7 +560,10 @@ export function Welcome() {
           Continue with Google
         </a>
         <p className="signin-switch">
-          Already have a workspace? <Link to="/login">Sign in</Link>
+          Already have a workspace?{' '}
+          <Link className="text-button" to="/login">
+            Sign in
+          </Link>
         </p>
       </AuthLayout>
     );
@@ -631,7 +634,9 @@ export function Welcome() {
         <ErrorNotice error={error} />
         {error instanceof ApiError && error.status === 409 && (
           <p className="signin-switch">
-            <Link to="/login">Go to sign in</Link>
+            <Link className="text-button" to="/login">
+              Go to sign in
+            </Link>
           </p>
         )}
         <Button type="submit" busy={busy}>

@@ -6012,6 +6012,14 @@ a.workspace span {
 }
 .signin-top .brand {
   font-size: 1.75rem;
+  min-height: 44px;
+}
+/* Tap targets on the sign-in card reach 44px without changing how the text sits. */
+.signin-forgot .text-button,
+.signin-switch .text-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }
 .signin-story {
   grid-area: story;
@@ -6220,7 +6228,6 @@ a.workspace span {
 .signin-switch .text-button {
   color: var(--color-forest);
   font-weight: 600;
-  min-height: 24px;
 }
 .signin-foot {
   grid-area: foot;
