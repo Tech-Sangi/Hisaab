@@ -2027,6 +2027,15 @@ i.ag-3 {
     border-left: 0;
     border-top: 1px solid var(--color-rule);
   }
+  /*
+   * The bill and the stock card share one grid cell under the window, so the cell is as tall as the taller card from
+   * the first paint. They used to switch from display: none into the flow one after the other, which made the hero
+   * grow by up to 460px and back while it played and moved everything below it, the scroll scene included.
+   */
+  .hd-stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
   .hd-invoice,
   .hd-stock {
     position: relative;
@@ -2035,11 +2044,18 @@ i.ag-3 {
     bottom: auto;
     width: auto;
     margin-top: 12px;
-    display: none;
+    grid-row: 2;
+    grid-column: 1;
+    align-self: start;
   }
-  .hd-invoice.is-writing:not(.is-done),
+  /* One card at a time in the shared cell: the stock card comes in once the bill has gone. */
   .hd-stock.is-in {
-    display: grid;
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  .hd-invoice.is-done ~ .hd-stock.is-in {
+    opacity: 1;
+    transform: none;
   }
   .ft {
     padding: 22px;
