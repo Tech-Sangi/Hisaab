@@ -38,7 +38,10 @@ const software = {
   inLanguage: ['en', 'ne'],
   description: PAGES[0].description,
   // Plain facts an answer engine can quote: who it is for, where, in which languages, and what it does.
-  audience: { '@type': 'BusinessAudience', audienceType: 'Small businesses in Nepal: shops, wholesalers and print shops' },
+  audience: {
+    '@type': 'BusinessAudience',
+    audienceType: 'Small businesses in Nepal: shops, wholesalers and print shops',
+  },
   areaServed: { '@type': 'Country', name: 'Nepal' },
   availableLanguage: ['English', 'Nepali'],
   featureList: FEATURES.map(f => f.name),
@@ -79,6 +82,8 @@ function structured(page) {
   if (page.path !== '/') {
     const crumbs = [{ name: 'Hisaab', path: '/' }];
     if (page.path.startsWith('/features/')) crumbs.push({ name: 'Features', path: '/features' });
+    const guide = page.lang === 'ne' ? '/ne/guide' : '/guide';
+    if (page.path.startsWith(guide + '/')) crumbs.push({ name: PAGES.find(p => p.path === guide).name, path: guide });
     crumbs.push({ name: page.name, path: page.path });
     graph.push({
       '@type': 'BreadcrumbList',
@@ -93,7 +98,8 @@ function structured(page) {
   return ld({ '@context': 'https://schema.org', '@graph': graph });
 }
 
-const IMAGE_ALT = 'The Hisaab overview screen for a sample company: cash and bank, money to collect, and cash over the last 90 days.';
+const IMAGE_ALT =
+  'The Hisaab overview screen for a sample company: cash and bank, money to collect, and cash over the last 90 days.';
 
 function head(page, { robots } = {}) {
   // Link previews (WhatsApp, Facebook, LinkedIn) need a JPEG or PNG at 1.91:1; some skip WebP, and WhatsApp
@@ -114,7 +120,19 @@ function head(page, { robots } = {}) {
     `<meta property="og:image:width" content="1200" />`,
     `<meta property="og:image:height" content="630" />`,
     `<meta property="og:image:alt" content="${esc(IMAGE_ALT)}" />`,
-    `<meta property="og:locale" content="en_NP" />`,
+    `<meta property="og:locale" content="${page.lang === 'ne' ? 'ne_NP' : 'en_NP'}" />`,
+    // A page with a twin in the other language names both, and English as the default.
+    ...(page.alternate
+      ? [
+          [page.lang, page.path],
+          [page.lang === 'ne' ? 'en' : 'ne', page.alternate],
+        ]
+          .sort(([a]) => (a === 'en' ? -1 : 1))
+          .flatMap(([lang, path]) => [
+            `<link rel="alternate" hreflang="${lang}" href="${url(path)}" />`,
+            lang === 'en' ? `<link rel="alternate" hreflang="x-default" href="${url(path)}" />` : '',
+          ])
+      : []),
     `<meta name="twitter:card" content="summary_large_image" />`,
     `<meta name="twitter:title" content="${esc(page.title)}" />`,
     `<meta name="twitter:description" content="${esc(page.description)}" />`,
@@ -128,11 +146,26 @@ function head(page, { robots } = {}) {
 
 function pageHtml(page, body, opts) {
   return shell
+    .replace('<html lang="en"', `<html lang="${page.lang ?? 'en'}"`)
     .replace(/\s*<title>[\s\S]*?<\/title>/, '')
     .replace(/\s*<meta name="description"[^>]*>/, '')
     .replace('</head>', `  ${head(page, opts)}\n  </head>`)
     .replace(/<noscript>[\s\S]*?<\/noscript>/, '')
     .replace('<div id="root"></div>', `<div id="root"><div data-prerendered>${body}</div></div>`);
+}
+
+// Every pre-rendered page must also be routed to its own file by both hosts; otherwise it would be served the app shell
+// there and show the wrong page. Fail the build instead of finding out after a deploy.
+{
+  const vercel = JSON.parse(readFileSync('vercel.json', 'utf8')).routes.find(r => r.dest === '/$1/index.html');
+  const routed = new RegExp(`^${vercel.src}$`);
+  const cloudfront = readFileSync('infra/aws/template.yaml', 'utf8').match(/var pages = (\[[^\]]*\]);/)[1];
+  const listed = new Set(JSON.parse(cloudfront.replace(/'/g, '"')));
+  const missing = PAGES.map(p => p.path).filter(p => p !== '/' && (!routed.test(p) || !listed.has(p)));
+  if (missing.length) {
+    console.error(`Not routed in vercel.json and infra/aws/template.yaml: ${missing.join(', ')}`);
+    process.exit(1);
+  }
 }
 
 const write = (file, text) => {
@@ -145,7 +178,7 @@ const write = (file, text) => {
 // <body>, where it no longer holds up the first paint. Both are files on this site, so the strict CSP
 // (style-src 'self', no inline styles) is unchanged. Dark-mode and reduced-motion rules are kept because they are only
 // chosen in the browser.
-const bodies = PAGES.map(page => render(page.path));
+const bodies = await Promise.all(PAGES.map(page => render(page.path)));
 const beasties = new Beasties({
   path: dist,
   publicPath: '/',
@@ -218,7 +251,7 @@ write(
       canonical: false,
       ld: false,
     },
-    render('/404-not-found'),
+    await render('/404-not-found'),
     { robots: true },
   ),
 );
@@ -255,6 +288,9 @@ ${FEATURES.map(f => `- [${f.name}](${url('/features/' + f.slug)}): ${f.lede}`).j
 ## Plans
 ${PLANS.map(p => `- ${p.name} (${price(p)}): ${p.for}`).join('\n')}
 - Details: ${url('/pricing')}
+
+## User guide
+- [User guide](${url('/guide')}): step-by-step help for every part of the app, also in Nepali at ${url('/ne/guide')}.
 
 ## Questions and answers
 ${FAQ.map(([q, a]) => `- ${q} ${a}`).join('\n')}

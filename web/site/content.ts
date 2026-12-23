@@ -3,6 +3,8 @@
  * pre-renderer for <head>, sitemap.xml and llms.txt), features, plans and FAQ.
  * Keep claims here true to what the app does; the FAQ and features feed search engines and AI answers.
  */
+import { CHAPTER_META as CHAPTERS, GUIDE_DESCRIPTION, GUIDE_TITLE, guidePath } from './guide/meta';
+
 export const SITE_URL = 'https://hisaab.techsangi.com.np';
 export const COMPANY = { name: 'Tech Sangi', url: 'https://techsangi.com.np' };
 export const LAST_UPDATED = '2026-12-15';
@@ -285,7 +287,16 @@ export const FAQ: [string, string][] = [
 
 /* One entry per public page: used for <title>, description, canonical link, sitemap and llms.txt. */
 /** `name` is the page's short name, used in breadcrumbs (structured data) where the full title would be too long. */
-export type PageMeta = { path: string; name: string; title: string; description: string; priority: number };
+/** `lang` and `alternate` mark a page written in Nepali and its English twin (or the reverse), for hreflang. */
+export type PageMeta = {
+  path: string;
+  name: string;
+  title: string;
+  description: string;
+  priority: number;
+  lang?: 'en' | 'ne';
+  alternate?: string;
+};
 export const PAGES: PageMeta[] = [
   {
     path: '/',
@@ -366,6 +377,29 @@ export const PAGES: PageMeta[] = [
       'The terms for using Hisaab, Tech Sangi’s billing, stock and accounting software for businesses in Nepal: your account, your data, payment and availability.',
     priority: 0.3,
   },
+  ...(['en', 'ne'] as const).flatMap(lang => {
+    const other = lang === 'en' ? 'ne' : 'en';
+    return [
+      {
+        path: guidePath(lang),
+        name: GUIDE_TITLE[lang],
+        title: lang === 'en' ? 'User guide: how to use Hisaab' : 'प्रयोगकर्ता गाइड: Hisaab कसरी चलाउने',
+        description: GUIDE_DESCRIPTION[lang],
+        priority: 0.7,
+        lang,
+        alternate: guidePath(other),
+      },
+      ...CHAPTERS.map(c => ({
+        path: guidePath(lang, c.slug),
+        name: c.title[lang],
+        title: `${c.title[lang]} · ${GUIDE_TITLE[lang]}`,
+        description: c.summary[lang],
+        priority: 0.6,
+        lang,
+        alternate: guidePath(other, c.slug),
+      })),
+    ];
+  }),
 ];
 export const pageMeta = (path: string) => PAGES.find(p => p.path === path);
 export const PUBLIC_PATHS = PAGES.map(p => p.path);

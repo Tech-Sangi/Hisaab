@@ -39,7 +39,9 @@ class Boundary extends Component<{ children: ReactNode }, { error: boolean }> {
 // Public pages (landing, features, pricing, company, legal). Their own chunk, so the signed-in app never downloads them.
 const PublicRoutes = lazy(() => import('./site').then(m => ({ default: m.PublicRoutes })));
 const PUBLIC = new Set(['/', '/features', '/pricing', '/about', '/contact', '/faq', '/security', '/privacy', '/terms']);
-const isPublic = (path: string) => PUBLIC.has(path) || path.startsWith('/features/');
+// The user guide is /guide and /guide/<chapter>, and the same under /ne for Nepali.
+const isPublic = (path: string) =>
+  PUBLIC.has(path) || path.startsWith('/features/') || /^\/(ne\/)?guide(\/[\w-]+)?\/?$/.test(path);
 
 // Set by the server at sign-in (not secret, not HttpOnly) so "/" can open the dashboard without first showing the landing page.
 const HINT = 'hisaab_signed_in';

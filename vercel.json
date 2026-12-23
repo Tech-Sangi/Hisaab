@@ -21,7 +21,7 @@
     {
       "src": "/((?!api/).*)",
       "headers": {
-        "Content-Security-Policy": "default-src 'self'; script-src 'self' 'sha256-8ckjReJNe0XCtre8se6n4rk9kthtHeCinN141ktjTbE='; style-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+        "Content-Security-Policy": "default-src 'self'; script-src 'self' 'sha256-4oU33AQFVKZKC4grIQHoek5QygBSkvu1n+ZQGdjEb1Y='; style-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
         "X-Frame-Options": "DENY",
         "X-Content-Type-Options": "nosniff",
         "Referrer-Policy": "same-origin",
@@ -37,7 +37,7 @@
       "handle": "filesystem"
     },
     {
-      "src": "/(features|features/(?:billing|stock|purchases|collections|jobs|reports|nepali|team)|pricing|about|contact|faq|security|privacy|terms)/?",
+      "src": "/(features|features/(?:billing|stock|purchases|collections|jobs|reports|nepali|team)|pricing|about|contact|faq|security|privacy|terms|guide|guide/(?:start|setup|selling|jobs|buying|returns|stock|money|safety|roles|keyboard|glossary|faq)|ne/guide|ne/guide/(?:start|setup|selling|jobs|buying|returns|stock|money|safety|roles|keyboard|glossary|faq))/?",
       "dest": "/$1/index.html"
     },
     {
