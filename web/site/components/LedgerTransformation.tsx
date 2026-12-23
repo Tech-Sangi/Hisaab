@@ -340,6 +340,99 @@ function Stage({ stage, refs }: { stage: number; refs?: { current: Record<string
   );
 }
 
+/* The record cards as plain flowing HTML, for the phone stills. */
+function Record({ id }: { id: Id }) {
+  const r = RECORDS[id];
+  return (
+    <div className={`ltx-record tone-${r.tone}`}>
+      <span className="ltx-kind">{r.kind}</span>
+      <span className="ltx-title">{r.title}</span>
+      <b>{r.value}</b>
+    </div>
+  );
+}
+
+/* Which records sit together in stages 2 and 3, read from the same layout the wide scene uses. */
+const GROUPS: { title: string; ids: Id[] }[] = [
+  { title: 'Sales and jobs', ids: ['billbook', 'job'] },
+  { title: 'Stock', ids: ['sack', 'grn'] },
+  { title: 'Money', ids: ['qr', 'cheque', 'khata', 'receipt'] },
+];
+const BOOKS: { title: string; ids: Id[] }[] = [
+  { title: 'Stock', ids: ['sack'] },
+  { title: 'Jobs', ids: ['job'] },
+  { title: 'To collect', ids: ['khata'] },
+  { title: 'Recent activity', ids: ['billbook', 'qr', 'cheque'] },
+];
+
+/*
+ * Phones: the 960-wide scene shrinks to about a third, which left its card text 3-4px tall. From stage 1 on,
+ * the still shows the same records and figures laid out for the width instead. Stage 0 stays the picture of
+ * the papers. Decorative and hidden from screen readers; the step text says the same thing.
+ */
+function PhoneStill({ stage }: { stage: number }) {
+  if (stage === 0) return <Stage stage={0} />;
+  if (stage === 1)
+    return (
+      <div className="ltx-phone" aria-hidden="true">
+        {IDS.filter(id => id !== 'calc').map(id => (
+          <Record key={id} id={id} />
+        ))}
+      </div>
+    );
+  if (stage === 2)
+    return (
+      <div className="ltx-phone" aria-hidden="true">
+        {GROUPS.map(g => (
+          <div key={g.title} className="ltx-phone-group">
+            <span className="ltx-phone-head">{g.title}</span>
+            {g.ids.map(id => (
+              <Record key={id} id={id} />
+            ))}
+          </div>
+        ))}
+      </div>
+    );
+  if (stage === 3)
+    return (
+      <div className="ltx-phone ltx-phone-window" aria-hidden="true">
+        <b className="ltx-phone-brand">
+          hisaab<span>.</span>
+        </b>
+        {BOOKS.map(g => (
+          <div key={g.title} className="ltx-phone-group">
+            <span className="ltx-phone-label">{g.title}</span>
+            {g.ids.map(id => (
+              <Record key={id} id={id} />
+            ))}
+          </div>
+        ))}
+      </div>
+    );
+  return (
+    <div className="ltx-phone ltx-phone-window ltx-dash ltx-phone-dash" aria-hidden="true">
+      <div className="ltx-dash-tile">
+        <span>Cash and bank</span>
+        <strong>{rs(CASH_AFTER)}</strong>
+      </div>
+      <div className="ltx-dash-tile">
+        <span>To collect</span>
+        <strong>{rs(TO_COLLECT)}</strong>
+        <small>{rs(OVERDUE)} overdue</small>
+      </div>
+      <div className="ltx-dash-tile is-lime">
+        <span>Profit this month</span>
+        <strong>{rs(PROFIT_AFTER)}</strong>
+      </div>
+      <div className="ltx-dash-alert">
+        <span>Reorder soon</span>
+        <strong>Basmati rice, {STOCK_AFTER[0].qty} bags left</strong>
+        <small>Reorder level is {STOCK_AFTER[0].reorder}</small>
+      </div>
+    </div>
+  );
+}
+
 export function LedgerTransformation() {
   const root = useRef<HTMLElement>(null);
   const refs = useRef<Record<string, Element | null>>({});
@@ -435,7 +528,7 @@ export function LedgerTransformation() {
                     <span>{s.text}</span>
                   </p>
                   <div className="ltx-snap">
-                    <Stage stage={i} />
+                    <PhoneStill stage={i} />
                   </div>
                 </li>
               ))}

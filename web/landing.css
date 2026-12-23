@@ -968,6 +968,62 @@
   font-size: 18px;
 }
 
+/* Phone stills (stages 1-4): the scene's cards in normal flow, at a size a phone can read. */
+.ltx-phone {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+}
+.ltx-phone .ltx-record {
+  position: static;
+  padding: 8px 12px;
+}
+.ltx-phone .ltx-title {
+  white-space: normal;
+}
+.ltx-phone-group {
+  display: grid;
+  gap: 6px;
+}
+.ltx-phone-group + .ltx-phone-group {
+  margin-top: 6px;
+}
+.ltx-phone-head {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--lime);
+}
+.ltx-phone-window {
+  margin: 10px;
+  border-radius: 14px;
+  background: var(--sheet);
+  color: var(--sheet-ink);
+}
+.ltx-phone-window .ltx-record {
+  box-shadow: none;
+  border: 1px solid var(--sheet-rule);
+  background: #fff;
+}
+.ltx-phone-brand {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--forest);
+}
+.ltx-phone-brand span {
+  color: #1f6b45;
+}
+.ltx-phone-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--sheet-muted);
+}
+.ltx-dash.ltx-phone-dash {
+  position: static;
+  display: grid;
+  grid-template-columns: 1fr;
+  padding: 14px;
+}
+
 /* ---------- feature demonstrations ---------- */
 .fg-head {
   display: grid;
