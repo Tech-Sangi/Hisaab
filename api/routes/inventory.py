@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import func, select
 
 from .. import accounting as a, models as m, schemas as s
-from .. import products as pr
+from .. import billing, products as pr
 from ..deps import DB, USER, WAREHOUSE
 from ..security import FINANCE, READ_COSTS, require
 
@@ -87,6 +87,7 @@ def warehouses(db: DB, user: USER):
 def add_warehouse(data: s.WarehouseIn, db: DB, user: USER):
     require(user, FINANCE)
     a.tenant_lock(db, user.tenant_id)
+    billing.require_room(db, user.tenant_id, "warehouses")
     data.name = " ".join(data.name.split())
     key = data.name.lower()
     for existing in db.scalars(select(m.Warehouse.name).where(m.Warehouse.tenant_id == user.tenant_id)):

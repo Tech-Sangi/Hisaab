@@ -89,6 +89,16 @@ class Settings(BaseSettings):
     # Let a Google-verified email with no account set up a new company, even where password
     # sign-up is closed. Off by default: the live site creates accounts by invitation.
     google_signup_enabled: bool = False
+    # Plans paid by QR (api/billing.py). BILLING_SECRET_KEY encrypts payment screenshots and super admin
+    # authenticator secrets, and signs the short-lived screenshot links: any long random string, the same on
+    # every instance, kept in Vercel's environment or SSM. Unset outside tests = payment proofs and the
+    # admin panel are switched off. It is not ENCRYPTION_KEY, which belongs to the backups.
+    billing_secret_key: str = ""
+    # The merchant whose QR is shown, and the QR image under public/. Super admins can't change the image:
+    # a stolen admin session must not be able to redirect payments.
+    billing_merchant_name: str = "Tech Sangi Private Limited"
+    billing_qr_image: str = "/billing/techsangi-fonepay.webp"
+    billing_trial_days: int = 30
 
     @field_validator("*", mode="before")
     @classmethod

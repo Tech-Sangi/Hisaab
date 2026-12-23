@@ -6,7 +6,7 @@ from fastapi import APIRouter, Header, HTTPException, Query, Response
 from sqlalchemy import select
 
 from .. import accounting as a, models as m, schemas as s
-from .. import scope as sc
+from .. import billing, scope as sc
 from ..calendar import today
 from ..config import settings
 from ..deps import DB, USER, WAREHOUSE
@@ -200,6 +200,7 @@ def allocate_payment(doc_id: str, data: s.AllocateIn, db: DB, user: USER):
 def set_job(doc_id: str, data: s.JobIn, db: DB, user: USER):
     if user.role == "Viewer":
         raise HTTPException(403, "Viewers cannot change job status")
+    billing.require_feature(db, user.tenant_id, "jobs")
     doc = sc.workable(db, user, doc_id)
     allow_document(user, doc.kind)
     if doc.kind not in {"sale", "quotation"}:

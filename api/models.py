@@ -8,8 +8,10 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     JSON,
+    LargeBinary,
     Numeric,
     String,
     Text,
@@ -17,6 +19,7 @@ from sqlalchemy import (
     CheckConstraint,
     create_engine,
     event,
+    text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
@@ -102,6 +105,9 @@ class AuthSession(Base):
     token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # When a super admin last entered an authenticator code in this session. The admin panel needs it within
+    # the last 12 hours; signing out deletes the session and with it this mark.
+    admin_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class AuthThrottle(Base):
@@ -382,6 +388,109 @@ class AIProposal(Base):
     reason: Mapped[str] = mapped_column(String(300), default="")
     result_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Subscription(Base):
+    """A company's plan and the period it has paid for. Only a super admin's approval or action changes it;
+    nothing renews by itself. See api/billing.py for what each plan allows."""
+
+    __tablename__ = "subscriptions"
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), primary_key=True)
+    plan: Mapped[str] = mapped_column(String(20), default="trial")
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # None: no end
+    suspended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    suspended_reason: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class PaymentRequest(Base):
+    """One attempt to pay for a plan: chosen, paid by QR, proof sent, then approved or rejected by a person."""
+
+    __tablename__ = "payment_requests"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "idempotency_key"),
+        # A company has at most one request in progress, so a double click or a second tab can't open another.
+        Index(
+            "one_open_payment_request",
+            "tenant_id",
+            unique=True,
+            postgresql_where=text("status IN ('awaiting_proof', 'submitted')"),
+            sqlite_where=text("status IN ('awaiting_proof', 'submitted')"),
+        ),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), index=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    idempotency_key: Mapped[str] = mapped_column(String(128))
+    reference: Mapped[str] = mapped_column(String(16), unique=True)
+    plan: Mapped[str] = mapped_column(String(20))
+    period: Mapped[str] = mapped_column(String(10))
+    amount_npr: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(20), default="awaiting_proof", index=True)
+    payer_name: Mapped[str] = mapped_column(String(120), default="", server_default="")
+    payer_phone: Mapped[str] = mapped_column(String(20), default="", server_default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    marked_paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    reviewed_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    reject_reason: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    period_start: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    period_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class PaymentProof(Base):
+    """The payment screenshot, re-encoded without metadata and encrypted. Never served from a public address."""
+
+    __tablename__ = "payment_proofs"
+    request_id: Mapped[str] = mapped_column(ForeignKey("payment_requests.id", ondelete="CASCADE"), primary_key=True)
+    ciphertext: Mapped[bytes] = mapped_column(LargeBinary)
+    mime: Mapped[str] = mapped_column(String(30))
+    width: Mapped[int] = mapped_column(Integer)
+    height: Mapped[int] = mapped_column(Integer)
+    size: Mapped[int] = mapped_column(Integer)
+    sha256: Mapped[str] = mapped_column(
+        String(64), index=True
+    )  # picture fingerprint (api/proofs.py), to spot a reused screenshot
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class PlatformAdmin(Base):
+    """Tech Sangi staff who run the platform. Granted only from the server's command line (api/admin.py)."""
+
+    __tablename__ = "platform_admins"
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    totp_secret: Mapped[bytes] = mapped_column(LargeBinary)  # encrypted
+    recovery_hashes: Mapped[list] = mapped_column(JSON, default=list)
+    last_totp_step: Mapped[int] = mapped_column(Integer, default=0)  # a code is accepted once
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    granted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    note: Mapped[str] = mapped_column(String(200), default="", server_default="")
+
+
+class PlatformAudit(Base):
+    """Every super admin action, including looking at a payment screenshot. Append-only."""
+
+    __tablename__ = "platform_audit"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    admin_id: Mapped[str] = mapped_column(String(36), index=True)
+    action: Mapped[str] = mapped_column(String(60), index=True)
+    tenant_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    target_id: Mapped[str] = mapped_column(String(36), default="", server_default="")
+    details: Mapped[dict] = mapped_column(JSON, default=dict)
+    ip: Mapped[str] = mapped_column(String(64), default="", server_default="")
+    request_id: Mapped[str] = mapped_column(String(32), default="", server_default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, index=True)
+
+
+class PlatformSetting(Base):
+    """Checkout details a super admin can change: prices, merchant name, support contacts, hours."""
+
+    __tablename__ = "platform_settings"
+    key: Mapped[str] = mapped_column(String(40), primary_key=True)
+    value: Mapped[dict] = mapped_column(JSON, default=dict)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
 def database(url, statement_timeout_seconds=25):

@@ -7,7 +7,7 @@ from sqlalchemy import delete, func, select
 
 from .. import accounting as a, models as m, schemas as s
 from .. import emails as mail
-from .. import products as pr
+from .. import billing, products as pr
 from .. import scope as sc
 from ..deps import DB, USER
 from ..security import password_hash, require, verify_password
@@ -81,6 +81,8 @@ def users(db: DB, user: USER):
 @router.post("/api/v1/users", status_code=201)
 def add_user(data: s.UserIn, request: Request, db: DB, user: USER, tasks: BackgroundTasks):
     require(user, {"Owner"})
+    a.tenant_lock(db, user.tenant_id)
+    billing.require_room(db, user.tenant_id, "members")
     # Works in only means something for staff; Owner and Accountant always see every warehouse.
     works_in = sc.assignable(db, user.tenant_id, data.warehouse_id) if data.role in sc.STAFF else None
     new = m.User(
@@ -122,6 +124,9 @@ def update_user(user_id: str, data: s.UserUpdate, db: DB, user: USER):
         changes["role"] = [member.role, data.role]
         member.role = data.role
     if data.active is not None and data.active != member.active:
+        if data.active:
+            a.tenant_lock(db, user.tenant_id)
+            billing.require_room(db, user.tenant_id, "members")
         changes["active"] = [member.active, data.active]
         member.active = data.active
         if not data.active:

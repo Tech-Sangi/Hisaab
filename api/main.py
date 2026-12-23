@@ -79,6 +79,8 @@ def create_app(database_url=None, testing=False, registration_enabled=None, stat
         settings.registration_enabled if registration_enabled is None else registration_enabled
     )
     app.state.outbox = [] if testing else None  # tests read sent emails here
+    if testing and not settings.billing_secret_key:
+        settings.billing_secret_key = _secrets.token_hex(32)  # a real server reads BILLING_SECRET_KEY
     if not testing:
         check_mail_settings()
 
@@ -146,7 +148,11 @@ def create_app(database_url=None, testing=False, registration_enabled=None, stat
     # address (uvicorn applies X-Forwarded-For from FORWARDED_ALLOW_IPS peers).
     on_vercel = app.state.on_vercel = bool(os.environ.get("VERCEL")) and not testing
     shared = (settings.shared_rate_limits or on_vercel) and not testing
-    limit = (lambda name, n: SharedFailureLimiter(factory, name, n)) if shared else (lambda name, n: FailureLimiter(n))
+    limit = (
+        (lambda name, n, window=900: SharedFailureLimiter(factory, name, n, window))
+        if shared
+        else (lambda name, n, window=900: FailureLimiter(n, window))
+    )
     app.state.limits = {
         "ip": limit("ip", 30),  # failed sign-ins from one address
         "account": limit("account", 10),  # failed sign-ins for one email, from anywhere
@@ -156,6 +162,10 @@ def create_app(database_url=None, testing=False, registration_enabled=None, stat
         "reset_account": limit("reset_account", 3),  # every reset-link request for one email, existing or not
         "reset_token": limit("reset_token", 20),  # invalid or expired reset tokens from one address
         "demo_ip": limit("demo_ip", 5),  # every demo request from one address
+        "pay_request": limit("pay_request", 6, 3600),  # payment requests a company starts in an hour
+        "proof_tenant": limit("proof_tenant", 10, 3600),  # screenshots one company uploads in an hour
+        "proof_ip": limit("proof_ip", 20, 3600),  # screenshots from one address in an hour
+        "totp": limit("totp", 5),  # wrong authenticator codes for one super admin
     }
     challenge_on = settings.auth_challenge and not testing
     challenge_secret = settings.auth_challenge_secret or _secrets.token_hex(32)

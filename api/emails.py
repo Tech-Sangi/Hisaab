@@ -114,3 +114,25 @@ def account_deleted(name: str, address: str, company: str) -> Email:
         "accounting records. They show as made by a former user.\n\n"
         f"If you didn't delete it, talk to an Owner of {company}.\n\nHisaab",
     )
+
+
+def plan_activated(name: str, company: str, plan: str, ends_on: str, reference: str) -> Email:
+    return Email(
+        f"Your Hisaab {plan} plan is on",
+        f"Hello {name},\n\nWe checked your payment ({reference}) and switched on the {plan} plan for {company}. "
+        f"It runs until {ends_on}, Nepal time.\n\n"
+        "It doesn't renew by itself. Before it ends we'll remind you in the app, and you can pay again from "
+        f"Settings, then Plan.\n{sign_in_link()}\n\nHisaab",
+        "Open Hisaab",
+    )
+
+
+def payment_rejected(name: str, company: str, reference: str, reason: str) -> Email:
+    return Email(
+        "We couldn't confirm your Hisaab payment",
+        f"Hello {name},\n\nWe couldn't match payment {reference} for {company} to money received.\n\n"
+        f"Reason: {reason}\n\n"
+        "If you did pay, send the screenshot again from Settings, then Plan, or reply to this email. Nothing in "
+        f"your books has changed.\n{sign_in_link()}\n\nHisaab",
+        "Open Hisaab",
+    )
