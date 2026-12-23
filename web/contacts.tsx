@@ -17,6 +17,7 @@ import {
   QueryState,
   SearchInput,
   Select,
+  TabBar,
 } from './components';
 
 type Statement = {
@@ -343,20 +344,17 @@ function ContactStatement({ id }: { id: string }) {
                   ? t('Supplier statement', 'आपूर्तिकर्ता विवरण')
                   : t('Customer statement', 'ग्राहक विवरण')}
               </h2>
-              <div className="tabs">
-                <button
-                  className={tab === 'transactions' ? 'selected' : ''}
-                  onClick={() => setParams({ tab: 'transactions' })}
-                >
-                  {t('Transactions', 'कारोबार')}
-                </button>
-                <button className={tab === 'ledger' ? 'selected' : ''} onClick={() => setParams({ tab: 'ledger' })}>
-                  {t('Ledger', 'खाता')}
-                </button>
-                <button className={tab === 'aging' ? 'selected' : ''} onClick={() => setParams({ tab: 'aging' })}>
-                  {t('Outstanding', 'बाँकी')}
-                </button>
-              </div>
+              <TabBar
+                className="tabs"
+                items={[
+                  ['transactions', 'Transactions', 'कारोबार'],
+                  ['ledger', 'Ledger', 'खाता'],
+                  ['aging', 'Outstanding', 'बाँकी'],
+                ]}
+                value={tab}
+                onChange={key => setParams({ tab: key })}
+                label={t('Statement views', 'विवरण दृश्य')}
+              />
             </div>
             {tab === 'transactions' ? (
               <DocumentsTable docs={data.documents} showContact={false} />
@@ -467,26 +465,22 @@ export default function Contacts() {
       {query.data && <ContactCharts contacts={query.data} />}
       <section className="panel">
         <div className="table-toolbar">
-          <div className="tabs">
-            {[
+          <TabBar
+            className="tabs"
+            items={[
               ['all', 'All contacts', 'सबै'],
               ['customer', 'Customers', 'ग्राहक'],
               ['supplier', 'Suppliers', 'आपूर्तिकर्ता'],
-            ].map(([value, en, ne]) => (
-              <button
-                key={value}
-                className={kind === value ? 'selected' : ''}
-                onClick={() =>
-                  setParams(p => {
-                    p.set('kind', value);
-                    return p;
-                  })
-                }
-              >
-                {t(en, ne)}
-              </button>
-            ))}
-          </div>
+            ]}
+            value={kind}
+            onChange={value =>
+              setParams(p => {
+                p.set('kind', value);
+                return p;
+              })
+            }
+            label={t('Contact type', 'सम्पर्कको प्रकार')}
+          />
           <SearchInput
             value={search}
             onChange={v =>

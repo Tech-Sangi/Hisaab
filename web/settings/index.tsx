@@ -1,6 +1,6 @@
 import { useSearchParams } from 'react-router-dom';
 import { useApp } from '../context';
-import { PageHeading } from '../components';
+import { PageHeading, TabBar } from '../components';
 import { Company } from './Company';
 import { Team } from './Team';
 import { ImportManager } from './ImportManager';
@@ -40,13 +40,12 @@ export default function SettingsPage() {
         title={t('Settings', 'सेटिङ')}
         description={t('Your business details, team, and accounting controls.', 'व्यवसाय विवरण, टोली र लेखा नियन्त्रण।')}
       />
-      <div className="page-tabs">
-        {menu.map(([key, en, ne]) => (
-          <button key={key} className={tab === key ? 'selected' : ''} onClick={() => setParams({ tab: key })}>
-            {t(en, ne)}
-          </button>
-        ))}
-      </div>
+      <TabBar
+        items={menu}
+        value={tab}
+        onChange={key => setParams({ tab: key })}
+        label={t('Settings sections', 'सेटिङ खण्ड')}
+      />
       {tab === 'company' && me.role === 'Owner' ? (
         <Company />
       ) : tab === 'team' && me.role === 'Owner' ? (

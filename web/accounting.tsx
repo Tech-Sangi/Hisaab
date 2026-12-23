@@ -16,6 +16,7 @@ import {
   QueryState,
   Select,
   Success,
+  TabBar,
 } from './components';
 
 type BankRow = {
@@ -239,17 +240,16 @@ function AdvancedAccounting() {
           <small>{t('Ledger and stock control', 'खाता र मौज्दात मिलान')}</small>
         </div>
       </div>
-      <div className="page-tabs">
-        {[
+      <TabBar
+        items={[
           ['journals', 'Journal entries', 'जर्नल'],
           ['cash', 'Cash & bank ledger', 'नगद र बैंक खाता'],
           ['bank', 'Bank reconciliation', 'बैंक मिलान'],
-        ].map(([key, en, ne]) => (
-          <button key={key} className={tab === key ? 'selected' : ''} onClick={() => setParams({ tab: key })}>
-            {t(en, ne)}
-          </button>
-        ))}
-      </div>
+        ]}
+        value={tab}
+        onChange={key => setParams({ tab: key })}
+        label={t('Accounting views', 'लेखा दृश्य')}
+      />
       {['Owner', 'Accountant'].includes(me.role) && (
         <div className="action-links">
           <Link className="button quiet" to="/new/expense">

@@ -31,9 +31,9 @@ test('simple accounting shows money in plain words, with no accountant terms', a
     await expect(main.getByText(word)).toHaveCount(0);
   }
   await page.goto('/reports');
-  await expect(page.getByRole('button', { name: 'Trial balance', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Balance sheet', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Cash flow', exact: true })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Trial balance', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: 'Balance sheet', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: 'Cash flow', exact: true })).toBeVisible();
 });
 
 test('hidden advanced tabs fall back to the simple view', async ({ page }) => {
@@ -51,10 +51,10 @@ test('owner turns on advanced accounting in settings and it survives a company s
   await page.reload();
   await expect(page.getByRole('radio', { name: /^Advanced/ })).toBeChecked();
   await page.goto('/accounting');
-  await expect(page.getByRole('button', { name: 'Journal entries' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Bank reconciliation' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Journal entries' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Bank reconciliation' })).toBeVisible();
   await page.goto('/reports');
-  await expect(page.getByRole('button', { name: 'Trial balance', exact: true })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Trial balance', exact: true })).toBeVisible();
 });
 
 test('a sale paid by QR is counted as QR money, not cash', async ({ page }) => {

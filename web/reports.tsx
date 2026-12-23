@@ -2,7 +2,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Download, Printer } from 'lucide-react';
 import { npr, num, withWarehouse, type Aging, type Stock } from './api';
 import { DateText, useAdvanced, useApp, useData } from './context';
-import { Empty, Field, Paged, PageHeading, QueryState } from './components';
+import { Empty, Field, Paged, PageHeading, QueryState, TabBar } from './components';
 import { RankBars, StackBar, Waterfall, type Step } from './charts';
 
 // Balance sheet and trial balance are accountant tools; shops see them only with Advanced accounting on.
@@ -152,13 +152,14 @@ export default function Reports() {
         }
       />
       <div className="reports-layout">
-        <nav className="report-nav" aria-label="Report type">
-          {menu.map(([key, en, ne]) => (
-            <button key={key} className={tab === key ? 'selected' : ''} onClick={() => update('tab', key)}>
-              {t(en, ne)}
-            </button>
-          ))}
-        </nav>
+        <TabBar
+          className="report-nav"
+          vertical
+          items={menu}
+          value={tab}
+          onChange={key => update('tab', key)}
+          label={t('Report type', 'प्रतिवेदनको प्रकार')}
+        />
         <div className="report-content">
           <div className="report-filters">
             <Field
