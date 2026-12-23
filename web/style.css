@@ -6743,7 +6743,7 @@ a.workspace span {
 }
 /* Speed: intro animations used to stagger in over ~2s, which read as a slow app.
    Everything inside a page now settles within about a third of a second. */
-.route-view *:not(.sk):not(.skeleton > div):not([class*='spin']) {
+.route-view *:not(.sk):not(.skeleton > div):not([class*='spin']):not(.notice):not(.line-item):not(.total-tick) {
   animation-delay: 0s !important;
   animation-duration: 0.32s !important;
 }
@@ -9417,5 +9417,122 @@ kbd {
   }
   .shortcut-groups section:first-child {
     grid-row: span 2;
+  }
+}
+
+/* ---------- Motion that shows what changed ----------
+   Each piece answers "what just happened?": a dialog arrived, a bill line was added, the total moved,
+   a notice appeared. Nothing moves for people who asked for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  /* Dialogs rise a little and fade; the palette and shortcut sheet also fade out when closed. */
+  .modal,
+  .palette,
+  .shortcut-sheet {
+    transition:
+      opacity 170ms var(--ease-out),
+      transform 170ms var(--ease-out),
+      overlay 170ms allow-discrete,
+      display 170ms allow-discrete;
+  }
+  .modal:not([open]),
+  .palette:not([open]),
+  .shortcut-sheet:not([open]) {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  .modal[open],
+  .palette[open],
+  .shortcut-sheet[open] {
+    opacity: 1;
+    transform: none;
+  }
+  @starting-style {
+    .modal[open],
+    .palette[open],
+    .shortcut-sheet[open] {
+      opacity: 0;
+      transform: translateY(10px) scale(0.985);
+    }
+  }
+  .modal::backdrop,
+  .palette::backdrop,
+  .shortcut-sheet::backdrop {
+    transition:
+      opacity 170ms linear,
+      overlay 170ms allow-discrete,
+      display 170ms allow-discrete;
+    opacity: 0;
+  }
+  .modal[open]::backdrop,
+  .palette[open]::backdrop,
+  .shortcut-sheet[open]::backdrop {
+    opacity: 1;
+  }
+  @starting-style {
+    .modal[open]::backdrop,
+    .palette[open]::backdrop,
+    .shortcut-sheet[open]::backdrop {
+      opacity: 0;
+    }
+  }
+  .palette-option {
+    transition: background-color 90ms linear;
+  }
+
+  /* A new bill line drops into place with a brief wash of the accent, like a fresh row ruled in a ledger. */
+  .line-items > .line-item {
+    animation: line-arrive 420ms var(--ease-out);
+  }
+  @keyframes line-arrive {
+    from {
+      opacity: 0;
+      transform: translateY(-6px);
+      background-color: color-mix(in srgb, var(--color-accent) 28%, transparent);
+    }
+    60% {
+      opacity: 1;
+      transform: none;
+      background-color: color-mix(in srgb, var(--color-accent) 14%, transparent);
+    }
+    to {
+      background-color: transparent;
+    }
+  }
+
+  /* The bill total nudges up and settles each time it changes. */
+  .total-tick {
+    display: inline-block;
+    animation: total-tick 300ms var(--ease-out);
+  }
+  @keyframes total-tick {
+    from {
+      transform: translateY(-3px);
+      color: var(--color-accent-2);
+    }
+  }
+
+  /* Notices slide in from the left edge; an error also gives one small shake so it is not missed. */
+  .notice {
+    animation: notice-in 220ms var(--ease-out);
+  }
+  .notice.error {
+    animation:
+      notice-in 220ms var(--ease-out),
+      notice-shake 360ms 220ms ease-in-out;
+  }
+  @keyframes notice-in {
+    from {
+      opacity: 0;
+      transform: translateX(-8px);
+    }
+  }
+  @keyframes notice-shake {
+    25%,
+    75% {
+      transform: translateX(-3px);
+    }
+    50% {
+      transform: translateX(3px);
+    }
   }
 }
