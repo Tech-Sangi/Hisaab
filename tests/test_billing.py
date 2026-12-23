@@ -8,7 +8,7 @@ import pytest
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 from PIL import Image
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from api import billing, deps, models as m, proofs
 from billing_helpers import (
@@ -352,7 +352,9 @@ def test_paying_again_for_a_running_plan_adds_on_but_a_change_starts_now(client)
 # ---- Migration 016 ---------------------------------------------------------------------------------------------
 
 
-def test_migration_gives_existing_companies_a_trial_and_runs_twice_safely(client):
+def test_migration_keeps_existing_companies_free_and_writable_and_runs_twice_safely(client, monkeypatch):
+    """A company already keeping its books (production's client) must never go read-only because plans
+    arrived: 016 makes every existing company complimentary with no end. Only later sign-ups get the trial."""
     import importlib
 
     import sqlalchemy as sa
@@ -372,9 +374,34 @@ def test_migration_gives_existing_companies_a_trial_and_runs_twice_safely(client
         with Operations.context(context):
             migration.upgrade()
             migration.upgrade()  # a second run finds nothing to do
-        rows = dict(connection.execute(sa.text("SELECT tenant_id, plan FROM subscriptions")).all())
+        rows = {
+            r[0]: (r[1], r[2])
+            for r in connection.execute(sa.text("SELECT tenant_id, plan, ends_at FROM subscriptions")).all()
+        }
         names = set(sa.inspect(connection).get_table_names())
-    assert rows == {tenant_id(client): "trial", demo_id: "complimentary"}
+    assert rows == {tenant_id(client): ("complimentary", None), demo_id: ("complimentary", None)}
     assert {"payment_requests", "payment_proofs", "platform_admins", "platform_audit", "platform_settings"} <= names
+
     plan = client.get("/api/v1/me").json()["plan"]
-    assert plan["plan"] == "trial" and plan["days_left"] in (29, 30)
+    assert plan["plan"] == "complimentary" and plan["status"] == "complimentary"
+    assert plan["ends_at"] is None and plan["read_only"] is False and plan["days_left"] is None
+    assert client.post("/api/v1/contacts", json={"name": "Still Writing", "kind": "customer"}).status_code == 201
+    # Ten years on it is still writable: nothing about it runs out.
+    later = billing.now() + timedelta(days=3650)
+    monkeypatch.setattr(billing, "now", lambda: later)
+    assert client.get("/api/v1/me").json()["plan"]["read_only"] is False
+    assert client.post("/api/v1/contacts", json={"name": "Years Later", "kind": "customer"}).status_code == 201
+    monkeypatch.undo()
+
+    # A company created after the migration starts the 30-day trial.
+    fresh = other_company(client, "new-after@test.np", "Opened Later")
+    fresh_plan = fresh.get("/api/v1/me").json()["plan"]
+    assert fresh_plan["plan"] == "trial" and fresh_plan["days_left"] in (29, 30)
+
+
+def test_a_company_without_a_subscription_row_is_kept_free(client):
+    """Every sign-up starts its trial explicitly, so a missing row means the company predates plans."""
+    with db_of(client).begin() as db:
+        db.execute(delete(m.Subscription).where(m.Subscription.tenant_id == tenant_id(client)))
+    plan = client.get("/api/v1/me").json()["plan"]
+    assert plan["plan"] == "complimentary" and plan["read_only"] is False and plan["ends_at"] is None

@@ -5,12 +5,14 @@ screenshots), platform_admins (granted only by `python -m api.admin grant-supera
 platform_audit (append-only on PostgreSQL) and platform_settings. auth_sessions gains
 admin_verified_at, the time of the last authenticator code in that session.
 
-Every company that exists when this runs starts a 30-day trial from now, so nobody loses access
-on the day it ships; demo companies are complimentary with no end. Safe to run again: a database
+Every company that exists when this runs, demo or not, becomes complimentary with no end date: a
+company already keeping its books in Hisaab must never turn read-only because plans arrived. Tech
+Sangi moves one onto a paid plan by hand from /admin. Only companies created after this run start
+the 30-day trial (api.admin.create_company). Safe to run again: a database
 built from the models (001 on an empty database, tests) already has every table, and companies
 that already have a subscription are left alone.
 """
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 from alembic import op
 import sqlalchemy as sa
@@ -22,7 +24,6 @@ down_revision = "015"
 branch_labels = None
 depends_on = None
 
-TRIAL_DAYS = 30
 OPEN = "status IN ('awaiting_proof', 'submitted')"
 
 
@@ -123,15 +124,15 @@ def upgrade():
     tenants, subscriptions = metadata.tables["tenants"], metadata.tables["subscriptions"]
     started = datetime.now(timezone.utc)
     have = {row[0] for row in connection.execute(sa.select(subscriptions.c.tenant_id))}
-    for tenant_id, demo in connection.execute(sa.select(tenants.c.id, tenants.c.demo)):
+    for (tenant_id,) in connection.execute(sa.select(tenants.c.id)):
         if tenant_id in have:
             continue
         connection.execute(
             subscriptions.insert().values(
                 tenant_id=tenant_id,
-                plan="complimentary" if demo else "trial",
+                plan="complimentary",
                 starts_at=started,
-                ends_at=None if demo else started + timedelta(days=TRIAL_DAYS),
+                ends_at=None,
                 suspended_reason="",
                 updated_at=started,
             )

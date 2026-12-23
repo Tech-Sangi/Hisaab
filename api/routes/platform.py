@@ -155,7 +155,7 @@ def org_summary(db, tenant, sub, counts, owners, last_activity):
 
 def org_rows(db, q=""):
     for tenant in db.scalars(select(m.Tenant).where(~m.Tenant.id.in_(select(m.Subscription.tenant_id)))).all():
-        billing.start_trial(db, tenant)  # companies made outside the API (seed, scripts)
+        billing.keep_free(db, tenant)  # companies from before plans; see billing.keep_free
     db.flush()
     query = select(m.Tenant, m.Subscription).join(m.Subscription, m.Subscription.tenant_id == m.Tenant.id)
     if q:

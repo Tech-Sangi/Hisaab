@@ -163,12 +163,17 @@ def subscription(db, tenant_id, lock=False):
         query = query.with_for_update()
     row = db.scalar(query)
     if row is None:
-        # A company made before subscriptions, outside the migration (a seed or a demo script): give it the trial.
-        tenant = db.get(m.Tenant, tenant_id)
-        start_trial(db, tenant)
+        keep_free(db, db.get(m.Tenant, tenant_id))
         db.flush()
         row = db.scalar(query)
     return row
+
+
+def keep_free(db, tenant):
+    """A company with no subscription row predates plans: every sign-up path (create_company) starts the
+    trial itself. So it keeps working as before, complimentary with no end date, and never goes read-only
+    because plans arrived. Migration 016 does the same for every company that exists when it runs."""
+    db.add(m.Subscription(tenant_id=tenant.id, plan="complimentary", starts_at=now(), ends_at=None, updated_at=now()))
 
 
 def status_of(row, at=None):
