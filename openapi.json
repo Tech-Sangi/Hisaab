@@ -3704,6 +3704,95 @@
         }
       }
     },
+    "/api/v1/admin/two-factor/new": {
+      "post": {
+        "summary": "New Two Factor",
+        "description": "A fresh secret to scan. Nothing is saved until a code from it is entered (two-factor/on).",
+        "operationId": "new_two_factor_api_v1_admin_two_factor_new_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/two-factor/on": {
+      "post": {
+        "summary": "Two Factor On",
+        "operationId": "two_factor_on_api_v1_admin_two_factor_on_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TwoFactorOn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/two-factor/off": {
+      "post": {
+        "summary": "Two Factor Off",
+        "operationId": "two_factor_off_api_v1_admin_two_factor_off_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TwoFactorOff"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/overview": {
       "get": {
         "summary": "Overview",
@@ -6178,6 +6267,44 @@
           "message"
         ],
         "title": "TurnIn"
+      },
+      "TwoFactorOff": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 6,
+            "title": "Code"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "title": "TwoFactorOff"
+      },
+      "TwoFactorOn": {
+        "properties": {
+          "secret": {
+            "type": "string",
+            "pattern": "^[A-Z2-7]{16,64}$",
+            "title": "Secret"
+          },
+          "code": {
+            "type": "string",
+            "maxLength": 7,
+            "minLength": 6,
+            "title": "Code"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "secret",
+          "code"
+        ],
+        "title": "TwoFactorOn"
       },
       "UnitsIn": {
         "properties": {
