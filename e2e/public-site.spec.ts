@@ -194,8 +194,8 @@ test.describe('the ledger scroll scene', () => {
       }),
     );
     await page.goto('/');
-    await page.waitForFunction(() =>
-      performance.getEntriesByType('resource').some(e => /ScrollTrigger-.*\.js/.test(e.name)),
+    await page.waitForFunction(
+      () => performance.getEntriesByType('resource').some(e => /ScrollTrigger/.test(e.name)), // built: ScrollTrigger-<hash>.js; dev: gsap_ScrollTrigger.js
     );
     await page.waitForTimeout(500);
     await page.evaluate(() => document.getElementById('e2e-spacer')!.remove());
