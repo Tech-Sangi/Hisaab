@@ -10,6 +10,14 @@ name: Sign in reaches Home
     commands:
       - launchApp:
           clearState: true
+      # A fresh install opens on the three welcome pages; Skip goes straight to sign-in.
+      - extendedWaitUntil:
+          visible:
+            id: "onboarding-skip"
+          timeout: 60000
+      - takeScreenshot: 00_welcome
+      - tapOn:
+          id: "onboarding-skip"
       # On a short screen the form can start below the fold.
       - scrollUntilVisible:
           element:

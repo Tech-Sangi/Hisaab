@@ -12,6 +12,7 @@ import { Button, Card, Divider, Empty, Header, IconButton, Notice, Pair, QueryVi
 import { space } from '../../../ui/theme';
 import { useDirectionColor } from '../../../features/contacts/ContactRow';
 import { RemindButton } from '../../../features/contacts/RemindButton';
+import { AgeBar } from '../../../features/contacts/AgeBar';
 import { canEditContact, dialable, direction, directionLabel, kindName, statementText, type LedgerLine, type Statement } from '../../../features/contacts/model';
 
 type Tab = 'unpaid' | 'all' | 'ledger';
@@ -109,6 +110,9 @@ function QuickActions({ data }: { data: Statement }) {
   if (buys && can(me, 'receipt')) list.push({ title: kind === 'both' ? t('Record payment received', 'प्राप्त भुक्तानी लेख्नुहोस्') : t('Record payment', 'भुक्तानी लेख्नुहोस्'), href: `/new/receipt?contact=${id}` });
   if (sells && can(me, 'payment')) list.push({ title: kind === 'both' ? t('Record payment made', 'गरेको भुक्तानी लेख्नुहोस्') : t('Record payment', 'भुक्तानी लेख्नुहोस्'), href: `/new/payment?contact=${id}` });
   if (buys && can(me, 'sale')) list.push({ title: t('New sale', 'नयाँ बिक्री'), href: `/new/sale?contact=${id}` });
+  // The regular who buys the same things each time: their last posted sale, again, at today's prices.
+  const lastSale = data.documents.filter(d => d.kind === 'sale' && d.status === 'posted').sort((a, b) => b.date.localeCompare(a.date))[0];
+  if (buys && can(me, 'sale') && lastSale) list.push({ title: t('Repeat last sale', 'पछिल्लो बिक्री दोहोर्‍याउनुहोस्'), href: `/new/sale?repeat=${lastSale.id}` });
   if (sells && can(me, 'purchase_bill')) list.push({ title: t('New supplier bill', 'नयाँ आपूर्तिकर्ता बीजक'), href: `/new/purchase_bill?contact=${id}` });
   const owesYou = direction(kind, data.balance) === 'they-owe';
   const oldest = [...data.aging].filter(a => a.days_overdue > 0).sort((a, b) => b.days_overdue - a.days_overdue)[0];
@@ -128,9 +132,12 @@ function Unpaid({ data }: { data: Statement }) {
   const { t } = useApp();
   if (!data.aging.length) return <Empty title={t('No unpaid invoices', 'नतिरिएको बीजक छैन')}
     description={data.contact.kind === 'supplier' ? t('You have paid every bill from this supplier.', 'यस आपूर्तिकर्ताका सबै बीजक तिरिसकिएको छ।') : t('Every invoice for this customer is paid.', 'यस ग्राहकका सबै बीजकको भुक्तानी आएको छ।')}/>;
-  return <Card style={{ paddingVertical: space.xs }}>
-    {data.aging.map((a, i) => <AgingRow key={a.id} row={a} last={i === data.aging.length - 1}/>)}
-  </Card>;
+  return <View style={{ gap: space.md }}>
+    <AgeBar rows={data.aging}/>
+    <Card style={{ paddingVertical: space.xs }}>
+      {data.aging.map((a, i) => <AgingRow key={a.id} row={a} last={i === data.aging.length - 1}/>)}
+    </Card>
+  </View>;
 }
 
 function AgingRow({ row, last }: { row: Aging; last: boolean }) {

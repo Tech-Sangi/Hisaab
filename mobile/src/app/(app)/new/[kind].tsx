@@ -29,6 +29,7 @@ type Draft = {
   account: Acct; from_account: Acct; to_account: Acct; expense_account: '6000' | '6100' | '6200'; cash_sale: boolean; adjustment: 'increase' | 'decrease';
   lines: Line[]; entries: Entry[]; allocation_id: string; allocation_amount: string; prices_include_vat?: boolean; vat_bill_number?: string; vat_on?: boolean;
   bill_discount?: string; bill_discount_mode?: 'rs' | 'pct'; job_track?: boolean; job_date?: string;
+  repeat_of?: string; repeat_changed?: number;
 };
 const entry = (account = '1000'): Entry => ({ account, debit: '0', credit: '0', contact_id: null });
 
@@ -38,17 +39,18 @@ const entry = (account = '1000'): Entry => ({ account, debit: '0', credit: '0', 
  * phone while it is being written and removed once the server has it.
  */
 export default function Editor() {
-  const params = useLocalSearchParams<{ kind: string; edit?: string; reference?: string; quote?: string; advance?: string; refund?: string; product?: string; warehouse?: string; contact?: string }>();
+  const params = useLocalSearchParams<{ kind: string; edit?: string; reference?: string; quote?: string; advance?: string; refund?: string; product?: string; warehouse?: string; contact?: string; repeat?: string }>();
   const kind = params.kind as Kind;
   const editId = params.edit || ''; const referenceId = params.reference || ''; const prefillProduct = params.product || '';
   const quoteId = kind === 'sale' ? params.quote || '' : ''; const advanceId = kind === 'receipt' ? params.advance || '' : '';
   const refundId = ['receipt', 'payment'].includes(kind) ? params.refund || '' : ''; const prefillWarehouse = params.warehouse || ''; const prefillContact = params.contact || '';
+  const repeatId = kind === 'sale' ? params.repeat || '' : '';
   const { me, t, colors, warehouse: viewing } = useApp();
   const cache = useQueryClient();
   const online = useOnline();
   const outbox = useOutbox();
 
-  const key = `draft.v1.${me.tenant_id}.${me.id}.${kind}.${editId || referenceId || quoteId || advanceId || (refundId ? 'r-' + refundId : '') || (prefillProduct ? 'p-' + prefillProduct : '') || (prefillContact ? 'c-' + prefillContact : '')}`;
+  const key = `draft.v1.${me.tenant_id}.${me.id}.${kind}.${editId || referenceId || quoteId || advanceId || (refundId ? 'r-' + refundId : '') || (repeatId ? 'rp-' + repeatId : '') || (prefillProduct ? 'p-' + prefillProduct : '') || (prefillContact ? 'c-' + prefillContact : '')}`;
   const initial: Draft = useMemo(() => ({
     date: me.today, due_date: '', contact_id: prefillContact, warehouse_id: prefillWarehouse, destination_id: '', reference_id: referenceId, notes: '', amount: '', account: '1000', from_account: '1000', to_account: '1000',
     expense_account: '6000', cash_sale: !referenceId && !quoteId && !prefillContact, adjustment: 'increase', lines: prefillProduct ? [{ ...blankLine(), product_id: prefillProduct }] : [],
@@ -73,7 +75,7 @@ export default function Editor() {
   const stockRows = useData<{ product_id: string; warehouse_id: string; quantity: string }[]>('/stock');
   const docs = useData<Doc[]>('/documents');
   const editing = useData<Doc>(`/documents/${editId}`, !!editId);
-  const source = useData<Doc>(`/documents/${quoteId || advanceId || refundId}`, !!(quoteId || advanceId || refundId));
+  const source = useData<Doc>(`/documents/${quoteId || advanceId || refundId || repeatId}`, !!(quoteId || advanceId || refundId || repeatId));
   const referenced = useData<Doc>(`/documents/${referenceId}`, !!referenceId);
   const accounts = useData<{ code: string; name: string }[]>('/accounts', ['journal', 'opening_balance'].includes(kind));
 
@@ -115,6 +117,23 @@ export default function Editor() {
     if (refundId) { setDraft(d => ({ ...d, refund: true, warehouse_id: q.warehouse_id || d.warehouse_id, contact_id: q.contact_id || '', amount: d.amount && d.amount !== '0' ? d.amount : q.total, notes: d.notes || `Refund for ${q.number || 'return'}` })); return; }
     if (advanceId) setDraft(d => ({ ...d, reference_id: q.id, contact_id: q.contact_id || '', notes: d.notes || `Advance for ${q.number || 'quotation'}` }));
   }, [source.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Repeat as a new draft: the same customer, items, units and sizes at today's prices, as on the website.
+  // Payments, dates, discounts, notes and the number stay behind; the old sale is only read.
+  useEffect(() => {
+    const q = source.data;
+    if (!repeatId || !q || !products.data || draft.repeat_of === q.id) return;
+    let changed = 0;
+    const lines = ((q.payload.lines || []) as Record<string, unknown>[]).map(x => {
+      const p = products.data!.find(y => y.id === x.product_id);
+      const unit: Line['unit'] = x.unit === 'pack' ? 'pack' : 'base';
+      const quantity = String(Number(x.quantity ?? 1));
+      const price = p ? (tierPrice(p, quantity, unit) ?? String(p.sale_price || '0')) : String(x.unit_price ?? '0');
+      if (Number(price) !== Number(x.unit_price ?? 0)) changed += 1;
+      return { ...blankLine(), product_id: String(x.product_id || ''), quantity, unit, description: String(x.description || ''), sizes: x.sizes as Line['sizes'], tax_rate: vatOn ? '13' : '0', unit_price: price };
+    });
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the old sale's contents arrive from the server
+    setDraft(d => ({ ...d, repeat_of: q.id, repeat_changed: changed, contact_id: q.contact_id || '', warehouse_id: q.warehouse_id || d.warehouse_id, lines }));
+  }, [source.data, products.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const referenceKind = kind === 'sale_return' ? 'sale' : kind === 'purchase_bill' || kind === 'purchase_return' ? 'goods_receipt' : kind === 'journal' ? 'journal' : null;
   const showContact = ['sale', 'quotation', 'sale_return', 'purchase_order', 'goods_receipt', 'purchase_bill', 'purchase_return', 'receipt', 'payment'].includes(kind);
@@ -269,6 +288,7 @@ export default function Editor() {
 
       {refund && <Notice>{kind === 'payment' ? t('Money you are giving back to this customer for returned goods. It clears what you owe them; it is not set against an invoice.', 'फिर्ता गरिएको सामानबापत ग्राहकलाई फिर्ता दिएको रकम।') : t('Money this supplier is paying back for goods you returned. It clears what they owe you.', 'फिर्ता गरिएको सामानबापत आपूर्तिकर्ताले फिर्ता दिएको रकम।')}</Notice>}
       {source.data && !!quoteId && <Notice tone="success">{t(`Converting ${source.data.number || 'quotation'}: customer, items, prices and job details were copied. Check them, then save.`, `${source.data.number || 'मूल्य प्रस्ताव'} बीजकमा बदल्दै: ग्राहक, वस्तु र मूल्य सारियो।`)}{Number(source.data.advance_paid) > 0 ? t(` Advance of ${npr(source.data.advance_paid)} is applied when you post.`, ` ${npr(source.data.advance_paid)} अग्रिम प्रविष्ट गर्दा मिलाइन्छ।`) : ''}</Notice>}
+      {source.data && !!repeatId && <Notice tone="success">{t(`Repeating ${source.data.number || 'a sale'} at today's prices.`, `${source.data.number || 'बिक्री'} आजको मूल्यमा दोहोर्‍याउँदै।`)}{draft.repeat_changed ? t(` ${draft.repeat_changed === 1 ? '1 price has' : `${draft.repeat_changed} prices have`} changed since then; check the lines before you save.`, ` त्यसपछि ${draft.repeat_changed} वटा मूल्य बदलिएको छ; सुरक्षित गर्नुअघि जाँच्नुहोस्।`) : ''}</Notice>}
       {source.data && !!advanceId && <Notice tone="success">{t(`Advance payment for ${source.data.number || 'quotation'} (total ${npr(source.data.total)}). It is applied to the invoice automatically.`, `${source.data.number || ''} को अग्रिम भुक्तानी। बीजक बनेपछि आफैं मिलाइन्छ।`)}</Notice>}
 
       {/* Item bills lead with who and what; date, due date and warehouse are details, so they come last. */}

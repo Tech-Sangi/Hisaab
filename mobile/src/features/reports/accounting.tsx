@@ -25,7 +25,7 @@ function More({ shown, total, onMore }: { shown: number; total: number; onMore: 
 
 /* Cash and bank as the summary has them, for both modes. */
 export function Balances() {
-  const { t } = useApp();
+  const { t, me, colors } = useApp();
   const summary = useData<Summary>('/reports/summary');
   const s = summary.data;
   const healthy = !s || (s.checks.journal_balanced && s.checks.inventory_reconciled);
@@ -33,7 +33,18 @@ export function Balances() {
     {!healthy && <Notice tone="warning">{t('Your books need a check: the ledger or stock control does not agree. Ask your accountant, or review the trial balance.', 'तपाईंको लेखा जाँच्नुपर्छ: खाता वा मौज्दात मिलेन। लेखापाललाई सोध्नुहोस्, वा सन्तुलन परीक्षण हेर्नुहोस्।')}</Notice>}
     <Card style={{ gap: 0, paddingVertical: space.sm }}>
       <Pair label={t('Cash in drawer', 'दराजमा नगद')} value={npr(s?.cash_in_hand)}/>
+      <Txt size="tiny" color={colors.muted}>{t('Should match your till when you count it', 'गन्दा गल्लासँग मिल्नुपर्छ')}</Txt>
       <Pair label={t('Bank and QR', 'बैंक र QR')} value={npr(s?.bank)}/>
+    </Card>
+    <Card style={{ gap: 0, paddingVertical: space.sm }}>
+      <Txt size="small" weight="semibold" color={colors.muted} style={{ paddingBottom: space.xs }}>{t('This month', 'यो महिना')}</Txt>
+      <Pair label={t('QR and cheque received', 'QR र चेक प्राप्त')} value={npr(s?.bank_received)}/>
+      <Pair label={t('QR and cheque paid out', 'QR र चेक भुक्तानी')} value={npr(s?.bank_paid)}/>
+      <Pair label={t('Spent on expenses', 'खर्च')} value={npr(s?.expenses)}/>
+      {me.company.vat_registered && <>
+        <Pair label={t('VAT collected', 'उठेको VAT')} value={npr(s?.vat_collected)}/>
+        <Txt size="tiny" color={colors.muted}>{t('Owed to IRD, before VAT on purchases', 'IRD लाई तिर्नुपर्ने, खरिदको VAT घटाउनुअघि')}</Txt>
+      </>}
     </Card>
   </View>;
 }

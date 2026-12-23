@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Redirect, router, Stack, useSegments, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -9,6 +9,8 @@ import { useFonts, AnekDevanagari_400Regular, AnekDevanagari_500Medium, AnekDeva
 import { persistOptions, queryClient } from '../lib/cache';
 import { reportCrash, startCrashReports } from '../lib/crash';
 import { SessionProvider, useSession } from '../lib/session';
+import { getPref } from '../lib/storage';
+import { ONBOARDED, onOnboarded } from '../features/onboarding/Welcome';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 startCrashReports().catch(() => undefined);
@@ -34,12 +36,21 @@ function Gate({ children }: { children: ReactNode }) {
   const segments = useSegments();
   const inAuth = segments[0] === '(auth)';
   const onReady = (segments as string[])[1] === 'ready';
+  const onWelcome = (segments as string[])[1] === 'welcome';
+  // First open on this phone shows the welcome pages before sign-in; null while the flag is being read.
+  const [onboarded, setOnboarded] = useState<boolean | null>(null);
+  useEffect(() => {
+    getPref(ONBOARDED).then(v => setOnboarded(!!v)).catch(() => setOnboarded(true));
+    return onOnboarded(() => setOnboarded(true));
+  }, []);
   // A company created on this phone gets one welcome screen (ready) before Home. This moves there with the
   // navigator still mounted: a <Redirect> below replaces the navigator, which resets it to the first screen.
   const toReady = status === 'signed-in' && inAuth && fresh && !onReady;
   useEffect(() => { if (toReady) router.replace('/ready'); }, [toReady]);
-  useEffect(() => { if (status !== 'starting') SplashScreen.hideAsync().catch(() => undefined); }, [status]);
-  if (status === 'starting') return <View style={{ flex: 1, backgroundColor: colors.paper }}/>;
+  const starting = status === 'starting' || onboarded === null;
+  useEffect(() => { if (!starting) SplashScreen.hideAsync().catch(() => undefined); }, [starting]);
+  if (starting) return <View style={{ flex: 1, backgroundColor: colors.paper }}/>;
+  if (status === 'signed-out' && !onboarded && !onWelcome) return <Redirect href="/welcome"/>;
   if (status === 'signed-out' && (!inAuth || onReady)) return <Redirect href="/sign-in"/>;
   if (status === 'signed-in' && inAuth && !fresh) return <Redirect href="/"/>;
   return <View style={{ flex: 1, backgroundColor: colors.paper }}><StatusBar style={scheme === 'dark' ? 'light' : 'dark'}/>{children}</View>;

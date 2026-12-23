@@ -1,9 +1,4 @@
-import { useState } from 'react';
-import { Platform, Pressable } from 'react-native';
-import { Plus } from 'lucide-react-native';
-import * as Haptics from 'expo-haptics';
 import { useSession } from '../lib/session';
-import { NewSheet } from './NewSheet';
 import { fonts, weights } from './theme';
 
 /*
@@ -26,20 +21,4 @@ export function useStackOptions() {
     headerBackTitleStyle: { fontFamily: fonts[language].regular },
     contentStyle: { backgroundColor: colors.paper },
   } as const;
-}
-
-/* The + toolbar button that opens the New entry sheet (sale, payment, purchase, expense). */
-export function NewEntryButton() {
-  const { colors, t, me } = useSession();
-  const [open, setOpen] = useState(false);
-  if (!me || me.role === 'Viewer' || !me.document_kinds.length) return null;
-  return <>
-    <Pressable accessibilityRole="button" accessibilityLabel={t('New entry: sale, payment, purchase or expense', 'नयाँ: बिक्री, भुक्तानी, खरिद वा खर्च')} hitSlop={8}
-      onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined); setOpen(true); }}
-      android_ripple={{ color: colors.paper3, borderless: true, radius: 22 }}
-      style={({ pressed }) => ({ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', opacity: pressed && Platform.OS === 'ios' ? 0.4 : 1 })}>
-      <Plus size={26} color={colors.link} strokeWidth={2.2}/>
-    </Pressable>
-    <NewSheet visible={open} onClose={() => setOpen(false)}/>
-  </>;
 }
