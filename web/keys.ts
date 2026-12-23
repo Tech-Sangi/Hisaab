@@ -32,6 +32,7 @@ export const SHORTCUTS: Shortcut[] = [
   { keys: '?', en: 'Show these shortcuts', ne: 'यी सर्टकट देखाउनुहोस्', group: 'general' },
   { keys: '/', en: 'Search customers, products, invoices', ne: 'ग्राहक, वस्तु, बीजक खोज्नुहोस्', group: 'general' },
   { keys: 'n', en: 'Start something new (sale, receipt…)', ne: 'नयाँ सुरु गर्नुहोस् (बिक्री, प्राप्ति…)', group: 'general' },
+  { keys: 'a', en: 'Ask the assistant', ne: 'सहायकलाई सोध्नुहोस्', group: 'general' },
   { keys: 'Alt L', en: 'Switch English / नेपाली', ne: 'English / नेपाली बदल्नुहोस्', group: 'general' },
   { keys: 'Esc', en: 'Close a dialog or menu', ne: 'संवाद वा मेनु बन्द गर्नुहोस्', group: 'general' },
   ...GO,
@@ -62,6 +63,8 @@ export type ShortcutActions = {
   sheet: () => void;
   search: () => void;
   create: () => void;
+  /** Opens the assistant; left out when it is off for this company. */
+  assistant?: () => void;
   language: () => void;
   go: (path: string) => void;
   /** Paths this person may open; others are left out of "g" shortcuts. */
@@ -117,6 +120,9 @@ export function useShortcuts(actions: ShortcutActions) {
       } else if (e.key === 'n' && !e.shiftKey) {
         e.preventDefault();
         a.create();
+      } else if (e.key === 'a' && !e.shiftKey && a.assistant) {
+        e.preventDefault();
+        a.assistant();
       } else if (e.key === 'g' && !e.shiftKey) {
         pendingG = Date.now();
       }

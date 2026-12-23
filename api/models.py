@@ -78,6 +78,9 @@ class Tenant(Base):
     default_unit: Mapped[str] = mapped_column(String(30), default="piece", server_default="piece")
     # Goes up with every audited change; GET /changes lets the web and mobile apps notice edits made elsewhere.
     data_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # The assistant on Insights: off until the owner turns it on. A token budget of 0 means the server default.
+    ai_assistant: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    ai_token_budget: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
@@ -313,6 +316,72 @@ class AIUsage(Base):
     tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), index=True)
     date: Mapped[date] = mapped_column(Date)
     requests: Mapped[int] = mapped_column(Integer, default=0)
+    # The assistant's turns and tokens that day; cost is an estimate from the configured prices (USD).
+    turns: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    tokens_in: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    tokens_cached: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    tokens_out: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    cost: Mapped[Decimal] = mapped_column(Numeric(14, 6), default=0, server_default="0")
+
+
+class AIConversation(Base):
+    """One thread with the assistant. Kept with its steps and proposals; nothing here is ever deleted."""
+
+    __tablename__ = "ai_conversations"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), index=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    language: Mapped[str] = mapped_column(String(2), default="en")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class AIStep(Base):
+    """Every message, model reply and tool call, in order. Text is blanked after a year (redacted_at);
+    the row, its tool name and its token counts stay."""
+
+    __tablename__ = "ai_steps"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), index=True)
+    conversation_id: Mapped[str] = mapped_column(ForeignKey("ai_conversations.id"), index=True)
+    user_id: Mapped[str] = mapped_column(String(36))
+    # user | assistant | tool
+    role: Mapped[str] = mapped_column(String(12))
+    content: Mapped[str] = mapped_column(Text, default="")
+    tool_name: Mapped[str] = mapped_column(String(60), default="")
+    tool_call_id: Mapped[str] = mapped_column(String(80), default="")
+    tool_args: Mapped[dict] = mapped_column(JSON, default=dict)
+    model: Mapped[str] = mapped_column(String(120), default="")
+    tokens_in: Mapped[int] = mapped_column(Integer, default=0)
+    tokens_cached: Mapped[int] = mapped_column(Integer, default=0)
+    tokens_out: Mapped[int] = mapped_column(Integer, default=0)
+    latency_ms: Mapped[int] = mapped_column(Integer, default=0)
+    error: Mapped[str] = mapped_column(String(300), default="")
+    redacted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, index=True)
+
+
+class AIProposal(Base):
+    """A change the assistant proposed. Only a person's approval turns it into a record."""
+
+    __tablename__ = "ai_proposals"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), index=True)
+    conversation_id: Mapped[str] = mapped_column(ForeignKey("ai_conversations.id"), index=True)
+    requested_by: Mapped[str] = mapped_column(String(36))
+    # document | contact | product | reversal
+    action: Mapped[str] = mapped_column(String(20))
+    kind: Mapped[str] = mapped_column(String(30), default="")
+    payload: Mapped[dict] = mapped_column(JSON, default=dict)
+    payload_hash: Mapped[str] = mapped_column(String(64))
+    preview: Mapped[dict] = mapped_column(JSON, default=dict)
+    # pending | approved | rejected | expired
+    status: Mapped[str] = mapped_column(String(12), default="pending")
+    posted: Mapped[bool] = mapped_column(Boolean, default=False)
+    decided_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    reason: Mapped[str] = mapped_column(String(300), default="")
+    result_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
 def database(url, statement_timeout_seconds=25):

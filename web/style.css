@@ -9658,3 +9658,228 @@ kbd {
     }
   }
 }
+
+/* ---------- Assistant ----------
+   A proposal is drawn as a voucher slip torn from a bill book: a perforated top edge, ledger ruling
+   under the lines and a rubber-stamp status. It is the one signature here; everything else stays quiet
+   so the eye lands on what will be recorded and the button that records it. */
+.assistant-thread {
+  display: grid;
+  gap: var(--space-md);
+  max-height: min(60dvh, 640px);
+  overflow-y: auto;
+  margin-bottom: var(--space-md);
+  padding-right: 2px;
+}
+.assistant-entry {
+  display: grid;
+  gap: var(--space-sm);
+}
+.assistant-entry > p {
+  margin: 0;
+  max-width: 68ch;
+  line-height: 1.6;
+  white-space: pre-line;
+}
+.assistant-entry.user > p {
+  justify-self: end;
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-input);
+  background: var(--color-cotton);
+  border: 1px solid var(--color-rule-2);
+}
+.assistant-entry.user > p:empty,
+.assistant-entry.assistant > p:empty {
+  display: none;
+}
+.assistant-foot {
+  margin: var(--space-md) 0 0;
+  font-size: 0.75rem;
+}
+/* Higher specificity than ".ask-panel form", which styles the message box. */
+.ask-panel .slip,
+.slip {
+  display: grid;
+  align-items: stretch;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  background: var(--color-cotton);
+  border: 1px solid var(--color-rule-2);
+  border-top: 2px dashed var(--color-rule-2);
+  border-radius: 0 0 10px 10px;
+  max-width: 640px;
+}
+.slip:focus-within {
+  border-color: var(--color-focus);
+}
+.slip-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-sm);
+}
+.slip-head strong {
+  font-size: 1rem;
+}
+.slip-mark {
+  flex: none;
+  padding: 2px 8px;
+  border: 1.5px solid currentColor;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-warning);
+}
+.slip.approved .slip-mark {
+  color: var(--color-success);
+}
+.slip.rejected .slip-mark,
+.slip.expired .slip-mark {
+  color: var(--color-muted);
+}
+.slip.rejected .slip-lines,
+.slip.rejected .slip-total,
+.slip.expired .slip-lines,
+.slip.expired .slip-total {
+  opacity: 0.6;
+}
+.slip-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-lg);
+  margin: 0;
+  font-size: 0.8125rem;
+}
+.slip-meta dt {
+  color: var(--color-muted);
+}
+.slip-meta dd {
+  margin: 0;
+  font-weight: 500;
+}
+.slip-lines {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.slip-lines th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  padding: 4px 6px 4px 0;
+}
+.slip-lines td {
+  padding: 6px 6px 6px 0;
+  border-top: 1px solid var(--color-ruling);
+}
+.slip-lines th:not(:first-child),
+.slip-lines td:not(:first-child) {
+  text-align: right;
+  white-space: nowrap;
+}
+.slip-total {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-md);
+  margin: 0;
+  padding-top: var(--space-xs);
+  border-top: 1px solid var(--color-rule-2);
+  font-variant-numeric: tabular-nums;
+}
+.slip-total strong {
+  font-size: 1.125rem;
+}
+.slip-stock,
+.slip-notes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
+  color: var(--color-ink-2);
+}
+.slip-stock .short {
+  color: var(--color-error);
+  font-weight: 600;
+}
+.slip-body {
+  margin: 0;
+  line-height: 1.6;
+}
+.slip-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+}
+.ask-panel .slip-actions input,
+.slip-actions input {
+  flex: 1 1 12rem;
+  min-height: 44px;
+  padding: 0 var(--space-sm);
+  border: 1px solid var(--color-rule-2);
+  border-radius: var(--radius-input);
+  background: var(--color-cotton);
+}
+.assistant-dialog {
+  width: min(720px, calc(100% - 32px));
+  max-height: 90dvh;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  box-shadow: var(--shadow-modal);
+  background: var(--color-cotton);
+  color: var(--color-ink);
+}
+.assistant-dialog::backdrop {
+  background: var(--color-backdrop);
+}
+.assistant-dialog .ask-panel {
+  border: 0;
+  border-radius: 0;
+  min-height: 100%;
+}
+.assistant-dialog .ask-heading {
+  padding-right: 48px;
+}
+.assistant-close {
+  position: absolute;
+  top: var(--space-sm);
+  right: var(--space-sm);
+  z-index: 1;
+}
+.usage-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--space-sm) var(--space-lg);
+  margin: 0 0 var(--space-lg);
+}
+.usage-list dt {
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+}
+.usage-list dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 640px) {
+  .assistant-dialog {
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+    max-height: 100dvh;
+    height: 100dvh;
+    border-radius: 0;
+  }
+  .slip-actions {
+    position: sticky;
+    bottom: 0;
+    padding-block: var(--space-xs);
+    background: var(--color-cotton);
+  }
+  .slip-actions > * {
+    flex: 1 1 auto;
+  }
+}

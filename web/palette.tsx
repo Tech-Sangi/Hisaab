@@ -74,9 +74,11 @@ export type PaletteProps = {
   onClose: () => void;
   pages: { path: string; en: string; ne: string; keys?: string }[];
   onSheet: () => void;
+  /** Opens the assistant; absent when it is off for this company. */
+  onAssistant?: () => void;
 };
 
-export function CommandPalette({ open, mode, onClose, pages, onSheet }: PaletteProps) {
+export function CommandPalette({ open, mode, onClose, pages, onSheet, onAssistant }: PaletteProps) {
   const { t } = useApp();
   return (
     <Sheet
@@ -85,12 +87,12 @@ export function CommandPalette({ open, mode, onClose, pages, onSheet }: PaletteP
       className="palette"
       label={mode === 'new' ? t('Start something new', 'नयाँ सुरु गर्नुहोस्') : t('Command palette', 'आदेश प्यालेट')}
     >
-      <PaletteBody mode={mode} onClose={onClose} pages={pages} onSheet={onSheet} />
+      <PaletteBody mode={mode} onClose={onClose} pages={pages} onSheet={onSheet} onAssistant={onAssistant} />
     </Sheet>
   );
 }
 
-function PaletteBody({ mode, onClose, pages, onSheet }: Omit<PaletteProps, 'open'>) {
+function PaletteBody({ mode, onClose, pages, onSheet, onAssistant }: Omit<PaletteProps, 'open'>) {
   const app = useApp();
   const { me, t, language, setLanguage, theme, setTheme, calendar, setCalendar } = app;
   const navigate = useNavigate();
@@ -139,6 +141,20 @@ function PaletteBody({ mode, onClose, pages, onSheet }: Omit<PaletteProps, 'open
       },
     ];
     const prefs: Item[] = [
+      ...(onAssistant
+        ? [
+            {
+              id: 'assistant',
+              group: t('Assistant', 'सहायक'),
+              label: t('Ask the assistant to record something', 'सहायकलाई केही अभिलेख गर्न भन्नुहोस्'),
+              keys: 'a',
+              run: () => {
+                onClose();
+                onAssistant();
+              },
+            },
+          ]
+        : []),
       {
         id: 'pref-lang',
         group: t('Preferences', 'प्राथमिकता'),
@@ -225,7 +241,19 @@ function PaletteBody({ mode, onClose, pages, onSheet }: Omit<PaletteProps, 'open
         });
     }
     return [...create, ...nav, ...settings, ...prefs, ...found];
-  }, [mode, pages, language, theme, calendar, searching, contacts.data, products.data, documents.data, me]);
+  }, [
+    mode,
+    pages,
+    language,
+    theme,
+    calendar,
+    searching,
+    contacts.data,
+    products.data,
+    documents.data,
+    me,
+    onAssistant,
+  ]);
 
   const shown = useMemo(() => {
     const ranked = items

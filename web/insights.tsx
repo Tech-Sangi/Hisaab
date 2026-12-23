@@ -5,6 +5,7 @@ import { ChevronRight, Send, Sparkles } from 'lucide-react';
 import { send, npr, type Evidence, type Insights } from './api';
 import { DateText, useApp, useData } from './context';
 import { Button, Empty, ErrorNotice, PageHeading, QueryState } from './components';
+import { AssistantPanel, type AssistantStatus } from './assistant';
 
 type Answer = {
   answer: string;
@@ -18,6 +19,7 @@ type Answer = {
 export default function InsightsPage() {
   const { t, language } = useApp();
   const query = useData<Insights>('/insights');
+  const assistant = useData<AssistantStatus>('/assistant/status');
   const [question, setQuestion] = useState('');
   const ask = useMutation({ mutationFn: (q: string) => send<Answer>('/insights/ask', { question: q, language }) });
   return (
@@ -29,84 +31,88 @@ export default function InsightsPage() {
           'कारोबारका तथ्यलाई उपयोगी निर्णयमा बदल्नुहोस्।',
         )}
       />
-      <section className="ask-panel">
-        <div className="ask-heading">
-          <Sparkles size={24} />
-          <div>
-            <h2>{t('Ask about your business', 'आफ्नो व्यवसायबारे सोध्नुहोस्')}</h2>
-            <p>{t('Clear explanations, grounded in your posted records.', 'प्रविष्ट कारोबारमा आधारित स्पष्ट व्याख्या।')}</p>
-          </div>
-          <span className="status current">{t('Read-only insights', 'हेर्न र बुझ्न मात्र')}</span>
-        </div>
-        <form
-          onSubmit={e => {
-            e.preventDefault();
-            if (question.trim()) ask.mutate(question);
-          }}
-        >
-          <label className="sr-only" htmlFor="business-question">
-            {t('Your business question', 'व्यवसायबारे प्रश्न')}
-          </label>
-          <input
-            id="business-question"
-            value={question}
-            onChange={e => setQuestion(e.target.value)}
-            maxLength={500}
-            minLength={3}
-            placeholder={t('What should I focus on this week?', 'यो हप्ता कुन कुरामा ध्यान दिऊँ?')}
-            required
-          />
-          <Button busy={ask.isPending} type="submit" aria-label={t('Ask question', 'प्रश्न सोध्नुहोस्')}>
-            <Send size={18} />
-          </Button>
-        </form>
-        <div className="prompt-buttons">
-          {[
-            ['Which customers should I follow up with?', 'कुन ग्राहकसँग रकम उठाउन सम्पर्क गरूँ?'],
-            ['Why did gross profit change?', 'कुल नाफा किन बदलियो?'],
-            ['What stock should I review?', 'कुन मौज्दात हेर्नुपर्छ?'],
-          ].map(([en, ne]) => (
-            <button
-              key={en}
-              disabled={ask.isPending}
-              onClick={() => {
-                setQuestion(t(en, ne));
-                ask.mutate(t(en, ne));
-              }}
-            >
-              {t(en, ne)}
-            </button>
-          ))}
-        </div>
-        <ErrorNotice error={ask.error} />
-        {ask.data && (
-          <div className="answer" role="status">
-            <h3>{t('What your records show', 'कारोबारले देखाएको कुरा')}</h3>
-            <p>{ask.data.answer}</p>
-            {ask.data.suggestion && (
-              <div className="ai-suggestion">
-                <h4>{t('AI suggestion to review', 'समीक्षा गर्न AI सुझाव')}</h4>
-                <p>{ask.data.suggestion}</p>
-              </div>
-            )}
-            <div className="evidence-links">
-              {ask.data.evidence.map((x, i) => (
-                <Link key={i} to={x.href}>
-                  {x.label}
-                  <ChevronRight size={14} />
-                </Link>
-              ))}
+      {assistant.data?.enabled ? (
+        <AssistantPanel />
+      ) : (
+        <section className="ask-panel">
+          <div className="ask-heading">
+            <Sparkles size={24} />
+            <div>
+              <h2>{t('Ask about your business', 'आफ्नो व्यवसायबारे सोध्नुहोस्')}</h2>
+              <p>{t('Clear explanations, grounded in your posted records.', 'प्रविष्ट कारोबारमा आधारित स्पष्ट व्याख्या।')}</p>
             </div>
-            <small>
-              {t('Period', 'अवधि')}: <DateText value={ask.data.period.start} /> to{' '}
-              <DateText value={ask.data.period.end} /> /{' '}
-              {ask.data.provider_status === 'ai_assisted'
-                ? t('AI-assisted explanation', 'AI-सहायता व्याख्या')
-                : t('Verified numeric fallback', 'तथ्यमा आधारित व्याख्या')}
-            </small>
+            <span className="status current">{t('Read-only insights', 'हेर्न र बुझ्न मात्र')}</span>
           </div>
-        )}
-      </section>
+          <form
+            onSubmit={e => {
+              e.preventDefault();
+              if (question.trim()) ask.mutate(question);
+            }}
+          >
+            <label className="sr-only" htmlFor="business-question">
+              {t('Your business question', 'व्यवसायबारे प्रश्न')}
+            </label>
+            <input
+              id="business-question"
+              value={question}
+              onChange={e => setQuestion(e.target.value)}
+              maxLength={500}
+              minLength={3}
+              placeholder={t('What should I focus on this week?', 'यो हप्ता कुन कुरामा ध्यान दिऊँ?')}
+              required
+            />
+            <Button busy={ask.isPending} type="submit" aria-label={t('Ask question', 'प्रश्न सोध्नुहोस्')}>
+              <Send size={18} />
+            </Button>
+          </form>
+          <div className="prompt-buttons">
+            {[
+              ['Which customers should I follow up with?', 'कुन ग्राहकसँग रकम उठाउन सम्पर्क गरूँ?'],
+              ['Why did gross profit change?', 'कुल नाफा किन बदलियो?'],
+              ['What stock should I review?', 'कुन मौज्दात हेर्नुपर्छ?'],
+            ].map(([en, ne]) => (
+              <button
+                key={en}
+                disabled={ask.isPending}
+                onClick={() => {
+                  setQuestion(t(en, ne));
+                  ask.mutate(t(en, ne));
+                }}
+              >
+                {t(en, ne)}
+              </button>
+            ))}
+          </div>
+          <ErrorNotice error={ask.error} />
+          {ask.data && (
+            <div className="answer" role="status">
+              <h3>{t('What your records show', 'कारोबारले देखाएको कुरा')}</h3>
+              <p>{ask.data.answer}</p>
+              {ask.data.suggestion && (
+                <div className="ai-suggestion">
+                  <h4>{t('AI suggestion to review', 'समीक्षा गर्न AI सुझाव')}</h4>
+                  <p>{ask.data.suggestion}</p>
+                </div>
+              )}
+              <div className="evidence-links">
+                {ask.data.evidence.map((x, i) => (
+                  <Link key={i} to={x.href}>
+                    {x.label}
+                    <ChevronRight size={14} />
+                  </Link>
+                ))}
+              </div>
+              <small>
+                {t('Period', 'अवधि')}: <DateText value={ask.data.period.start} /> to{' '}
+                <DateText value={ask.data.period.end} /> /{' '}
+                {ask.data.provider_status === 'ai_assisted'
+                  ? t('AI-assisted explanation', 'AI-सहायता व्याख्या')
+                  : t('Verified numeric fallback', 'तथ्यमा आधारित व्याख्या')}
+              </small>
+            </div>
+          )}
+        </section>
+      )}
       <QueryState query={query}>
         {data => (
           <>
@@ -182,8 +188,8 @@ export default function InsightsPage() {
               <h3>{t('How to read these insights', 'यी अन्तर्दृष्टि कसरी बुझ्ने')}</h3>
               <p>
                 {t(
-                  'Numbers are calculated by the accounting engine. AI can explain and suggest; it cannot change your books. Recommendations are hypotheses, not guaranteed outcomes. Missing transactions affect the picture.',
-                  'हिसाब लेखा प्रणालीले निकाल्छ। AI ले व्याख्या र सुझाव दिन्छ; कारोबार बदल्न सक्दैन। सुझाव अनुमान हुन्, निश्चित परिणाम होइनन्। छुटेका कारोबारले निष्कर्षमा असर गर्छ।',
+                  'Numbers are calculated by the accounting engine. AI can explain, suggest and draft entries; only a person’s approval records anything. Recommendations are hypotheses, not guaranteed outcomes. Missing transactions affect the picture.',
+                  'हिसाब लेखा प्रणालीले निकाल्छ। AI ले व्याख्या, सुझाव र प्रविष्टिको मस्यौदा दिन्छ; व्यक्तिले स्वीकृत गरेपछि मात्र अभिलेख हुन्छ। सुझाव अनुमान हुन्, निश्चित परिणाम होइनन्। छुटेका कारोबारले निष्कर्षमा असर गर्छ।',
                 )}
               </p>
               <p>
