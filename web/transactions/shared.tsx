@@ -67,6 +67,16 @@ export const line = (): Line => ({
   description: '',
 });
 export const entry = (): Entry => ({ account: '1000', debit: '0', credit: '0', contact_id: null });
+/* The kinds that move stock when posted (STOCK_KINDS in the API): none may be dated before the latest stock date. */
+export const movesStock = [
+  'sale',
+  'goods_receipt',
+  'sale_return',
+  'purchase_return',
+  'opening_stock',
+  'stock_adjustment',
+  'transfer',
+];
 export const stockKinds = [
   'sale',
   'quotation',

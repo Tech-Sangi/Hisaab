@@ -193,7 +193,11 @@ def post_document(db, user, doc_id, key, tax_enabled=False):
         require_warehouse(db, tenant.id, doc)
     if doc.kind in STOCK_KINDS:
         if tenant.last_stock_date and doc.date < tenant.last_stock_date:
-            raise HTTPException(409, "Backdated stock movements are not supported. Use the latest stock date or later.")
+            raise HTTPException(
+                409,
+                f"Stock has already moved on {tenant.last_stock_date.isoformat()}, so this can't be dated earlier. "
+                "Change its date to that day or later, then post it.",
+            )
         tenant.last_stock_date = doc.date
     reference = owned(db, m.Document, doc.reference_id, tenant.id) if doc.reference_id else None
     if doc.kind == "sale" and reference:

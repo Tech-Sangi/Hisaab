@@ -8,13 +8,15 @@ import { breakdown, lineDiscount, spreadBillDiscount, VAT_RATE } from '../vat';
 import { LinePricing, tierPrice, ruleOf, areaLabel, completeSizes, type Size } from '../pricing';
 import { ContactPicker, ProductPicker, QuickProduct, WALK_IN } from '../quickadd';
 import { Button, Empty, ErrorNotice, Field, kindLabel, PageHeading, Select } from '../components';
-import { CashTransfer, Draft, Entry, Line, entry, line, stockKinds } from './shared';
+import { CashTransfer, Draft, Entry, Line, entry, line, movesStock, stockKinds } from './shared';
 import { BillSummary } from './BillSummary';
 
 export function Editor() {
   const { kind: rawKind } = useParams();
   const kind = rawKind as Kind | CashTransfer;
   const { me, t, calendar, warehouse: viewing } = useApp();
+  // Stock can't be posted before the latest stock movement, so the date may not go earlier for these kinds.
+  const stockFloor = movesStock.includes(kind) ? me.company.last_stock_date : null;
   const navigate = useNavigate();
   const cache = useQueryClient();
   const [params] = useSearchParams();
@@ -63,6 +65,13 @@ export function Editor() {
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [bsDate, setBsDate] = useState('');
+  const stockHint =
+    stockFloor && draft.date < stockFloor
+      ? t(
+          `Stock has already moved on ${stockFloor}, so date this ${stockFloor} or later to post it.`,
+          `मौज्दात ${stockFloor} मा सरिसकेको छ, त्यसैले प्रविष्ट गर्न ${stockFloor} वा पछिको मिति राख्नुहोस्।`,
+        )
+      : undefined;
   const [job, setJob] = useState({ track: false, date: '' });
   const [quickLine, setQuickLine] = useState<{ line: number; name: string } | null>(null);
   const [lineNotice, setLineNotice] = useState('');
@@ -717,8 +726,10 @@ export function Editor() {
             type="date"
             required
             value={draft.date}
+            min={stockFloor ?? undefined}
             max={me.today}
             onChange={e => set('date', e.target.value)}
+            hint={stockHint}
           />
         ) : (
           <Field
@@ -736,7 +747,7 @@ export function Editor() {
                 setError(err);
               }
             }}
-            hint={`AD ${draft.date}`}
+            hint={[`AD ${draft.date}`, stockHint].filter(Boolean).join('. ')}
           />
         )}
         {['sale', 'purchase_bill'].includes(kind) && (
