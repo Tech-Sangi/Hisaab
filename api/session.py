@@ -134,6 +134,8 @@ def user_info(db, user):
             "invoice_note": company.invoice_note,
             "vat_registered": company.vat_registered,
             "locked_through": str(company.locked_through) if company.locked_through else None,
+            # Stock can't move before this date (moving average cost); the editor uses it as the earliest date.
+            "last_stock_date": str(company.last_stock_date) if company.last_stock_date else None,
             "demo": company.demo,
             "advanced_accounting": company.advanced_accounting,
             "units": company.units or pr.DEFAULT_UNITS,

@@ -2,11 +2,11 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, CheckCheck, Download } from 'lucide-react';
-import { send, npr, num, type Doc } from '../api';
+import { api, send, npr, num, type Doc } from '../api';
 import { DateText, useApp, useData, refreshCompany } from '../context';
 import { JobPanel, PrintButton, QuoteLinks } from '../jobs';
 import { Button, ErrorNotice, Field, kindLabel, PageHeading, QueryState, Select, Status } from '../components';
-import { Entry, draftTotal, sets } from './shared';
+import { Entry, draftTotal, movesStock, sets } from './shared';
 
 export function Detail() {
   const { id } = useParams();
@@ -30,6 +30,21 @@ export function Detail() {
       return send<Doc>(`/documents/${id}/post`, undefined, { 'Idempotency-Key': token });
     },
     onSuccess: () => refreshCompany(cache, me.tenant_id),
+  });
+  // A stock draft dated before the latest stock movement can't post (moving average cost); move it to that day and post.
+  const stockFloor = me.company.last_stock_date;
+  const tooEarly = (d: Doc) =>
+    d.status === 'draft' && movesStock.includes(d.kind) && !!stockFloor && d.date < stockFloor;
+  const moveAndPost = useMutation({
+    mutationFn: async (to: string) => {
+      await api<Doc>(`/documents/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ date: to }),
+        headers: { 'If-Match': String(query.data?.version) },
+      });
+      return post.mutateAsync();
+    },
+    onSettled: () => refreshCompany(cache, me.tenant_id),
   });
   // Undo a posted receipt or payment (a bounced cheque): a linked reversal dated today; the invoice it paid becomes due again.
   const reverse = useMutation({
@@ -106,7 +121,7 @@ export function Detail() {
                   />
                 )}
                 {['sale', 'quotation'].includes(doc.kind) && doc.status !== 'void' && <PrintButton doc={doc} ticket />}
-                {doc.status === 'draft' && me.role !== 'Viewer' && (
+                {doc.status === 'draft' && me.role !== 'Viewer' && !tooEarly(doc) && (
                   <>
                     <Link className="button quiet" to={`/new/${doc.kind}?edit=${doc.id}`}>
                       {t('Edit draft', 'मस्यौदा सम्पादन')}
@@ -120,7 +135,35 @@ export function Detail() {
               </div>
             }
           />
-          <ErrorNotice error={post.error || reverse.error || error} />
+          <ErrorNotice error={moveAndPost.error || post.error || reverse.error || error} />
+          {tooEarly(doc) && stockFloor && (
+            <div className="notice warning" role="status">
+              <span>
+                {t('Stock has already moved on', 'मौज्दात यो मितिमा सरिसकेको छ:')} <DateText value={stockFloor} />
+                {t(', so this draft, dated ', '। यो मस्यौदाको मिति ')}
+                <DateText value={doc.date} />
+                {t(
+                  ', can’t be posted as it is. Stock is valued at its average cost on each date, so a sale can’t go before later ones.',
+                  ' भएकाले यसलाई यसै रूपमा प्रविष्ट गर्न सकिँदैन। मौज्दातको लागत मितिअनुसार औसतमा निकालिन्छ।',
+                )}
+              </span>
+              {me.role !== 'Viewer' && (
+                <div className="heading-actions">
+                  <Button
+                    busy={moveAndPost.isPending}
+                    disabled={!navigator.onLine}
+                    onClick={() => moveAndPost.mutate(stockFloor)}
+                  >
+                    <CheckCheck size={17} />
+                    {t('Post dated', 'यो मितिमा प्रविष्ट:')} <DateText value={stockFloor} />
+                  </Button>
+                  <Link className="button quiet" to={`/new/${doc.kind}?edit=${doc.id}`}>
+                    {t('Choose another date', 'अर्को मिति छान्नुहोस्')}
+                  </Link>
+                </div>
+              )}
+            </div>
+          )}
           {doc.kind === 'sale' && paidNow > 0 && (doc.status === 'draft' || Number(doc.outstanding) > 0) && (
             <div className="notice info" role="status">
               {doc.status === 'draft'

@@ -116,6 +116,8 @@ export function useApp() {
    reused by invalidateQueries, and its snapshot predates the save; cancel it first. */
 export async function refreshCompany(cache: QueryClient, tenant: string) {
   await cache.cancelQueries({ queryKey: [tenant] });
+  // /me carries company facts that postings change, such as the latest stock date.
+  await cache.invalidateQueries({ queryKey: ['me'] });
   return cache.invalidateQueries({ queryKey: [tenant] });
 }
 export function useData<T>(path: string, enabled = true) {

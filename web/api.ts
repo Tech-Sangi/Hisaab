@@ -29,6 +29,8 @@ export type Me = {
     vat_registered: boolean;
     demo: boolean;
     locked_through: string | null;
+    /** Latest posted stock movement; stock can't be posted earlier than this (moving average cost). */
+    last_stock_date: string | null;
     advanced_accounting?: boolean;
     units: string[];
     default_unit: string;
