@@ -12,6 +12,7 @@ from api import models as m
 from api.ai import agent, provider
 from api.config import settings
 from tests.signup import register
+from api.calendar import today as nepal_today
 
 PASSWORD = "Role-password-2026!"
 
@@ -184,7 +185,8 @@ def test_expired_proposal_cannot_be_approved(client, trading, script):
 
 
 def test_locked_period_is_refused_at_proposal(client, trading, script):
-    assert client.post("/api/v1/periods/lock", json={"through": trading["date"]}).status_code == 200
+    # The assistant dates entries in Nepal time, which runs ahead of the test machine's date in the evening (UTC).
+    assert client.post("/api/v1/periods/lock", json={"through": nepal_today().isoformat()}).status_code == 200
     script.call("propose_document", kind="expense", amount=100).say("The books are locked.")
     body = ask(client, "expense 100").json()
     assert body["proposals"] == []
