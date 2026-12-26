@@ -120,7 +120,12 @@ export function Editor() {
         contact_id: editing.data!.contact_id || '',
         warehouse_id: editing.data!.warehouse_id || '',
         reference_id: editing.data!.reference_id || '',
-        lines: p.lines || [line()],
+        // Saved drafts keep every field, empty ones too: an empty charge name or kinds list means neither.
+        lines: (p.lines || [line()]).map(l => ({
+          ...l,
+          charge_name: l.charge_name || undefined,
+          pieces: l.pieces?.length ? l.pieces : undefined,
+        })),
         entries: p.entries || [entry(), entry()],
       }));
       localStorage.setItem(key + '.edited', 'true');
@@ -151,7 +156,8 @@ export function Editor() {
           description: x.description || '',
           sizes: (x as unknown as { sizes?: Size[] }).sizes,
           pieces: (x as unknown as { pieces?: Piece[] }).pieces,
-          charge_name: (x as unknown as { charge_name?: string }).charge_name,
+          // Saved lines carry charge_name: '' when they aren't charges; only a named line is a service charge.
+          charge_name: (x as unknown as { charge_name?: string }).charge_name || undefined,
         })),
       }));
     // Refund after a return: money goes back to the customer (or comes back from the supplier). The server caps it at what is owed.
@@ -201,7 +207,7 @@ export function Editor() {
         description: String(x.description || ''),
         sizes: x.sizes as Size[] | undefined,
         pieces: x.pieces as Piece[] | undefined,
-        charge_name: x.charge_name as string | undefined,
+        charge_name: (x.charge_name as string | undefined) || undefined,
         tax_rate: vatOn ? '13' : '0',
         unit_price: today(x),
         repeat_old_price: String(x.unit_price ?? ''),

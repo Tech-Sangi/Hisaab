@@ -172,7 +172,8 @@ function SizeRows({
   useEffect(() => {
     if (!added.current) return;
     added.current = false;
-    list.current?.lastElementChild?.querySelector<HTMLInputElement>('input')?.focus();
+    // Straight to the first measurement: the name is optional.
+    list.current?.lastElementChild?.querySelector<HTMLInputElement>('.field:not(.calc-name) input')?.focus();
   }, [sizes.length]);
   const save = (next: Size[]) => {
     const totals = sizedTotals(rule, next);
