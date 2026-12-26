@@ -16,12 +16,14 @@ import { IndustryShowcase } from './components/IndustryShowcase';
 import { HonestRules } from './components/HonestRules';
 import { PricingTeaser } from './components/PricingTeaser';
 import { ProductCTA } from './components/ProductCTA';
+import { TRIAL_PATH, useTrial } from './hooks/useTrial';
 
 /* The questions a first-time visitor asks before booking a demo; the rest live on /faq. */
 const LANDING_FAQ = [0, 3, 4, 5, 9, 11].map(i => FAQ[i]);
 
 export function Landing({ signedIn }: { signedIn: boolean }) {
   usePageMeta('/');
+  const trial = useTrial();
   return (
     <Page signedIn={signedIn}>
       <section className="hero" aria-labelledby="hero-headline">
@@ -39,15 +41,31 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
                 <Link className="site-button primary" to="/">
                   Open dashboard
                 </Link>
+              ) : trial.open ? (
+                <Link className="site-button primary" to={TRIAL_PATH}>
+                  Start {trial.days}-day free trial
+                </Link>
               ) : (
                 <Link className="site-button primary" to="/contact#demo">
                   Book a demo
                 </Link>
               )}
-              <Link className="site-button" to="/features">
-                Explore Hisaab
-              </Link>
+              {!signedIn && trial.open ? (
+                <Link className="site-button" to="/pricing">
+                  See plans and pricing
+                </Link>
+              ) : (
+                <Link className="site-button" to="/features">
+                  Explore Hisaab
+                </Link>
+              )}
             </div>
+            {!signedIn && trial.open && (
+              <p className="hero-trial">
+                Every Pro feature for {trial.days} days. No payment to start. When it ends, your books stay readable
+                until you choose a plan.
+              </p>
+            )}
             {!signedIn && (
               <p className="hero-signin">
                 Already use Hisaab? <Link to="/login">Sign in</Link>

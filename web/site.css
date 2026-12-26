@@ -839,6 +839,14 @@
   margin-top: 4px;
   color: var(--color-forest);
 }
+/* The trial offer above the plan cards: a ruled note, like a line written across the top of the price list. */
+.site-trial-line {
+  margin: 0 0 24px;
+  padding: 14px 0;
+  border-block: 1px solid var(--color-rule);
+  font-size: 16px;
+  line-height: 1.5;
+}
 .site-fineprint {
   font-size: 15px;
   color: var(--color-muted);

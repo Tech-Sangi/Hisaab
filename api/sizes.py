@@ -25,8 +25,10 @@ def _plain(value):
 def size_text(size, priced=True):
     """'4 × 4 ft × 2 copies = 32 sq ft'; without the area when priced is False."""
     copies = int(size["copies"])
-    text = f"{_plain(size['width'])} × {_plain(size['height'])} {size['dim']}" + (
-        f" × {copies} copies" if copies != 1 else ""
+    text = (
+        (f"{size['label']}: " if size.get("label") else "")
+        + f"{_plain(size['width'])} × {_plain(size['height'])} {size['dim']}"
+        + (f" × {copies} copies" if copies != 1 else "")
     )
     if priced:
         text += f" = {_plain(size_area(size['width'], size['height'], size['dim'], copies))} {UNIT_LABEL[FAMILY[size['dim']]]}"

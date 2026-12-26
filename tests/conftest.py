@@ -3,6 +3,7 @@ from datetime import date
 import pytest
 from fastapi.testclient import TestClient
 from api.main import create_app
+from tests.signup import register
 
 
 @pytest.fixture
@@ -21,9 +22,9 @@ def client(tmp_path):
         url = make_url(url).set(database=database_name).render_as_string(hide_password=False)
     app = create_app(url, testing=True, registration_enabled=True)
     with TestClient(app) as c:
-        response = c.post(
-            "/api/v1/auth/register",
-            json={
+        response = register(
+            c,
+            {
                 "company": "Test Traders",
                 "name": "Owner",
                 "email": "owner@test.np",

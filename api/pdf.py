@@ -207,6 +207,8 @@ def invoice_pdf(tenant, doc, contact, balance=None, ticket=False):
             item = [p(line.get("name", ""), "Big")]
             for size in line.get("sizes") or []:
                 item.append(p(size_text(size, priced=False)))
+            for piece in line.get("pieces") or []:
+                item.append(p(f"{piece['label']} × {piece['copies']}"))
             if line.get("description"):
                 item.append(p(line["description"]))
             quantity = str(line.get("quantity", ""))
@@ -279,6 +281,21 @@ def invoice_pdf(tenant, doc, contact, balance=None, ticket=False):
                     sub.append(
                         p(amt(size.get("discount") or 0) if float(size.get("discount") or 0) else "", "RightMuted")
                     )
+                sub.append(p(amt(share), "RightMuted"))
+                rows.append(sub)
+            # Kinds of a product sold by the piece: one row each, copies × rate, splitting the line amount the same way.
+            pieces = line.get("pieces") or []
+            values = [money(line.get("unit_price", 0)) * int(x["copies"]) for x in pieces]
+            shares = _share(line_amount, values) if pieces and sum(values) > 0 else [money(v) for v in values]
+            for piece, share in zip(pieces, shares):
+                sub = [
+                    "",
+                    p(f"{piece['label']} × {piece['copies']}", "SmallMuted"),
+                    "",
+                    p(amt(line.get("unit_price", 0)), "RightMuted"),
+                ]
+                if has_discount:
+                    sub.append("")
                 sub.append(p(amt(share), "RightMuted"))
                 rows.append(sub)
         widths = [22, 229 - (60 if has_discount else 0), 70, 85] + ([60] if has_discount else []) + [105]

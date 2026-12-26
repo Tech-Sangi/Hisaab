@@ -36,8 +36,9 @@ class CompanyExists(ValueError):
     pass
 
 
-def create_company(db, data: Register):
-    """Create an isolated company with its Owner and default warehouse."""
+def create_company(db, data: Register, hashed: str | None = None):
+    """Create an isolated company with its Owner and default warehouse. `hashed` is a password already
+    hashed by password_hash(), from a confirmed self sign-up; data.password is ignored then."""
     email = data.email.lower()
     if db.scalar(select(m.User.id).where(m.User.email == email)):
         raise CompanyExists(f"An account with {email} already exists")
@@ -45,7 +46,11 @@ def create_company(db, data: Register):
     db.add(tenant)
     db.flush()
     user = m.User(
-        tenant_id=tenant.id, name=data.name, email=email, password_hash=password_hash(data.password), role="Owner"
+        tenant_id=tenant.id,
+        name=data.name,
+        email=email,
+        password_hash=hashed or password_hash(data.password),
+        role="Owner",
     )
     db.add(user)
     db.flush()

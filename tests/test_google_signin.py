@@ -189,3 +189,12 @@ def test_phone_app_swaps_code_with_its_verifier(client, configured):
     )
     r = client.post("/api/v1/auth/google/exchange", json={"code": code, "verifier": verifier}, headers=mobile)
     assert r.status_code == 200 and r.json()["session_token"]
+
+
+def test_trial_signup_follows_google_sign_up_when_registration_is_closed(client, configured, monkeypatch):
+    client.app.state.registration_open = False
+    assert client.get("/api/v1/auth/options").json()["trial_signup"] is False
+    monkeypatch.setattr(settings, "google_signup_enabled", True)
+    assert client.get("/api/v1/auth/options").json()["trial_signup"] is True
+    monkeypatch.setattr(settings, "google_client_secret", "")
+    assert client.get("/api/v1/auth/options").json()["trial_signup"] is False

@@ -269,12 +269,50 @@
     "/api/v1/auth/register": {
       "post": {
         "summary": "Register",
+        "description": "Step 1 of self sign-up: email a 6-digit code. Nothing is created until the code comes back\n(register_confirm). The reply is the same whether or not the address already has an account, so\nsign-up never tells anyone which addresses use Hisaab; an existing account gets a heads-up email.",
         "operationId": "register_api_v1_auth_register_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/Register"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/register/confirm": {
+      "post": {
+        "summary": "Register Confirm",
+        "description": "Step 2: the right code creates the company, its Owner and the free trial, and signs them in.",
+        "operationId": "register_confirm_api_v1_auth_register_confirm_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignupConfirm"
               }
             }
           },
@@ -5494,7 +5532,14 @@
         "properties": {
           "product_id": {
             "type": "string",
-            "title": "Product Id"
+            "title": "Product Id",
+            "default": ""
+          },
+          "charge_name": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Charge Name",
+            "default": ""
           },
           "quantity": {
             "anyOf": [
@@ -5573,12 +5618,19 @@
             "type": "array",
             "maxItems": 50,
             "title": "Sizes"
+          },
+          "pieces": {
+            "items": {
+              "$ref": "#/components/schemas/PieceIn"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Pieces"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "product_id",
           "quantity"
         ],
         "title": "Item"
@@ -5830,6 +5882,30 @@
           "payer_phone"
         ],
         "title": "PaymentSubmit"
+      },
+      "PieceIn": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Label"
+          },
+          "copies": {
+            "type": "integer",
+            "maximum": 100000,
+            "minimum": 1,
+            "title": "Copies"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label",
+          "copies"
+        ],
+        "title": "PieceIn",
+        "description": "One kind of a product sold by the piece, at the line's rate: \"Birthday card\", 20 copies."
       },
       "PriceTier": {
         "properties": {
@@ -6146,8 +6222,36 @@
         ],
         "title": "ResetToken"
       },
+      "SignupConfirm": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "minLength": 5,
+            "title": "Email"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^\\s*\\d{6}\\s*$",
+            "title": "Code"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "email",
+          "code"
+        ],
+        "title": "SignupConfirm"
+      },
       "SizeIn": {
         "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Label",
+            "default": ""
+          },
           "width": {
             "anyOf": [
               {

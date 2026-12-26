@@ -2,6 +2,7 @@
 
 from fastapi.testclient import TestClient
 from conftest import post_doc
+from tests.signup import register
 
 
 def staff(client, role, email):
@@ -70,9 +71,9 @@ def test_edit_checks_the_same_rules_as_adding(client, trading):
 def test_another_companys_contact_cannot_be_edited(client, trading):
     other = TestClient(client.app)
     assert (
-        other.post(
-            "/api/v1/auth/register",
-            json={
+        register(
+            other,
+            {
                 "company": "Rival Traders",
                 "name": "Rival",
                 "email": "owner@rival.np",

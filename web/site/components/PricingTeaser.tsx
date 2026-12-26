@@ -1,11 +1,14 @@
 import { Link } from 'react-router-dom';
 import { PLANS } from '../content';
+import { TRIAL_PATH, useTrial } from '../hooks/useTrial';
 
 interface PricingTeaserProps {
   signedIn: boolean;
 }
 
 export function PricingTeaser({ signedIn }: PricingTeaserProps) {
+  const trial = useTrial();
+  const tryFree = trial.open && !signedIn;
   return (
     <section className="site-section pricing-teaser" aria-labelledby="pricing-teaser-heading">
       <div className="site-wrap">
@@ -17,6 +20,7 @@ export function PricingTeaser({ signedIn }: PricingTeaserProps) {
         <p className="pricing-teaser__desc">
           No charge per bill or per user. Every plan keeps your sales, purchases, stock, payments and reports; higher
           plans add more people, more warehouses and the job board.
+          {tryFree && ` Try any of them free for ${trial.days} days first.`}
         </p>
         <div className="pricing-teaser__cards">
           {PLANS.map(plan => (
@@ -34,9 +38,15 @@ export function PricingTeaser({ signedIn }: PricingTeaserProps) {
               </ul>
               <Link
                 className="site-button pricing-card__cta"
-                to={signedIn ? '/' : `/contact?plan=${encodeURIComponent(plan.name)}#demo`}
+                to={
+                  signedIn
+                    ? '/'
+                    : tryFree && plan.monthly !== null
+                      ? TRIAL_PATH
+                      : `/contact?plan=${encodeURIComponent(plan.name)}#demo`
+                }
               >
-                {signedIn ? 'Open dashboard' : plan.cta}
+                {signedIn ? 'Open dashboard' : tryFree && plan.monthly !== null ? 'Start free trial' : plan.cta}
               </Link>
             </article>
           ))}

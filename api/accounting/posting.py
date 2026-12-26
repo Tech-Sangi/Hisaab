@@ -58,7 +58,17 @@ def validate_refs(db, user, data):
     if data.reference_id:
         owned(db, m.Document, data.reference_id, user.tenant_id)
     for line in data.lines:
+        if line.charge_name and not line.product_id:
+            line.product_id = charge_product(db, user.tenant_id).id
         product = owned(db, m.Product, line.product_id, user.tenant_id)
+        if (line.charge_name or line.pieces) and data.kind not in {"sale", "quotation", "sale_return"}:
+            raise HTTPException(
+                422, "Service charges and kinds of a product can be entered on sales and quotations only"
+            )
+        if line.charge_name and product.sku != CHARGE_SKU:
+            raise HTTPException(422, f"{product.name} keeps its own name. Add a service charge as its own line.")
+        if line.pieces and (product.pricing or {}).get("method") == "area":
+            raise HTTPException(422, f"{product.name} is priced by size. Enter its sizes instead of kinds.")
         if line.sizes:
             from ..sizes import FAMILY
 
@@ -81,6 +91,37 @@ def validate_refs(db, user, data):
             owned(db, m.Warehouse, line.warehouse_id, user.tenant_id)
     for allocation in data.allocations:
         owned(db, m.Document, allocation.document_id, user.tenant_id)
+
+
+CHARGE_SKU = "SERVICE-CHARGE"
+
+
+def same_line(stored, item):
+    """A stored line and an incoming one are for the same thing: the same product, and for a service charge the same name."""
+    return stored["product_id"] == item.product_id and (stored.get("charge_name") or "") == item.charge_name
+
+
+def charge_product(db, tenant_id):
+    """The company's built-in item that service charges typed on an invoice are kept on. Made the first time one is used,
+    so anyone who can make a sale can add a charge without the right to create products."""
+    find = select(m.Product).where(m.Product.tenant_id == tenant_id, m.Product.sku == CHARGE_SKU)
+    found = db.scalar(find)
+    if found:
+        return found
+    tenant_lock(db, tenant_id)  # two invoices adding the first charge together make it once
+    found = db.scalar(find)
+    if not found:
+        found = m.Product(
+            tenant_id=tenant_id,
+            name="Service charge",
+            sku=CHARGE_SKU,
+            category="Services",
+            unit="job",
+            track_stock=False,
+        )
+        db.add(found)
+        db.flush()
+    return found
 
 
 def check_vat(tenant, data: DocumentIn, tax_enabled):
@@ -312,16 +353,11 @@ def post_document(db, user, doc_id, key, tax_enabled=False):
             unit_price, discount, rate = item.unit_price, item.discount, item.tax_rate
             original = None
             if doc.kind.endswith("return"):
-                original = next((x for x in reference.payload["lines"] if x["product_id"] == item.product_id), None)
+                original = next((x for x in reference.payload["lines"] if same_line(x, item)), None)
                 if not original:
                     raise HTTPException(422, "This product is not in the original document")
                 returned = sum(
-                    (
-                        D(x["quantity"])
-                        for d in previous_returns
-                        for x in d.payload["lines"]
-                        if x["product_id"] == item.product_id
-                    ),
+                    (D(x["quantity"]) for d in previous_returns for x in d.payload["lines"] if same_line(x, item)),
                     ZERO,
                 )
                 if qty + returned > D(original["quantity"]):
@@ -333,21 +369,11 @@ def post_document(db, user, doc_id, key, tax_enabled=False):
                 line_tax = money(D(original["tax"]) * qty / D(original["quantity"]))
                 if qty + returned == D(original["quantity"]):
                     old_net = sum(
-                        (
-                            D(x["net"])
-                            for d in previous_returns
-                            for x in d.payload["lines"]
-                            if x["product_id"] == item.product_id
-                        ),
+                        (D(x["net"]) for d in previous_returns for x in d.payload["lines"] if same_line(x, item)),
                         ZERO,
                     )
                     old_tax = sum(
-                        (
-                            D(x["tax"])
-                            for d in previous_returns
-                            for x in d.payload["lines"]
-                            if x["product_id"] == item.product_id
-                        ),
+                        (D(x["tax"]) for d in previous_returns for x in d.payload["lines"] if same_line(x, item)),
                         ZERO,
                     )
                     line_net, line_tax = D(original["net"]) - old_net, D(original["tax"]) - old_tax
@@ -377,12 +403,7 @@ def post_document(db, user, doc_id, key, tax_enabled=False):
                 cost = money(D(original["cost"]) * qty / D(original["quantity"]))
                 if qty + returned == D(original["quantity"]):
                     cost = D(original["cost"]) - sum(
-                        (
-                            D(x["cost"])
-                            for d in previous_returns
-                            for x in d.payload["lines"]
-                            if x["product_id"] == item.product_id
-                        ),
+                        (D(x["cost"]) for d in previous_returns for x in d.payload["lines"] if same_line(x, item)),
                         ZERO,
                     )
                 change_stock(db, tenant.id, doc, product.id, doc.warehouse_id, qty, cost)
@@ -394,7 +415,7 @@ def post_document(db, user, doc_id, key, tax_enabled=False):
                 {
                     "description": item.description.strip(),
                     "product_id": product.id,
-                    "name": product.name,
+                    "name": item.charge_name or product.name,
                     "sku": product.sku,
                     "unit": product.unit,
                     "quantity": str(qty),
@@ -407,6 +428,8 @@ def post_document(db, user, doc_id, key, tax_enabled=False):
                     "cost": str(cost),
                 }
                 | ({"sizes": [x.model_dump(mode="json") for x in item.sizes]} if item.sizes else {})
+                | ({"pieces": [x.model_dump(mode="json") for x in item.pieces]} if item.pieces else {})
+                | ({"charge_name": item.charge_name} if item.charge_name else {})
             )
             net += line_net
             tax += line_tax

@@ -147,8 +147,33 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Register */
+        /**
+         * Register
+         * @description Step 1 of self sign-up: email a 6-digit code. Nothing is created until the code comes back
+         *     (register_confirm). The reply is the same whether or not the address already has an account, so
+         *     sign-up never tells anyone which addresses use Hisaab; an existing account gets a heads-up email.
+         */
         post: operations["register_api_v1_auth_register_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/register/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register Confirm
+         * @description Step 2: the right code creates the company, its Owner and the free trial, and signs them in.
+         */
+        post: operations["register_confirm_api_v1_auth_register_confirm_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2261,8 +2286,16 @@ export interface components {
         };
         /** Item */
         Item: {
-            /** Product Id */
+            /**
+             * Product Id
+             * @default
+             */
             product_id: string;
+            /**
+             * Charge Name
+             * @default
+             */
+            charge_name: string;
             /** Quantity */
             quantity: number | string;
             /**
@@ -2293,6 +2326,8 @@ export interface components {
             description: string;
             /** Sizes */
             sizes?: components["schemas"]["SizeIn"][];
+            /** Pieces */
+            pieces?: components["schemas"]["PieceIn"][];
         };
         /**
          * JobIn
@@ -2402,6 +2437,16 @@ export interface components {
             payer_name: string;
             /** Payer Phone */
             payer_phone: string;
+        };
+        /**
+         * PieceIn
+         * @description One kind of a product sold by the piece, at the line's rate: "Birthday card", 20 copies.
+         */
+        PieceIn: {
+            /** Label */
+            label: string;
+            /** Copies */
+            copies: number;
         };
         /** PriceTier */
         PriceTier: {
@@ -2523,11 +2568,23 @@ export interface components {
             /** Token */
             token: string;
         };
+        /** SignupConfirm */
+        SignupConfirm: {
+            /** Email */
+            email: string;
+            /** Code */
+            code: string;
+        };
         /**
          * SizeIn
          * @description One size on a line priced by area, e.g. 4 × 4 ft, 2 copies, Rs 20 off.
          */
         SizeIn: {
+            /**
+             * Label
+             * @default
+             */
+            label: string;
             /** Width */
             width: number | string;
             /** Height */
@@ -2878,6 +2935,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["Register"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    register_confirm_api_v1_auth_register_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignupConfirm"];
             };
         };
         responses: {

@@ -1,4 +1,5 @@
 from fastapi.testclient import TestClient
+from tests.signup import register
 
 OWNER = {"email": "owner@test.np", "password": "Test-password-2026!"}
 STAFF_PASSWORD = "Staff-password-2026!"
@@ -66,9 +67,9 @@ def test_owner_cannot_change_own_access_or_other_companies(client):
     assert client.post(f"/api/v1/users/{me}/password", json={"password": "Another-pass-2026!"}).status_code == 409
 
     outsider = second_client(client)
-    outsider.post(
-        "/api/v1/auth/register",
-        json={"company": "Elsewhere", "name": "Else Owner", "email": "else@test.np", "password": "Else-password-2026!"},
+    register(
+        outsider,
+        {"company": "Elsewhere", "name": "Else Owner", "email": "else@test.np", "password": "Else-password-2026!"},
     )
     assert outsider.patch(f"/api/v1/users/{me}", json={"active": False}).status_code == 404
     assert outsider.post(f"/api/v1/users/{me}/password", json={"password": "Another-pass-2026!"}).status_code == 404

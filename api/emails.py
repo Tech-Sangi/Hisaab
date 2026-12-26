@@ -94,6 +94,25 @@ def added_to_team(name: str, address: str, owner_name: str, company: str, role: 
     )
 
 
+def signup_code(name: str, code: str, minutes: int) -> Email:
+    return Email(
+        f"{code} is your Hisaab code",
+        f"Hello {name},\n\nEnter this code in Hisaab to confirm your email and start your free trial:\n\n"
+        f"{code}\n\nIt works for {minutes} minutes. If you didn't try to sign up for Hisaab, ignore this email; "
+        "no account is created without the code.\n\nHisaab",
+    )
+
+
+def signup_already_registered(address: str) -> Email:
+    return Email(
+        "Someone tried to sign up with your email",
+        f"Hello,\n\nSomeone tried to create a new Hisaab workspace with {address}, which already has an account.\n\n"
+        "If that was you, sign in instead, or use Forgot password on the sign-in page. If it wasn't you, nothing "
+        f"has changed and you don't need to do anything.\n{sign_in_link()}\n\nHisaab",
+        "Sign in",
+    )
+
+
 def welcome(name: str, company: str) -> Email:
     first = name.split()[0] if name.split() else name
     return Email(

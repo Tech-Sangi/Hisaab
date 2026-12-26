@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 
 from api import emails, mailer
 from api.config import settings
+from tests.signup import register
 
 OWNER_PASSWORD = "Test-password-2026!"
 STAFF_PASSWORD = "Staff-password-2026!"
@@ -84,12 +85,13 @@ def test_staff_password_change_says_to_tell_the_owner(client):
 
 def test_new_workspace_gets_a_welcome(client):
     client.cookies.clear()
-    r = client.post(
-        "/api/v1/auth/register",
-        json={"company": "Solo Shop", "name": "Ram Bahadur", "email": "ram@solo.np", "password": "Solo-password-2026!"},
+    r = register(
+        client,
+        {"company": "Solo Shop", "name": "Ram Bahadur", "email": "ram@solo.np", "password": "Solo-password-2026!"},
     )
     assert r.status_code == 201, r.text
-    [message] = outbox(client)
+    code, message = outbox(client)
+    assert code["To"] == "ram@solo.np" and code["Subject"].endswith("is your Hisaab code")
     assert message["To"] == "ram@solo.np" and message["Subject"] == "Welcome to Hisaab, Ram"
     assert "Your Hisaab workspace for Solo Shop is ready, and you're its Owner." in text(message)
     assert_no_password(client)

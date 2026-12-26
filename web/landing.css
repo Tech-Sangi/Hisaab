@@ -106,6 +106,16 @@
   flex-wrap: wrap;
   gap: 12px;
 }
+.hero-trial {
+  margin: 14px 0 0;
+  max-width: 34em;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--color-muted);
+}
+.hero-trial + .hero-signin {
+  margin-top: 6px;
+}
 .hero-signin {
   margin: 18px 0 0;
   font-size: 15px;

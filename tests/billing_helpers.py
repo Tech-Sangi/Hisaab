@@ -9,6 +9,7 @@ from PIL import Image
 from sqlalchemy import select
 
 from api import billing, models as m, totp
+from tests.signup import register
 
 PASSWORD = "Test-password-2026!"
 
@@ -57,9 +58,7 @@ def submitted(client, plan="pro", period="month", image=None):
 
 def other_company(client, email="other@test.np", company="Other Traders"):
     other = TestClient(client.app)
-    r = other.post(
-        "/api/v1/auth/register", json={"company": company, "name": "Other Owner", "email": email, "password": PASSWORD}
-    )
+    r = register(other, {"company": company, "name": "Other Owner", "email": email, "password": PASSWORD})
     assert r.status_code == 201, r.text
     return other
 

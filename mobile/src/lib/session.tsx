@@ -37,7 +37,9 @@ type Session = {
   signInWithGoogle: () => Promise<boolean | 'new'>;
   googleSignup: GoogleSignup | null;
   finishGoogleSignup: (details: GoogleDetails) => Promise<void>;
-  register: (data: { company: string; name: string; email: string; password: string }) => Promise<void>;
+  /* Self sign-up is two steps: register emails a 6-digit code (returns how many minutes it works), confirmSignup sends it back. */
+  register: (data: { company: string; name: string; email: string; password: string }) => Promise<number>;
+  confirmSignup: (email: string, code: string) => Promise<void>;
   /* True right after this phone created a company, until the welcome screen is dismissed. */
   fresh: boolean; clearFresh: () => void;
   signOut: () => Promise<void>;
@@ -151,8 +153,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [begin, googleSignup]);
   const register = useCallback(async (data: { company: string; name: string; email: string; password: string }) => {
     const proof = await humanProof();
+    return (await send<{ minutes: number }>('/auth/register', { ...data, email: data.email.trim() }, proof)).minutes;
+  }, []);
+  const confirmSignup = useCallback(async (email: string, code: string) => {
     setFresh(true);
-    try { await begin(await send<Me>('/auth/register', { ...data, email: data.email.trim() }, proof)); } catch (e) { setFresh(false); throw e; }
+    try { await begin(await send<Me>('/auth/register/confirm', { email: email.trim(), code: code.trim() })); } catch (e) { setFresh(false); throw e; }
   }, [begin]);
   const signOut = useCallback(async () => {
     await send('/auth/logout').catch(() => undefined);
@@ -162,14 +167,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const scheme: 'light' | 'dark' = themeChoice === 'system' ? (device === 'dark' ? 'dark' : 'light') : themeChoice;
   const value = useMemo<Session>(() => ({
     status: !ready || (hasToken && meQuery.isPending) ? 'starting' : me ? 'signed-in' : 'signed-out',
-    me, expired, signIn, signInWithGoogle, googleSignup, finishGoogleSignup, register, fresh, clearFresh: () => setFresh(false), signOut, forget: () => endLocal(false),
+    me, expired, signIn, signInWithGoogle, googleSignup, finishGoogleSignup, register, confirmSignup, fresh, clearFresh: () => setFresh(false), signOut, forget: () => endLocal(false),
     language, setLanguage: v => { setLanguageState(v); setPref('language', v); },
     calendar, setCalendar: v => { setCalendarState(v); setPref('calendar', v); },
     themeChoice, setTheme: v => { setThemeState(v); setPref('theme', v); },
     colors: scheme === 'dark' ? dark : light, scheme,
     warehouse, setWarehouse,
     t: (en, ne) => language === 'ne' && ne ? ne : en,
-  }), [ready, hasToken, meQuery.isPending, me, expired, signIn, signInWithGoogle, googleSignup, finishGoogleSignup, register, fresh, signOut, endLocal, language, calendar, themeChoice, scheme, warehouse, setWarehouse]);
+  }), [ready, hasToken, meQuery.isPending, me, expired, signIn, signInWithGoogle, googleSignup, finishGoogleSignup, register, confirmSignup, fresh, signOut, endLocal, language, calendar, themeChoice, scheme, warehouse, setWarehouse]);
   // A start-up failure that isn't "signed out" (no connection) is shown by the root layout from meQuery.
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

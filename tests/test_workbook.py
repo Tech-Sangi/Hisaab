@@ -6,6 +6,7 @@ from sqlalchemy import select
 
 from api import models as m
 from tests.conftest import post_doc
+from tests.signup import register
 
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 SHEETS = [
@@ -80,9 +81,9 @@ def test_text_from_records_is_never_a_formula(client):
 
 def test_export_only_includes_own_company(client, trading):
     client.post("/api/v1/auth/logout")
-    r = client.post(
-        "/api/v1/auth/register",
-        json={
+    r = register(
+        client,
+        {
             "company": "Other company",
             "name": "Other",
             "email": "other@test.np",
@@ -134,9 +135,9 @@ def test_backup_for_one_company_is_refused_while_another_is_signed_in(client):
     me = client.get("/api/v1/me").json()
     assert client.get(f"/api/v1/exports/workbook?company={me['tenant_id']}").status_code == 200
     other = TestClient(client.app)
-    r = other.post(
-        "/api/v1/auth/register",
-        json={
+    r = register(
+        other,
+        {
             "company": "Rival Traders",
             "name": "Rival Owner",
             "email": "owner@rival.np",
@@ -152,9 +153,9 @@ def test_backup_for_one_company_is_refused_while_another_is_signed_in(client):
 def test_backup_file_name_keeps_only_safe_characters(client):
     other = TestClient(client.app)
     assert (
-        other.post(
-            "/api/v1/auth/register",
-            json={
+        register(
+            other,
+            {
                 "company": 'Ram/Sita "Best" Pasal: Ktm',
                 "name": "Ram",
                 "email": "r@ram.np",
@@ -172,9 +173,9 @@ def test_backup_file_name_works_for_a_company_named_in_nepali(client):
 
     other = TestClient(client.app)
     assert (
-        other.post(
-            "/api/v1/auth/register",
-            json={
+        register(
+            other,
+            {
                 "company": "राम किराना पसल",
                 "name": "Ram",
                 "email": "r@kirana.np",

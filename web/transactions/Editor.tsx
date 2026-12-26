@@ -5,8 +5,19 @@ import { ArrowLeft, Plus, Save, Trash2 } from 'lucide-react';
 import { api, send, npr, num, type Doc, type Kind, type Contact, type Product, type Warehouse } from '../api';
 import { DateText, useApp, useData, refreshCompany } from '../context';
 import { breakdown, lineDiscount, spreadBillDiscount, VAT_RATE } from '../vat';
-import { LinePricing, tierPrice, ruleOf, areaLabel, completeSizes, type Size } from '../pricing';
-import { ContactPicker, ProductPicker, QuickProduct, WALK_IN } from '../quickadd';
+import {
+  LinePricing,
+  PieceRows,
+  tierPrice,
+  ruleOf,
+  areaLabel,
+  completeSizes,
+  completePieces,
+  type Piece,
+  type Size,
+} from '../pricing';
+import { ContactPicker, ProductPicker, WALK_IN } from '../quickadd';
+import { ProductForm } from '../inventory/ProductForm';
 import { Button, Empty, ErrorNotice, Field, kindLabel, PageHeading, Select } from '../components';
 import { CashTransfer, Draft, Entry, Line, entry, line, movesStock, stockKinds } from './shared';
 import { BillSummary } from './BillSummary';
@@ -109,7 +120,12 @@ export function Editor() {
         contact_id: editing.data!.contact_id || '',
         warehouse_id: editing.data!.warehouse_id || '',
         reference_id: editing.data!.reference_id || '',
-        lines: p.lines || [line()],
+        // Saved drafts keep every field, empty ones too: an empty charge name or kinds list means neither.
+        lines: (p.lines || [line()]).map(l => ({
+          ...l,
+          charge_name: l.charge_name || undefined,
+          pieces: l.pieces?.length ? l.pieces : undefined,
+        })),
         entries: p.entries || [entry(), entry()],
       }));
       localStorage.setItem(key + '.edited', 'true');
@@ -139,6 +155,9 @@ export function Editor() {
           tax_rate: Number(x.tax_rate) ? '13' : '0',
           description: x.description || '',
           sizes: (x as unknown as { sizes?: Size[] }).sizes,
+          pieces: (x as unknown as { pieces?: Piece[] }).pieces,
+          // Saved lines carry charge_name: '' when they aren't charges; only a named line is a service charge.
+          charge_name: (x as unknown as { charge_name?: string }).charge_name || undefined,
         })),
       }));
     // Refund after a return: money goes back to the customer (or comes back from the supplier). The server caps it at what is owed.
@@ -187,6 +206,8 @@ export function Editor() {
         unit: x.unit === 'pack' ? 'pack' : 'base',
         description: String(x.description || ''),
         sizes: x.sizes as Size[] | undefined,
+        pieces: x.pieces as Piece[] | undefined,
+        charge_name: (x.charge_name as string | undefined) || undefined,
         tax_rate: vatOn ? '13' : '0',
         unit_price: today(x),
         repeat_old_price: String(x.unit_price ?? ''),
@@ -388,6 +409,13 @@ export function Editor() {
     set('lines', [...draft.lines, { ...line(), tax_rate: vatOn ? '13' : '0' }]);
     setFocusNewLine(true);
   }
+  // A charge typed on the spot: a name and an amount. An empty first line makes way for it.
+  function addCharge() {
+    const charge: Line = { ...line(), charge_name: '', unit_price: '', tax_rate: vatOn ? '13' : '0' };
+    const only = draft.lines.length === 1 && !draft.lines[0].product_id && draft.lines[0].charge_name === undefined;
+    set('lines', only ? [charge] : [...draft.lines, charge]);
+    setFocusNewLine(true);
+  }
   useEffect(() => {
     if (!focusNewLine) return;
     setFocusNewLine(false);
@@ -502,8 +530,15 @@ export function Editor() {
         adjustment: draft.adjustment,
         lines: showLines
           ? draft.lines.map(
-              ({ sizes, price_manual: _m, discount_mode: _dm, discount_pct: _dp, repeat_old_price: _r, ...x }, i) => {
-                const sized = areaLine(x) ? { sizes: completeSizes(ruleOf(productOf(x)), sizes) } : {};
+              (
+                { sizes, pieces, price_manual: _m, discount_mode: _dm, discount_pct: _dp, repeat_old_price: _r, ...x },
+                i,
+              ) => {
+                const sized = {
+                  ...(areaLine(x) ? { sizes: completeSizes(ruleOf(productOf(x)), sizes) } : {}),
+                  ...(pieces?.length && !areaLine(x) ? { pieces: completePieces(pieces) } : {}),
+                  ...(x.charge_name !== undefined ? { charge_name: x.charge_name.trim(), quantity: '1' } : {}),
+                };
                 return billable
                   ? { ...x, ...sized, discount: String(calc.discounts[i]), tax_rate: String(calc.rates[i]) }
                   : { ...x, ...sized };
@@ -1046,234 +1081,313 @@ export function Editor() {
               </div>
             )}
             <div className="line-items" ref={lineList}>
-              {draft.lines.map((item, i) => (
-                <div className="line-item" key={i}>
-                  {quickLine?.line === i && (
-                    <QuickProduct
-                      initialName={quickLine.name}
-                      warehouseId={selectedWarehouse}
-                      priced={['sale', 'quotation'].includes(kind)}
-                      onCancel={() => setQuickLine(null)}
-                      onCreated={p => {
+              {draft.lines.map((item, i) =>
+                item.charge_name !== undefined ? (
+                  <div className="line-item charge-line" key={i}>
+                    <Field
+                      className="charge-name"
+                      label={`${t('Service charge', 'सेवा शुल्क')} ${i + 1}`}
+                      required
+                      maxLength={120}
+                      placeholder={t('e.g. Design fee, Delivery', 'जस्तै: डिजाइन शुल्क, ढुवानी')}
+                      value={item.charge_name}
+                      onChange={e => updateLine(i, { charge_name: e.target.value })}
+                    />
+                    <Field
+                      label={`${t('Amount', 'रकम')} ${i + 1}`}
+                      type="number"
+                      inputMode="decimal"
+                      min="0"
+                      step="any"
+                      required
+                      value={item.unit_price}
+                      onChange={e => updateLine(i, { unit_price: e.target.value, quantity: '1', price_manual: true })}
+                    />
+                    {vatOn && (
+                      <label className="checkbox-field line-vat">
+                        <input
+                          type="checkbox"
+                          aria-label={`${t('VAT on line', 'लाइनमा VAT')} ${i + 1}`}
+                          checked={Number(item.tax_rate) === VAT_RATE}
+                          onChange={e => updateLine(i, { tax_rate: e.target.checked ? '13' : '0' })}
+                        />
+                        {t('VAT', 'VAT')}
+                      </label>
+                    )}
+                    <button
+                      className="icon-button remove-line"
+                      type="button"
+                      aria-label={`Remove service charge ${i + 1}`}
+                      disabled={draft.lines.length === 1}
+                      onClick={() =>
+                        set(
+                          'lines',
+                          draft.lines.filter((_, j) => j !== i),
+                        )
+                      }
+                    >
+                      <Trash2 size={17} />
+                    </button>
+                  </div>
+                ) : (
+                  <div className="line-item" key={i}>
+                    <ProductPicker
+                      label={`${t('Product', 'वस्तु')} ${i + 1}`}
+                      products={products.data || []}
+                      loading={products.isPending}
+                      failed={products.isError && !products.data}
+                      value={item.product_id}
+                      stock={stockFor}
+                      usedIds={draft.lines.map(l => l.product_id)}
+                      canCreate={canAddProduct}
+                      onCreate={name => setQuickLine({ line: i, name })}
+                      onSelect={p => {
+                        // One line per product: picking one that is already on the invoice adds to that line instead.
+                        const existing = draft.lines.findIndex((l, j) => j !== i && l.product_id === p.id);
+                        if (existing >= 0) {
+                          setDraft(d => ({
+                            ...d,
+                            lines: d.lines
+                              .map((l, j) =>
+                                j === existing
+                                  ? {
+                                      ...l,
+                                      quantity: String(
+                                        Number(l.quantity || 0) + (item.product_id ? 1 : Number(item.quantity || 1)),
+                                      ),
+                                    }
+                                  : l,
+                              )
+                              .filter((_, j) => !(j === i && !item.product_id)),
+                          }));
+                          setLineNotice(
+                            t(
+                              `${p.name} is already on line ${existing + 1}; its quantity was increased.`,
+                              `${p.name} लाइन ${existing + 1} मा पहिल्यै छ; परिमाण बढाइयो।`,
+                            ),
+                          );
+                          return;
+                        }
+                        setLineNotice('');
                         updateLine(i, {
                           product_id: p.id,
                           unit_price: ['sale', 'quotation'].includes(kind)
                             ? String(p.sale_price || '0')
                             : item.unit_price,
+                          sizes: undefined,
+                          pieces: undefined,
+                          price_manual: false,
                         });
-                        setQuickLine(null);
                       }}
                     />
-                  )}
-                  <ProductPicker
-                    label={`${t('Product', 'वस्तु')} ${i + 1}`}
-                    products={products.data || []}
-                    loading={products.isPending}
-                    failed={products.isError && !products.data}
-                    value={item.product_id}
-                    stock={stockFor}
-                    usedIds={draft.lines.map(l => l.product_id)}
-                    canCreate={canAddProduct}
-                    onCreate={name => setQuickLine({ line: i, name })}
-                    onSelect={p => {
-                      // One line per product: picking one that is already on the invoice adds to that line instead.
-                      const existing = draft.lines.findIndex((l, j) => j !== i && l.product_id === p.id);
-                      if (existing >= 0) {
-                        setDraft(d => ({
-                          ...d,
-                          lines: d.lines
-                            .map((l, j) =>
-                              j === existing
-                                ? {
-                                    ...l,
-                                    quantity: String(
-                                      Number(l.quantity || 0) + (item.product_id ? 1 : Number(item.quantity || 1)),
-                                    ),
-                                  }
-                                : l,
-                            )
-                            .filter((_, j) => !(j === i && !item.product_id)),
-                        }));
-                        setLineNotice(
-                          t(
-                            `${p.name} is already on line ${existing + 1}; its quantity was increased.`,
-                            `${p.name} लाइन ${existing + 1} मा पहिल्यै छ; परिमाण बढाइयो।`,
-                          ),
-                        );
-                        return;
-                      }
-                      setLineNotice('');
-                      updateLine(i, {
-                        product_id: p.id,
-                        unit_price: ['sale', 'quotation'].includes(kind)
-                          ? String(p.sale_price || '0')
-                          : item.unit_price,
-                        sizes: undefined,
-                        price_manual: false,
-                      });
-                    }}
-                  />
-                  {draft.repeat_of && item.product_id && products.isSuccess && !productOf(item) && (
-                    <p className="field-error" role="alert">
-                      {t('No longer sold. Choose a product for this line.', 'अब बिक्रीमा छैन। यो लाइनको वस्तु छान्नुहोस्।')}
-                    </p>
-                  )}
-                  {item.repeat_old_price && Number(item.repeat_old_price) !== Number(item.unit_price) && (
-                    <p className="repeat-change">
-                      {t(`was ${npr(item.repeat_old_price)}`, `पहिले ${npr(item.repeat_old_price)}`)}
-                    </p>
-                  )}
-                  {areaLine(item) ? (
-                    <div className="field area-total">
-                      <span>{`${t('Quantity', 'परिमाण')} ${i + 1}`}</span>
-                      <output>
-                        {item.quantity
-                          ? t(
-                              `Total ${num(item.quantity)} ${areaLabel(ruleOf(productOf(item)))}`,
-                              `जम्मा ${num(item.quantity)} ${areaLabel(ruleOf(productOf(item)))}`,
-                            )
-                          : t('From the sizes below', 'तलका नापबाट')}
-                      </output>
-                    </div>
-                  ) : (
-                    <Field
-                      label={`${t('Quantity', 'परिमाण')} ${i + 1}`}
-                      type="number"
-                      inputMode="decimal"
-                      min="0.0001"
-                      step="any"
-                      required
-                      value={item.quantity}
-                      onChange={e => updateLine(i, { quantity: e.target.value })}
-                    />
-                  )}
-                  <Select
-                    label={`${t('Unit', 'एकाइ')} ${i + 1}`}
-                    value={item.unit}
-                    onChange={e => updateLine(i, { unit: e.target.value as Line['unit'] })}
-                  >
-                    <option value="base">
-                      {products.data?.find(p => p.id === item.product_id)?.unit || t('Base unit', 'आधार एकाइ')}
-                    </option>
-                    <option value="pack">
-                      {t('Pack', 'प्याक')} (×{products.data?.find(p => p.id === item.product_id)?.pack_size || 1})
-                    </option>
-                  </Select>
-                  {!returnKind &&
-                    kind !== 'transfer' &&
-                    !(kind === 'stock_adjustment' && draft.adjustment === 'decrease') && (
-                      <>
-                        <Field
-                          label={`${t('Unit price', 'प्रति एकाइ मूल्य')} ${i + 1}`}
-                          type="number"
-                          inputMode="decimal"
-                          min="0"
-                          step="any"
-                          required
-                          value={item.unit_price}
-                          onChange={e => updateLine(i, { unit_price: e.target.value, price_manual: true })}
-                        />
-                        {areaLine(item) ? null : billable ? (
-                          <div className="field discount-field">
-                            <label htmlFor={`discount-${i}`}>{`${t('Discount', 'छुट')} ${i + 1}`}</label>
-                            <div className="discount-input">
-                              <input
-                                id={`discount-${i}`}
-                                type="number"
-                                min="0"
-                                step="any"
-                                inputMode="decimal"
-                                value={item.discount_mode === 'pct' ? (item.discount_pct ?? '') : item.discount}
-                                aria-invalid={!!calc.lineErrors[i]}
-                                aria-describedby={`discount-${i}-note`}
-                                onChange={e =>
-                                  updateLine(
-                                    i,
-                                    item.discount_mode === 'pct'
-                                      ? { discount_pct: e.target.value }
-                                      : { discount: e.target.value },
-                                  )
-                                }
-                              />
-                              <ModeToggle
-                                label={`${t('Discount type', 'छुट प्रकार')} ${i + 1}`}
-                                mode={item.discount_mode || 'rs'}
-                                onChange={mode => updateLine(i, { discount_mode: mode })}
-                              />
-                            </div>
-                            {calc.lineErrors[i] ? (
-                              <small id={`discount-${i}-note`} className="field-error" role="alert">
-                                {calc.lineErrors[i]}
-                              </small>
-                            ) : item.discount_mode === 'pct' && calc.own[i] > 0 ? (
-                              <small id={`discount-${i}-note`}>= {npr(calc.own[i])}</small>
-                            ) : null}
-                          </div>
-                        ) : (
+                    {draft.repeat_of && item.product_id && products.isSuccess && !productOf(item) && (
+                      <p className="field-error" role="alert">
+                        {t('No longer sold. Choose a product for this line.', 'अब बिक्रीमा छैन। यो लाइनको वस्तु छान्नुहोस्।')}
+                      </p>
+                    )}
+                    {item.repeat_old_price && Number(item.repeat_old_price) !== Number(item.unit_price) && (
+                      <p className="repeat-change">
+                        {t(`was ${npr(item.repeat_old_price)}`, `पहिले ${npr(item.repeat_old_price)}`)}
+                      </p>
+                    )}
+                    {areaLine(item) || item.pieces?.length ? (
+                      <div className="field area-total">
+                        <span>{`${t('Quantity', 'परिमाण')} ${i + 1}`}</span>
+                        <output>
+                          {item.quantity
+                            ? t(
+                                `Total ${num(item.quantity)} ${areaLine(item) ? areaLabel(ruleOf(productOf(item))) : productOf(item)?.unit || ''}`,
+                                `जम्मा ${num(item.quantity)} ${areaLine(item) ? areaLabel(ruleOf(productOf(item))) : productOf(item)?.unit || ''}`,
+                              )
+                            : areaLine(item)
+                              ? t('From the sizes below', 'तलका नापबाट')
+                              : t('From the kinds below', 'तलका प्रकारबाट')}
+                        </output>
+                      </div>
+                    ) : (
+                      <Field
+                        label={`${t('Quantity', 'परिमाण')} ${i + 1}`}
+                        type="number"
+                        inputMode="decimal"
+                        min="0.0001"
+                        step="any"
+                        required
+                        value={item.quantity}
+                        onChange={e => updateLine(i, { quantity: e.target.value })}
+                      />
+                    )}
+                    <Select
+                      label={`${t('Unit', 'एकाइ')} ${i + 1}`}
+                      value={item.unit}
+                      disabled={!!item.pieces?.length}
+                      onChange={e => updateLine(i, { unit: e.target.value as Line['unit'] })}
+                    >
+                      <option value="base">
+                        {products.data?.find(p => p.id === item.product_id)?.unit || t('Base unit', 'आधार एकाइ')}
+                      </option>
+                      <option value="pack">
+                        {t('Pack', 'प्याक')} (×{products.data?.find(p => p.id === item.product_id)?.pack_size || 1})
+                      </option>
+                    </Select>
+                    {!returnKind &&
+                      kind !== 'transfer' &&
+                      !(kind === 'stock_adjustment' && draft.adjustment === 'decrease') && (
+                        <>
                           <Field
-                            label={`${t('Discount', 'छुट')} ${i + 1}`}
+                            label={`${t('Unit price', 'प्रति एकाइ मूल्य')} ${i + 1}`}
                             type="number"
                             inputMode="decimal"
                             min="0"
                             step="any"
-                            value={item.discount}
-                            onChange={e => updateLine(i, { discount: e.target.value })}
+                            required
+                            value={item.unit_price}
+                            onChange={e => updateLine(i, { unit_price: e.target.value, price_manual: true })}
                           />
-                        )}
-                        {vatOn && (
-                          <label className="checkbox-field line-vat">
-                            <input
-                              type="checkbox"
-                              aria-label={`${t('VAT on line', 'लाइनमा VAT')} ${i + 1}`}
-                              checked={Number(item.tax_rate) === VAT_RATE}
-                              onChange={e => updateLine(i, { tax_rate: e.target.checked ? '13' : '0' })}
+                          {areaLine(item) ? null : billable ? (
+                            <div className="field discount-field">
+                              <label htmlFor={`discount-${i}`}>{`${t('Discount', 'छुट')} ${i + 1}`}</label>
+                              <div className="discount-input">
+                                <input
+                                  id={`discount-${i}`}
+                                  type="number"
+                                  min="0"
+                                  step="any"
+                                  inputMode="decimal"
+                                  value={item.discount_mode === 'pct' ? (item.discount_pct ?? '') : item.discount}
+                                  aria-invalid={!!calc.lineErrors[i]}
+                                  aria-describedby={`discount-${i}-note`}
+                                  onChange={e =>
+                                    updateLine(
+                                      i,
+                                      item.discount_mode === 'pct'
+                                        ? { discount_pct: e.target.value }
+                                        : { discount: e.target.value },
+                                    )
+                                  }
+                                />
+                                <ModeToggle
+                                  label={`${t('Discount type', 'छुट प्रकार')} ${i + 1}`}
+                                  mode={item.discount_mode || 'rs'}
+                                  onChange={mode => updateLine(i, { discount_mode: mode })}
+                                />
+                              </div>
+                              {calc.lineErrors[i] ? (
+                                <small id={`discount-${i}-note`} className="field-error" role="alert">
+                                  {calc.lineErrors[i]}
+                                </small>
+                              ) : item.discount_mode === 'pct' && calc.own[i] > 0 ? (
+                                <small id={`discount-${i}-note`}>= {npr(calc.own[i])}</small>
+                              ) : null}
+                            </div>
+                          ) : (
+                            <Field
+                              label={`${t('Discount', 'छुट')} ${i + 1}`}
+                              type="number"
+                              inputMode="decimal"
+                              min="0"
+                              step="any"
+                              value={item.discount}
+                              onChange={e => updateLine(i, { discount: e.target.value })}
                             />
-                            {t('VAT', 'VAT')}
-                          </label>
-                        )}
-                      </>
+                          )}
+                          {vatOn && (
+                            <label className="checkbox-field line-vat">
+                              <input
+                                type="checkbox"
+                                aria-label={`${t('VAT on line', 'लाइनमा VAT')} ${i + 1}`}
+                                checked={Number(item.tax_rate) === VAT_RATE}
+                                onChange={e => updateLine(i, { tax_rate: e.target.checked ? '13' : '0' })}
+                              />
+                              {t('VAT', 'VAT')}
+                            </label>
+                          )}
+                        </>
+                      )}
+                    {['sale', 'quotation'].includes(kind) && (
+                      <LinePricing
+                        product={products.data?.find(p => p.id === item.product_id)}
+                        item={item}
+                        index={i}
+                        onChange={value => updateLine(i, value)}
+                      />
                     )}
-                  {['sale', 'quotation'].includes(kind) && (
-                    <LinePricing
-                      product={products.data?.find(p => p.id === item.product_id)}
-                      item={item}
-                      index={i}
-                      onChange={value => updateLine(i, value)}
-                    />
-                  )}
-                  {['sale', 'quotation', 'purchase_order', 'sale_return'].includes(kind) && (
-                    <Field
-                      className="line-description-input"
-                      label={t('Job details (optional)', 'कामको विवरण (ऐच्छिक)')}
-                      aria-label={`${t('Job details', 'कामको विवरण')} ${i + 1}`}
-                      placeholder={t('e.g. 500 cards, 2-colour, matte finish', 'जस्तै: ५०० कार्ड, दुई रङ, म्याट')}
-                      maxLength={300}
-                      value={item.description || ''}
-                      onChange={e => updateLine(i, { description: e.target.value })}
-                    />
-                  )}
-                  <button
-                    className="icon-button remove-line"
-                    type="button"
-                    aria-label={`Remove product ${i + 1}`}
-                    disabled={draft.lines.length === 1}
-                    onClick={() =>
-                      set(
-                        'lines',
-                        draft.lines.filter((_, j) => j !== i),
-                      )
-                    }
-                  >
-                    <Trash2 size={17} />
-                  </button>
-                </div>
-              ))}
+                    {['sale', 'quotation'].includes(kind) &&
+                      !!item.product_id &&
+                      !areaLine(item) &&
+                      (item.pieces?.length ? (
+                        <PieceRows
+                          item={item}
+                          index={i}
+                          unit={productOf(item)?.unit || 'piece'}
+                          onChange={value => updateLine(i, value)}
+                        />
+                      ) : (
+                        <button
+                          type="button"
+                          className="text-button add-kinds"
+                          aria-label={`Split line ${i + 1} into kinds`}
+                          onClick={() =>
+                            updateLine(i, {
+                              unit: 'base',
+                              pieces: [
+                                {
+                                  label: '',
+                                  copies:
+                                    Number.isInteger(Number(item.quantity)) && Number(item.quantity) > 0
+                                      ? item.quantity
+                                      : '1',
+                                },
+                              ],
+                            })
+                          }
+                        >
+                          <Plus size={14} aria-hidden />
+                          {t(
+                            'Split into kinds, e.g. birthday card and entry card',
+                            'प्रकारमा छुट्याउनुहोस्, जस्तै: जन्मदिन र प्रवेश कार्ड',
+                          )}
+                        </button>
+                      ))}
+                    {['sale', 'quotation', 'purchase_order', 'sale_return'].includes(kind) && (
+                      <Field
+                        className="line-description-input"
+                        label={t('Job details (optional)', 'कामको विवरण (ऐच्छिक)')}
+                        aria-label={`${t('Job details', 'कामको विवरण')} ${i + 1}`}
+                        placeholder={t('e.g. 500 cards, 2-colour, matte finish', 'जस्तै: ५०० कार्ड, दुई रङ, म्याट')}
+                        maxLength={300}
+                        value={item.description || ''}
+                        onChange={e => updateLine(i, { description: e.target.value })}
+                      />
+                    )}
+                    <button
+                      className="icon-button remove-line"
+                      type="button"
+                      aria-label={`Remove product ${i + 1}`}
+                      disabled={draft.lines.length === 1}
+                      onClick={() =>
+                        set(
+                          'lines',
+                          draft.lines.filter((_, j) => j !== i),
+                        )
+                      }
+                    >
+                      <Trash2 size={17} />
+                    </button>
+                  </div>
+                ),
+              )}
             </div>
             <div className="add-line-row">
               <Button type="button" className="button quiet" onClick={addLine}>
                 <Plus size={15} />
                 {t('Add line', 'लाइन थप्नुहोस्')}
               </Button>
+              {['sale', 'quotation'].includes(kind) && (
+                <Button type="button" className="button quiet" onClick={addCharge}>
+                  <Plus size={15} />
+                  {t('Add service charge', 'सेवा शुल्क थप्नुहोस्')}
+                </Button>
+              )}
             </div>
             {billable ? (
               <BillSummary
@@ -1487,6 +1601,27 @@ export function Editor() {
           </div>
         )}
       </form>
+      {quickLine && (
+        // The same product form as Inventory, so every detail can be set while billing.
+        <ProductForm
+          initialName={quickLine.name}
+          opening={{ warehouseId: selectedWarehouse }}
+          onClose={() => setQuickLine(null)}
+          onCreated={(p, stockWarehouse) => {
+            updateLine(quickLine.line, {
+              product_id: p.id,
+              unit_price: ['sale', 'quotation'].includes(kind)
+                ? String(p.sale_price || '0')
+                : draft.lines[quickLine.line]?.unit_price,
+              sizes: undefined,
+              pieces: undefined,
+              price_manual: false,
+            });
+            // Stock just put in a warehouse is where this sale has to come from.
+            if (stockWarehouse && !selectedWarehouse) setDraft(d => ({ ...d, warehouse_id: stockWarehouse }));
+          }}
+        />
+      )}
     </>
   );
 }
