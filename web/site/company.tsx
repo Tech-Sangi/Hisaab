@@ -4,6 +4,7 @@ import { Check } from 'lucide-react';
 import { COMPANY, FAQ, PLANS, npr } from './content';
 import { Closing, Page, PageHead, Shot, usePageMeta } from './layout';
 import { DemoRequestForm } from './components/DemoRequestForm';
+import { TRIAL_PATH, useTrial } from './hooks/useTrial';
 
 /* Stable anchor for a question, so the landing page and search results can link straight to an answer. */
 export const faqId = (q: string) =>
@@ -61,6 +62,7 @@ function Price({ monthly, yearly }: { monthly: number; yearly: boolean }) {
 
 export function Pricing({ signedIn }: { signedIn: boolean }) {
   usePageMeta('/pricing');
+  const trial = useTrial();
   const [yearly, setYearly] = useState(false);
   const toggle = useRef<HTMLDivElement>(null);
   // Places the sliding highlight under whichever period is chosen.
@@ -88,6 +90,14 @@ export function Pricing({ signedIn }: { signedIn: boolean }) {
         </div>
       </PageHead>
       <section className="site-section site-tight">
+        {trial.open && !signedIn && (
+          <div className="site-wrap">
+            <p className="site-trial-line">
+              <strong>Try any plan free for {trial.days} days.</strong> Your trial has every Pro feature and needs no
+              payment. Choose a plan inside Hisaab when you are ready, and pay by QR.
+            </p>
+          </div>
+        )}
         <div className="site-wrap site-plans">
           {PLANS.map(plan => (
             <article
@@ -108,12 +118,18 @@ export function Pricing({ signedIn }: { signedIn: boolean }) {
                     ? `You save ${npr(plan.monthly * 2)} a year`
                     : ''}
               </p>
-              <Link
-                className={`site-button${plan.id === 'pro' ? ' primary' : ''}`}
-                to={`/contact?plan=${encodeURIComponent(plan.name)}#demo`}
-              >
-                {plan.cta}
-              </Link>
+              {trial.open && !signedIn && plan.monthly !== null ? (
+                <Link className={`site-button${plan.id === 'pro' ? ' primary' : ''}`} to={TRIAL_PATH}>
+                  Start free trial
+                </Link>
+              ) : (
+                <Link
+                  className={`site-button${plan.id === 'pro' ? ' primary' : ''}`}
+                  to={`/contact?plan=${encodeURIComponent(plan.name)}#demo`}
+                >
+                  {plan.cta}
+                </Link>
+              )}
               <ul>
                 {plan.includes.map(item => (
                   <li key={item}>
@@ -148,6 +164,13 @@ export function Pricing({ signedIn }: { signedIn: boolean }) {
             <div>
               <dt>What if I stop?</dt>
               <dd>You can export your records to CSV first. They are yours.</dd>
+            </div>
+            <div>
+              <dt>What happens when my trial or plan ends?</dt>
+              <dd>
+                Nothing is deleted or locked away. You can still sign in, read every record and export it; Hisaab only
+                stops new entries until you choose a plan.
+              </dd>
             </div>
             <div>
               <dt>Does the price include VAT billing?</dt>

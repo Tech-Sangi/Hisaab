@@ -129,6 +129,23 @@ class PasswordResetToken(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+class PendingSignup(Base):
+    """A self sign-up waiting for its emailed 6-digit code. The company, its Owner and the free trial are
+    created only once the code is entered, so nobody starts a trial on an address they can't read.
+    Holds the password's hash, never the password; the code is stored as a salted SHA-256."""
+
+    __tablename__ = "pending_signups"
+    email: Mapped[str] = mapped_column(String(254), primary_key=True)
+    code_hash: Mapped[str] = mapped_column(String(64))
+    salt: Mapped[str] = mapped_column(String(32))
+    company: Mapped[str] = mapped_column(String(180))
+    name: Mapped[str] = mapped_column(String(120))
+    password_hash: Mapped[str] = mapped_column(Text)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class Warehouse(Base):
     __tablename__ = "warehouses"
     __table_args__ = (UniqueConstraint("tenant_id", "name"),)

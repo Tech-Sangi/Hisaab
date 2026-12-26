@@ -7,7 +7,23 @@ import { useApp, useData, refreshCompany } from '../context';
 import { Button, ErrorNotice, Field, Modal, Select } from '../components';
 
 export type EditableProduct = Product & { track_stock?: boolean };
-export function ProductForm({ onClose, product }: { onClose: () => void; product?: EditableProduct }) {
+/**
+ * Adds or edits a product. From an invoice line it also takes the stock already on the shelf (posted as opening
+ * stock, so the sale can be posted at a known cost) and hands the new product back with `onCreated`.
+ */
+export function ProductForm({
+  onClose,
+  product,
+  initialName,
+  onCreated,
+  opening,
+}: {
+  onClose: () => void;
+  product?: EditableProduct;
+  initialName?: string;
+  onCreated?: (product: Product, warehouseId: string) => void;
+  opening?: { warehouseId: string };
+}) {
   const { t, me } = useApp();
   const cache = useQueryClient();
   const editing = !!product;
@@ -56,13 +72,39 @@ export function ProductForm({ onClose, product }: { onClose: () => void; product
       : method === 'area'
         ? { method, area_unit: areaUnit }
         : { method, tiers: tiers.filter(x => x.min_quantity && x.unit_price) };
+  // Stock on hand, from an invoice line only. It goes into the invoice's warehouse, or one chosen here.
+  const [stock, setStock] = useState('');
+  const [cost, setCost] = useState('');
+  const [stockWarehouse, setStockWarehouse] = useState(
+    opening?.warehouseId || (me.warehouses.length === 1 ? me.warehouses[0].id : ''),
+  );
+  const withStock = !!opening && !service && Number(stock) > 0;
   const mutation = useMutation({
-    mutationFn: (value: unknown) =>
-      editing
-        ? api(`/products/${product!.id}`, { method: 'PUT', body: JSON.stringify(value) })
-        : send('/products', value),
-    onSuccess: () => {
+    mutationFn: async (value: unknown) => {
+      if (editing) return api<Product>(`/products/${product!.id}`, { method: 'PUT', body: JSON.stringify(value) });
+      // Stock on the shelf needs a warehouse and a cost, or the books can't hold or value it.
+      if (withStock && !stockWarehouse)
+        throw new Error(t('Choose the warehouse this stock is in.', 'यो मौज्दात रहेको गोदाम छान्नुहोस्।'));
+      if (withStock && !(Number(cost) > 0))
+        throw new Error(t('Enter the cost price for the stock on hand.', 'मौज्दातको लागत मूल्य लेख्नुहोस्।'));
+      const created = await send<Product>('/products', value);
+      if (withStock) {
+        const doc = await send<{ id: string }>('/documents', {
+          kind: 'opening_stock',
+          date: me.today,
+          warehouse_id: stockWarehouse,
+          lines: [{ product_id: created.id, quantity: stock, unit_price: cost }],
+        });
+        await send(`/documents/${doc.id}/post`, undefined, { 'Idempotency-Key': crypto.randomUUID() });
+      }
+      return created;
+    },
+    onSuccess: created => {
       refreshCompany(cache, me.tenant_id);
+      if (!editing && onCreated) {
+        cache.setQueryData<Product[]>([me.tenant_id, '/products'], list => (list ? [...list, created] : list));
+        onCreated(created, withStock ? stockWarehouse : '');
+      }
       onClose();
     },
   });
@@ -71,6 +113,8 @@ export function ProductForm({ onClose, product }: { onClose: () => void; product
       <form
         onSubmit={e => {
           e.preventDefault();
+          // Opened from an invoice, this form sits inside the invoice's React tree: keep its submit to itself.
+          e.stopPropagation();
           const data = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, unknown>;
           mutation.mutate({
             ...data,
@@ -89,7 +133,7 @@ export function ProductForm({ onClose, product }: { onClose: () => void; product
           minLength={2}
           maxLength={180}
           autoFocus
-          defaultValue={product?.name}
+          defaultValue={product?.name ?? initialName}
         />
         <label className="check-row">
           <input type="checkbox" checked={service} onChange={e => setService(e.target.checked)} />
@@ -215,6 +259,54 @@ export function ProductForm({ onClose, product }: { onClose: () => void; product
             </>
           )}
         </div>
+        {opening && !service && (
+          <fieldset className="price-rule">
+            <legend>{t('Stock on hand now', 'अहिले हातमा रहेको मौज्दात')}</legend>
+            <p className="muted">
+              {t(
+                'Recorded as opening stock so this sale can be posted. Leave it at 0 if the stock will come in through a purchase.',
+                'यो बिक्री प्रविष्ट गर्न सकियोस् भनेर सुरुको मौज्दातको रूपमा राखिन्छ। खरिदबाट आउने भए 0 राख्नुहोस्।',
+              )}
+            </p>
+            <div className="form-grid">
+              {!opening.warehouseId && me.warehouses.length > 1 && (
+                <Select
+                  label={t('Warehouse it is in', 'रहेको गोदाम')}
+                  value={stockWarehouse}
+                  onChange={e => setStockWarehouse(e.target.value)}
+                >
+                  <option value="">{t('Choose a warehouse', 'गोदाम छान्नुहोस्')}</option>
+                  {me.warehouses.map(w => (
+                    <option key={w.id} value={w.id}>
+                      {w.name}
+                    </option>
+                  ))}
+                </Select>
+              )}
+              <Field
+                label={t('Stock on hand', 'हातमा रहेको मौज्दात')}
+                type="number"
+                min="0"
+                step="any"
+                inputMode="decimal"
+                placeholder="0"
+                value={stock}
+                onChange={e => setStock(e.target.value)}
+              />
+              <Field
+                label={t('Cost price (NPR)', 'लागत मूल्य (रु.)')}
+                type="number"
+                min="0"
+                step="any"
+                inputMode="decimal"
+                value={cost}
+                disabled={!(Number(stock) > 0)}
+                required={Number(stock) > 0}
+                onChange={e => setCost(e.target.value)}
+              />
+            </div>
+          </fieldset>
+        )}
         <fieldset className="price-rule">
           <legend>{t('How is it priced on invoices?', 'बीजकमा मूल्य कसरी लाग्छ?')}</legend>
           <div className="segmented" role="group" aria-label={t('Pricing method', 'मूल्य तरिका')}>

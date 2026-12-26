@@ -9,6 +9,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
 import { COMPANY, SITE_URL, pageMeta, PUBLIC_PATHS } from './content';
 import { loadGuide } from './guide/load';
+import { TRIAL_PATH, useTrial } from './hooks/useTrial';
 
 /* Intrinsic sizes of public/site screenshots, so the page reserves their space and nothing jumps as they load. */
 const SHOT_SIZES: Record<string, [number, number]> = {
@@ -94,6 +95,7 @@ function Brand({ size = 34 }: { size?: number }) {
 
 function SiteNav({ signedIn }: { signedIn: boolean }) {
   const [open, setOpen] = useState(false);
+  const trial = useTrial();
   const button = useRef<HTMLButtonElement>(null);
   const { pathname } = useLocation();
   useEffect(() => {
@@ -155,9 +157,20 @@ function SiteNav({ signedIn }: { signedIn: boolean }) {
               <Link className="site-signin" to="/login" data-label="Sign in">
                 Sign in
               </Link>
-              <Link className="site-cta" to="/contact#demo">
-                Book a demo
-              </Link>
+              {trial.open ? (
+                <>
+                  <Link className="site-signin" to="/contact#demo" data-label="Book a demo">
+                    Book a demo
+                  </Link>
+                  <Link className="site-cta" to={TRIAL_PATH}>
+                    Start free trial
+                  </Link>
+                </>
+              ) : (
+                <Link className="site-cta" to="/contact#demo">
+                  Book a demo
+                </Link>
+              )}
             </>
           )}
         </nav>
@@ -285,6 +298,7 @@ export function PrimaryAction({ signedIn, label = 'Sign in' }: { signedIn: boole
 
 export function Closing({ signedIn }: { signedIn: boolean }) {
   const onPricing = useLocation().pathname === '/pricing';
+  const trial = useTrial();
   return (
     <section className="site-close">
       <div className="site-wrap">
@@ -299,12 +313,18 @@ export function Closing({ signedIn }: { signedIn: boolean }) {
         ) : (
           <>
             <p>
-              {onPricing
-                ? 'Tell us which plan suits you and we will set up your workspace and your first Owner account.'
-                : 'Choose a plan and we will set up your workspace and your first Owner account.'}
+              {trial.open
+                ? `Try every Pro feature free for ${trial.days} days. No payment to start.`
+                : onPricing
+                  ? 'Tell us which plan suits you and we will set up your workspace and your first Owner account.'
+                  : 'Choose a plan and we will set up your workspace and your first Owner account.'}
             </p>
             <div className="site-actions">
-              {onPricing ? (
+              {trial.open ? (
+                <Link className="site-button primary" to={TRIAL_PATH}>
+                  Start free trial
+                </Link>
+              ) : onPricing ? (
                 <a className="site-button primary" href={COMPANY.url}>
                   Contact Tech Sangi
                 </a>

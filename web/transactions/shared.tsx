@@ -1,5 +1,5 @@
 import { splitVat } from '../vat';
-import { type Size } from '../pricing';
+import { type Piece, type Size } from '../pricing';
 
 export const sets = {
   sales: ['sale', 'quotation', 'receipt', 'sale_return'],
@@ -17,6 +17,10 @@ export type Line = {
   discount_mode?: 'rs' | 'pct';
   discount_pct?: string;
   sizes?: Size[];
+  // Kinds of a product sold by the piece ("Birthday card", 20 copies); the quantity is their total.
+  pieces?: Piece[];
+  // Set (even empty) on a service charge typed on the spot: it has a name and an amount, no product.
+  charge_name?: string;
   price_manual?: boolean;
   // Repeat as new draft: the price on the sale being repeated, shown beside today's price. Never sent.
   repeat_old_price?: string;

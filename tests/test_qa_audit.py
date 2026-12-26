@@ -18,6 +18,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import event
 
 from api.calendar import today
+from tests.signup import register
 
 CENT = D("0.01")
 
@@ -64,9 +65,9 @@ def vat_on(client):
 
 def second_company(client, name="Rival Traders", email="owner@rival.np"):
     other = TestClient(client.app)
-    r = other.post(
-        "/api/v1/auth/register",
-        json={"company": name, "name": "Rival Owner", "email": email, "password": "Rival-password-2026!"},
+    r = register(
+        other,
+        {"company": name, "name": "Rival Owner", "email": email, "password": "Rival-password-2026!"},
     )
     assert r.status_code == 201, r.text
     return other

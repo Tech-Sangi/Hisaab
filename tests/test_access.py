@@ -1,12 +1,13 @@
 from conftest import post_doc
+from tests.signup import register
 
 
 def test_other_tenant_cannot_read_or_reference_records(client, trading):
     customer_id = trading["customer"]
     client.post("/api/v1/auth/logout")
-    r = client.post(
-        "/api/v1/auth/register",
-        json={
+    r = register(
+        client,
+        {
             "company": "Other company",
             "name": "Other",
             "email": "other@test.np",

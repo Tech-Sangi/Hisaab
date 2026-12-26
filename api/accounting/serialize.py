@@ -151,7 +151,7 @@ def name_lines(lines, products):
         named.append(
             {
                 **x,
-                "name": product.name,
+                "name": x.get("charge_name") or product.name,
                 "sku": product.sku,
                 "unit_label": product.pack_unit if x.get("unit") == "pack" else product.unit,
             }

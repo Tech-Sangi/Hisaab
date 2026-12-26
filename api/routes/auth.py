@@ -2,6 +2,7 @@
 
 from datetime import datetime, timedelta, timezone
 import hashlib
+import hmac
 import secrets
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
@@ -30,25 +31,93 @@ router = APIRouter()
 
 @router.get("/api/v1/auth/options")
 def auth_options(request: Request):
+    google_on = bool(settings.google_client_id and settings.google_client_secret)
     return {
         "registration_enabled": request.app.state.registration_open,
         "demo_mode": settings.demo_mode,
-        "google_enabled": bool(settings.google_client_id and settings.google_client_secret),
+        "google_enabled": google_on,
+        # The public site's "Start free trial" buttons show only where a visitor can actually create a company.
+        "trial_signup": request.app.state.registration_open or (google_on and settings.google_signup_enabled),
+        "trial_days": settings.billing_trial_days,
     }
 
 
-@router.post("/api/v1/auth/register", status_code=201)
-def register(data: s.Register, request: Request, response: Response, db: DB, tasks: BackgroundTasks):
+SIGNUP_CODE_MINUTES = 15
+SIGNUP_CODE_TRIES = 5
+
+
+def code_hash(salt: str, code: str) -> str:
+    return hashlib.sha256(f"{salt}:{code}".encode()).hexdigest()
+
+
+@router.post("/api/v1/auth/register", status_code=202)
+def register(data: s.Register, request: Request, db: DB, tasks: BackgroundTasks):
+    """Step 1 of self sign-up: email a 6-digit code. Nothing is created until the code comes back
+    (register_confirm). The reply is the same whether or not the address already has an account, so
+    sign-up never tells anyone which addresses use Hisaab; an existing account gets a heads-up email."""
     if not request.app.state.registration_open:
         raise HTTPException(403, "New workspaces are created by your administrator. Ask them for an account.")
-    refuse_if_blocked(request, ("register", client_ip(request)))
-    require_human(request, client_ip(request))
-    request.app.state.limits["register"].fail(client_ip(request))
+    ip, email = client_ip(request), data.email.strip().lower()
+    refuse_if_blocked(request, ("register", ip), ("register_account", email))
+    require_human(request, ip)
+    request.app.state.limits["register"].fail(ip)
+    request.app.state.limits["register_account"].fail(email)
+    hashed = password_hash(data.password)  # done either way, so both replies take as long
+    if db.scalar(select(m.User.id).where(m.User.email == email)):
+        mail.queue(tasks, request, email, mail.signup_already_registered(email))
+    else:
+        # A new code replaces any earlier one, so only the latest email works.
+        db.execute(delete(m.PendingSignup).where(m.PendingSignup.email == email))
+        code, salt = f"{secrets.randbelow(1_000_000):06d}", secrets.token_hex(16)
+        db.add(
+            m.PendingSignup(
+                email=email,
+                code_hash=code_hash(salt, code),
+                salt=salt,
+                company=data.company.strip(),
+                name=data.name.strip(),
+                password_hash=hashed,
+                expires_at=datetime.now(timezone.utc) + timedelta(minutes=SIGNUP_CODE_MINUTES),
+            )
+        )
+        mail.queue(tasks, request, email, mail.signup_code(data.name.strip(), code, SIGNUP_CODE_MINUTES))
+    return {"email": email, "minutes": SIGNUP_CODE_MINUTES}
+
+
+@router.post("/api/v1/auth/register/confirm", status_code=201)
+def register_confirm(data: s.SignupConfirm, request: Request, response: Response, db: DB, tasks: BackgroundTasks):
+    """Step 2: the right code creates the company, its Owner and the free trial, and signs them in."""
+    if not request.app.state.registration_open:
+        raise HTTPException(403, "New workspaces are created by your administrator. Ask them for an account.")
+    ip, email, code = client_ip(request), data.email.strip().lower(), data.code.strip()
+    refuse_if_blocked(request, ("signup_code", ip))
+    pending = db.get(m.PendingSignup, email)
+    expired = (
+        pending is None
+        or pending.attempts >= SIGNUP_CODE_TRIES
+        or pending.expires_at.replace(tzinfo=timezone.utc) <= datetime.now(timezone.utc)
+    )
+    if expired:
+        request.app.state.limits["signup_code"].fail(ip)
+        raise HTTPException(400, "This code has expired or was used too many times. Send a new code.")
+    if not hmac.compare_digest(pending.code_hash, code_hash(pending.salt, code)):
+        request.app.state.limits["signup_code"].fail(ip)
+        pending.attempts += 1
+        left = SIGNUP_CODE_TRIES - pending.attempts
+        db.commit()
+        if left == 0:
+            raise HTTPException(400, "That code isn't right, and it can't be tried again. Send a new code.")
+        raise HTTPException(
+            400,
+            f"That code isn't right. Check the latest email and try again ({left} {'try' if left == 1 else 'tries'} left).",
+        )
+    details = s.Register(company=pending.company, name=pending.name, email=email, password="x" * 12)
+    db.delete(pending)
     try:
-        user = create_company(db, data)
+        user = create_company(db, details, hashed=pending.password_hash)
     except CompanyExists:
-        raise HTTPException(409, "A conflicting record already exists. Refresh and check for duplicates.")
-    mail.queue(tasks, request, user.email, mail.welcome(user.name, data.company))
+        raise HTTPException(409, "An account with this email already exists. Sign in instead.")
+    mail.queue(tasks, request, user.email, mail.welcome(user.name, details.company))
     return start_session(request, response, db, user)
 
 

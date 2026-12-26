@@ -4,6 +4,7 @@ from api import insights
 from api.config import settings
 from api.worker import run_one
 from api import models as m
+from tests.signup import register
 
 
 def test_provider_outage_keeps_numeric_evidence(client, monkeypatch):
@@ -60,9 +61,9 @@ def test_durable_insight_job_is_tenant_scoped(client):
     assert result["status"] == "completed"
     assert result["result"]["metrics"]
     client.post("/api/v1/auth/logout")
-    client.post(
-        "/api/v1/auth/register",
-        json={
+    register(
+        client,
+        {
             "company": "Another business",
             "name": "Another owner",
             "email": "otherjobs@test.np",

@@ -39,6 +39,11 @@ class Register(Input):
     password: str = Field(min_length=12, max_length=128)
 
 
+class SignupConfirm(Input):
+    email: str = Field(min_length=5, max_length=254)
+    code: str = Field(pattern=r"^\s*\d{6}\s*$")
+
+
 class Login(Input):
     email: str = Field(max_length=254)
     password: str = Field(max_length=128)
@@ -178,6 +183,8 @@ Length = Annotated[Decimal, Field(gt=0, le=Decimal("100000"), max_digits=12, dec
 class SizeIn(Input):
     """One size on a line priced by area, e.g. 4 × 4 ft, 2 copies, Rs 20 off."""
 
+    # Optional name for the size, printed with it: "Front banner".
+    label: str = Field(default="", max_length=80)
     width: Length
     height: Length
     dim: Literal["ft", "in", "m", "cm"] = "ft"
@@ -185,8 +192,18 @@ class SizeIn(Input):
     discount: Money = Decimal("0")
 
 
+class PieceIn(Input):
+    """One kind of a product sold by the piece, at the line's rate: "Birthday card", 20 copies."""
+
+    label: str = Field(min_length=1, max_length=80)
+    copies: int = Field(ge=1, le=100000)
+
+
 class Item(Input):
-    product_id: str
+    # Empty only on a service charge, which names itself in charge_name instead.
+    product_id: str = ""
+    # A charge typed on the spot ("Design fee"): kept on the company's built-in Service charge item, printed by this name.
+    charge_name: str = Field(default="", max_length=120)
     quantity: Quantity
     unit_price: Money = Decimal("0")
     discount: Money = Decimal("0")
@@ -196,9 +213,26 @@ class Item(Input):
     description: str = Field(default="", max_length=300)
     # Products priced by area: each size and its copies. The line's quantity and discount are worked out from them.
     sizes: list[SizeIn] = Field(default_factory=list, max_length=50)
+    # Products sold by the piece: each kind and its copies at the line's rate. The line's quantity is their total.
+    pieces: list[PieceIn] = Field(default_factory=list, max_length=50)
 
     @model_validator(mode="after")
     def from_sizes(self):
+        if not self.product_id and not self.charge_name:
+            raise ValueError("Choose a product for each line, or name the service charge")
+        if self.charge_name and (self.sizes or self.pieces):
+            raise ValueError("A service charge is one amount: remove its sizes or kinds")
+        if self.pieces:
+            if self.sizes:
+                raise ValueError("A line takes sizes or kinds, not both")
+            if self.unit != "base":
+                raise ValueError("Kinds are counted in single pieces, not packs")
+            self.quantity = Decimal(sum(x.copies for x in self.pieces))
+            if self.quantity > QUANTITY_MAX:
+                raise ValueError(
+                    f"These kinds come to {self.quantity:,} pieces, more than one line can hold ({QUANTITY_MAX:,})"
+                )
+            return self
         if not self.sizes:
             return self
         from .sizes import FAMILY, size_area
@@ -271,7 +305,8 @@ class DocumentIn(Input):
 
     @model_validator(mode="after")
     def unique_products(self):
-        if len({x.product_id for x in self.lines}) != len(self.lines):
+        # Service charges all sit on one built-in item, so each is told apart by its name.
+        if len({(x.charge_name.lower() or x.product_id) for x in self.lines}) != len(self.lines):
             raise ValueError("Use one line per product")
         if self.due_date and self.due_date < self.date:
             raise ValueError("Due date cannot precede the transaction date")

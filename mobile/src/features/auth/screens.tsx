@@ -101,16 +101,40 @@ export function SignUp() {
   const shake = useShake(f.failures);
   const page = useReveal(0, 420, step);
   const back = () => (step ? setStep(s => s - 1) : toSignIn());
+  const codeShown = f.sent !== null;
+  const changeEmail = f.changeEmail;
   useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => { if (!step) return false; setStep(s => s - 1); return true; });
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (codeShown) { changeEmail(); return true; }
+      if (!step) return false;
+      setStep(s => s - 1); return true;
+    });
     return () => sub.remove();
-  }, [step]);
+  }, [step, codeShown, changeEmail]);
 
   if (options.data && !options.data.registration_enabled) {
     return <Page onBack={toSignIn}>
       <Txt size="display" weight="heavy" accessibilityRole="header">{t('Ask your Owner for an account', 'खाताका लागि मालिकलाई सोध्नुहोस्')}</Txt>
       <Txt color={colors.muted}>{t('New companies aren’t being created from the app right now. If your business already uses Hisaab, the Owner can add you from Settings → Team.', 'अहिले एपबाट नयाँ कम्पनी बनाइँदैन। तपाईंको व्यवसायले Hisaab प्रयोग गर्छ भने मालिकले सेटिङ → टिमबाट थप्न सक्नुहुन्छ।')}</Txt>
       <Button onPress={() => toSignIn()} title={t('Back to sign in', 'साइन इनमा फर्कनुहोस्')}/>
+    </Page>;
+  }
+
+  if (f.sent !== null) {
+    return <Page onBack={f.changeEmail} footer={<View style={{ gap: space.md }}>
+      <ErrorNotice error={f.error}/>
+      <Button title={f.busy ? t('Opening your company…', 'कम्पनी खोल्दै…') : t('Confirm and open', 'पुष्टि गरेर खोल्नुहोस्')} busy={f.busy} onPress={f.confirm}/>
+      <Button variant="ghost" small title={t('Send a new code', 'नयाँ कोड पठाउनुहोस्')} onPress={f.resend} disabled={f.busy}/>
+      <Button variant="ghost" small title={t('Use a different email', 'अर्को इमेल प्रयोग गर्नुहोस्')} onPress={f.changeEmail}/>
+    </View>}>
+      <View style={{ gap: space.sm }}>
+        <Txt size="display" weight="heavy" accessibilityRole="header">{t('Check your email', 'इमेल हेर्नुहोस्')}</Txt>
+        <Txt color={colors.muted}>{t(`We sent a 6-digit code to ${f.form.email.trim()}. Enter it to confirm your email and start your free trial. It works for ${f.sent} minutes.`, `${f.form.email.trim()} मा ६ अंकको कोड पठाइयो। इमेल पुष्टि गरेर निःशुल्क परीक्षण सुरु गर्न यो लेख्नुहोस्। यो ${f.sent} मिनेट चल्छ।`)}</Txt>
+      </View>
+      {f.resent && <Notice>{t('A new code is on its way. Only the newest code works.', 'नयाँ कोड पठाइयो। सबैभन्दा नयाँ कोड मात्र चल्छ।')}</Notice>}
+      <Animated.View style={shake}>
+        <Field label={t('6-digit code', '६ अंकको कोड')} value={f.code} onChangeText={f.setCode} keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" maxLength={6} autoFocus returnKeyType="go" onSubmitEditing={f.confirm}/>
+      </Animated.View>
     </Page>;
   }
 

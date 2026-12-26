@@ -134,8 +134,76 @@ test('new sale defaults to walk-in and can create a made-to-order item from sear
   await box.click();
   await box.fill('Wedding card print');
   await page.getByRole('option', { name: /Create/ }).click();
-  await page.getByLabel('Service or made-to-order').check();
-  await expect(page.getByLabel(/Stock on hand/)).toHaveCount(0);
+  // The full product form, as on Inventory, with the typed name carried in.
+  const form = page.getByRole('dialog', { name: 'Add product' });
+  await expect(form.getByLabel('Product name', { exact: true })).toHaveValue('Wedding card print');
+  await expect(form.getByLabel('Category')).toBeVisible();
+  await expect(form.getByLabel('SKU', { exact: true })).toBeVisible();
+  await expect(form.getByLabel('Reorder level')).toBeVisible();
+  await expect(form.getByRole('button', { name: 'By quantity' })).toBeVisible();
+  await form.getByLabel('Service or made-to-order').check();
+  await expect(form.getByLabel(/Stock on hand/)).toHaveCount(0);
+  await expect(form.getByLabel('Reorder level')).toHaveCount(0);
+});
+
+test('a product made from an invoice keeps every detail and lands on the line with its stock', async ({ page }) => {
+  const stamp = Date.now().toString(36);
+  await page.goto('/new/sale');
+  const box = page.getByRole('combobox', { name: 'Product 1', exact: true });
+  await box.click();
+  await box.fill('Mustard oil ' + stamp);
+  await page.getByRole('option', { name: /Create/ }).click();
+  const form = page.getByRole('dialog', { name: 'Add product' });
+  await form.getByLabel('SKU', { exact: true }).fill('MO-' + stamp);
+  await form.getByLabel('Sale price (NPR)').fill('320');
+  await form.getByLabel('Reorder level').fill('6');
+  await form.getByLabel('Stock on hand').fill('24');
+  await form.getByLabel('Cost price (NPR)').fill('260');
+  await form.getByRole('button', { name: 'Save product' }).click();
+  await expect(form).toHaveCount(0);
+  await expect(box).toHaveValue(new RegExp('Mustard oil ' + stamp));
+  await expect(page.getByLabel('Unit price 1')).toHaveValue('320');
+  await page.goto('/inventory');
+  await page.getByPlaceholder(/Search products/).fill('MO-' + stamp);
+  const row = page.getByRole('row').filter({ hasText: 'MO-' + stamp });
+  await expect(row).toContainText('24');
+});
+
+test('a card line splits into kinds and a service charge is added by name, both kept on the posted sale', async ({
+  page,
+}) => {
+  const stamp = Date.now().toString(36);
+  await page.goto('/new/sale');
+  const box = page.getByRole('combobox', { name: 'Product 1', exact: true });
+  await box.click();
+  await box.fill('Card ' + stamp);
+  await page.getByRole('option', { name: /Create/ }).click();
+  const form = page.getByRole('dialog', { name: 'Add product' });
+  await form.getByLabel('Sale price (NPR)').fill('20');
+  await form.getByText('Service or made-to-order').click();
+  await form.getByRole('button', { name: 'Save product' }).click();
+  await expect(form).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Split line 1 into kinds' }).click();
+  await page.getByLabel('Kind line 1 kind 1').fill('Birthday card');
+  await page.getByLabel('Copies line 1 kind 1').fill('20');
+  await page.getByRole('button', { name: 'Add kind to line 1' }).click();
+  await expect(page.getByLabel('Kind line 1 kind 2')).toBeFocused();
+  await page.getByLabel('Kind line 1 kind 2').fill('Entry card');
+  await page.getByLabel('Copies line 1 kind 2').fill('50');
+  await expect(page.locator('.area-total output').first()).toContainText('Total 70');
+
+  await page.getByRole('button', { name: 'Add service charge' }).click();
+  await expect(page.getByRole('textbox', { name: 'Service charge 2' })).toBeFocused();
+  await page.getByRole('textbox', { name: 'Service charge 2' }).fill('Design fee');
+  await page.getByLabel('Amount 2').fill('500');
+  await page.getByRole('group', { name: 'Paid by' }).getByText('Cash', { exact: true }).click();
+  await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+  await page.getByRole('button', { name: 'Post transaction', exact: true }).click();
+  await expect(page.getByText('Posted', { exact: true }).first()).toBeVisible();
+  // 70 cards at Rs 20 and the Rs 500 fee.
+  await expect(page.getByText('Design fee').first()).toBeVisible();
+  await expect(page.getByText(/1,900\.00/).first()).toBeVisible();
 });
 
 test('print shop flow: add stock, invoice tracked as a job, A4 print', async ({ page }) => {

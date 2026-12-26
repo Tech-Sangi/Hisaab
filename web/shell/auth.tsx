@@ -85,7 +85,7 @@ function useHeadingFocus(step: string) {
   return ref;
 }
 
-type AuthView = 'signin' | 'register' | 'forgot' | 'sent';
+type AuthView = 'signin' | 'register' | 'code' | 'forgot' | 'sent';
 type AuthState = { view?: 'forgot'; reset?: string } | null;
 
 export function SignIn({ expired }: { expired: boolean }) {
@@ -98,11 +98,17 @@ export function SignIn({ expired }: { expired: boolean }) {
   const canUseGoogle = options.data?.google_enabled === true;
   // Set by the server when Google sign-in comes back without signing anyone in.
   const googleProblem = googleMessage(new URLSearchParams(window.location.search).get('google'));
-  const arrival = useLocation().state as AuthState;
-  const [view, setView] = useState<AuthView>(arrival?.view === 'forgot' ? 'forgot' : 'signin');
+  const location = useLocation();
+  const arrival = location.state as AuthState;
+  // From the public site's "Start free trial" buttons: open on creating a workspace once we know sign-up is open.
+  const fromTrial = new URLSearchParams(location.search).get('start') === 'trial';
+  const [view, setView] = useState<AuthView>(arrival?.view === 'forgot' ? 'forgot' : fromTrial ? 'register' : 'signin');
   const [email, setEmail] = useState(arrival?.reset ?? '');
   const [notice, setNotice] = useState(arrival?.reset ? 'Password changed. Sign in with your new password.' : '');
   const [minutes, setMinutes] = useState(30);
+  // What the sign-up form sent, kept only in memory so "Send a new code" can ask again without retyping.
+  const [signup, setSignup] = useState<Record<string, FormDataEntryValue> | null>(null);
+  const [resent, setResent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const heading = useHeadingFocus(view);
@@ -147,7 +153,23 @@ export function SignIn({ expired }: { expired: boolean }) {
         setView('sent');
         return;
       }
-      const me = await guarded<Me>(register ? '/auth/register' : '/auth/login', data);
+      if (view === 'code') {
+        const me = await send<Me>('/auth/register/confirm', { email, code: String(data.code ?? '') });
+        setSignup(null);
+        client.removeQueries({ predicate: query => query.queryKey[0] !== 'me' });
+        client.setQueryData(['me'], me);
+        window.dispatchEvent(new Event('hisaab:signed-in'));
+        return;
+      }
+      if (register) {
+        const sent = await guarded<{ email: string; minutes: number }>('/auth/register', data);
+        setSignup(data);
+        setMinutes(sent.minutes);
+        setResent(false);
+        setView('code');
+        return;
+      }
+      const me = await guarded<Me>('/auth/login', data);
       client.removeQueries({ predicate: query => query.queryKey[0] !== 'me' });
       client.setQueryData(['me'], me);
       window.dispatchEvent(new Event('hisaab:signed-in'));
@@ -171,6 +193,66 @@ export function SignIn({ expired }: { expired: boolean }) {
       onChange={e => setEmail(e.target.value)}
     />
   );
+
+  async function resend() {
+    if (!signup) return go('register');
+    setBusy(true);
+    setError(null);
+    try {
+      const sent = await send<{ minutes: number }>('/auth/register', signup, await humanCheckHeaders());
+      setMinutes(sent.minutes);
+      setResent(true);
+    } catch (failure) {
+      setError(failure);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (view === 'code')
+    return (
+      <AuthLayout>
+        <h2 id="signin-title" ref={heading} tabIndex={-1}>
+          Check your email
+        </h2>
+        <p className="signin-lede">
+          We sent a 6-digit code to <strong>{email}</strong>. Enter it to confirm your email and open your workspace. It
+          works for {minutes} minutes.
+        </p>
+        {resent && <Success>A new code is on its way. Only the newest code works.</Success>}
+        <form onSubmit={submit}>
+          <Field
+            label="6-digit code"
+            name="code"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            pattern="\s*\d{6}\s*"
+            maxLength={8}
+            required
+            autoFocus
+            className="signup-code"
+            {...explain('Enter the 6 digits from the email.')}
+          />
+          <ErrorNotice error={error} />
+          <Button type="submit" busy={busy}>
+            {busy ? 'Opening your workspace…' : 'Confirm and open workspace'}
+          </Button>
+        </form>
+        <p className="signin-help">
+          Nothing after a few minutes? Check your spam folder, or{' '}
+          <button type="button" className="text-button" onClick={resend} disabled={busy}>
+            send a new code
+          </button>
+          .
+        </p>
+        <p className="signin-switch">
+          Wrong address?{' '}
+          <button type="button" className="text-button" onClick={() => go('register')}>
+            Use a different email
+          </button>
+        </p>
+      </AuthLayout>
+    );
 
   if (view === 'sent')
     return (
@@ -236,7 +318,19 @@ export function SignIn({ expired }: { expired: boolean }) {
       <h2 id="signin-title" ref={heading} tabIndex={-1}>
         {register ? 'Create your workspace' : 'Sign in'}
       </h2>
-      {register && <p className="signin-lede">An independent workspace for your company.</p>}
+      {register && (
+        <p className="signin-lede">
+          {options.data?.trial_days
+            ? `Your free trial starts now: ${options.data.trial_days} days with every Pro feature, no payment needed.`
+            : 'An independent workspace for your company.'}
+        </p>
+      )}
+      {fromTrial && !register && view === 'signin' && options.data?.trial_signup && canUseGoogle && (
+        <p className="signin-lede">
+          New here? Choose <strong>Continue with Google</strong> below to start your {options.data.trial_days}-day free
+          trial.
+        </p>
+      )}
       {expired && (
         <div className="notice warning" role="status">
           Your session ended. Sign in again to recover your drafts.

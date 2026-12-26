@@ -157,6 +157,8 @@ def create_app(database_url=None, testing=False, registration_enabled=None, stat
         "ip": limit("ip", 30),  # failed sign-ins from one address
         "account": limit("account", 10),  # failed sign-ins for one email, from anywhere
         "register": limit("register", 10),  # every registration attempt from one address
+        "register_account": limit("register_account", 3),  # every code email asked for one address
+        "signup_code": limit("signup_code", 20),  # wrong or expired sign-up codes from one address
         "password": limit("password", 10),  # wrong current passwords for one signed-in user
         "reset_ip": limit("reset_ip", 10),  # every reset-link request from one address
         "reset_account": limit("reset_account", 3),  # every reset-link request for one email, existing or not

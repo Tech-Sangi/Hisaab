@@ -8,7 +8,16 @@ import { npr, type Product } from './api';
 export type Tier = { min_quantity: string; unit_price: string };
 export type PriceRule = { method: 'area' | 'tiers'; area_unit?: 'sqft' | 'sqm'; tiers?: Tier[] } | null;
 /* One size on a line priced by area. The server works out the same area and checks it. */
-export type Size = { width: string; height: string; dim: string; copies: string | number; discount?: string };
+export type Size = {
+  label?: string;
+  width: string;
+  height: string;
+  dim: string;
+  copies: string | number;
+  discount?: string;
+};
+/* One kind of a product sold by the piece, at the line's rate: "Birthday card", 20 copies. */
+export type Piece = { label: string; copies: string | number };
 
 const AREA = {
   sqft: { label: 'sq ft', dims: { ft: 1, in: 1 / 12 } as Record<string, number> },
@@ -62,6 +71,7 @@ export function completeSizes(rule: PriceRule, sizes: Size[] | undefined) {
   return (sizes || [])
     .filter(x => areaOf(rule, x))
     .map(x => ({
+      label: (x.label || '').trim(),
       width: String(x.width),
       height: String(x.height),
       dim: x.dim,
@@ -181,6 +191,16 @@ function SizeRows({
           const amount = area ? Number(area.quantity) * price - Number(size.discount || 0) : null;
           return (
             <div className="size-row" key={n}>
+              <label className="field calc-name">
+                <span>{t('Name (optional)', 'नाम (ऐच्छिक)')}</span>
+                <input
+                  aria-label={label('Name', n)}
+                  maxLength={80}
+                  placeholder={t('e.g. Front banner', 'जस्तै: अगाडिको ब्यानर')}
+                  value={size.label || ''}
+                  onChange={e => update(n, { label: e.target.value })}
+                />
+              </label>
               <label className="field">
                 <span>{t('Width', 'चौडाइ')}</span>
                 <input
@@ -294,6 +314,125 @@ function SizeRows({
             </>
           ) : (
             t('Add the sizes to work out the quantity.', 'परिमाण निकाल्न नापहरू लेख्नुहोस्।')
+          )}
+        </output>
+      </div>
+    </fieldset>
+  );
+}
+
+/* Only the kinds that are filled in, as the server takes them. */
+export const completePieces = (pieces: Piece[] | undefined) =>
+  (pieces || [])
+    .filter(x => x.label.trim() && Number.isInteger(Number(x.copies)) && Number(x.copies) > 0)
+    .map(x => ({ label: x.label.trim(), copies: Number(x.copies) }));
+
+/* Kinds of one product sold by the piece, each with its copies, all at the line's rate. The line's quantity is their total. */
+export function PieceRows({
+  item,
+  index,
+  unit,
+  onChange,
+}: {
+  item: LineState & { pieces?: Piece[] };
+  index: number;
+  unit: string;
+  onChange: (value: Partial<LineState & { pieces?: Piece[] }>) => void;
+}) {
+  const { t } = useApp();
+  const pieces = item.pieces || [];
+  const list = useRef<HTMLDivElement>(null);
+  const added = useRef(false);
+  useEffect(() => {
+    if (!added.current) return;
+    added.current = false;
+    list.current?.lastElementChild?.querySelector<HTMLInputElement>('input')?.focus();
+  }, [pieces.length]);
+  const save = (next: Piece[]) => {
+    const total = next.reduce((sum, x) => sum + (Number.isInteger(Number(x.copies)) ? Number(x.copies) : 0), 0);
+    // No kinds left: the line goes back to a plain quantity.
+    onChange(
+      next.length ? { pieces: next, quantity: total ? String(total) : '', unit: 'base' } : { pieces: undefined },
+    );
+  };
+  const update = (n: number, patch: Partial<Piece>) => save(pieces.map((x, j) => (j === n ? { ...x, ...patch } : x)));
+  const label = (name: string, n: number) => `${name} line ${index + 1} kind ${n + 1}`;
+  const price = Number(item.unit_price || 0);
+  const total = completePieces(pieces).reduce((sum, x) => sum + x.copies, 0);
+  return (
+    <fieldset className="line-calc size-rows piece-rows">
+      <legend>{t(`Kinds, each at ${npr(price)} per ${unit}`, `प्रकारहरू, प्रति ${unit} ${npr(price)}`)}</legend>
+      <div className="size-list" ref={list}>
+        {pieces.map((piece, n) => {
+          const copies = Number(piece.copies);
+          const ok = Number.isInteger(copies) && copies > 0;
+          return (
+            <div className="size-row" key={n}>
+              <label className="field calc-name">
+                <span>{t('Kind', 'प्रकार')}</span>
+                <input
+                  aria-label={label('Kind', n)}
+                  maxLength={80}
+                  required
+                  placeholder={t('e.g. Birthday card', 'जस्तै: जन्मदिन कार्ड')}
+                  value={piece.label}
+                  onChange={e => update(n, { label: e.target.value })}
+                />
+              </label>
+              <label className="field calc-copies">
+                <span>{t('Copies', 'प्रति')}</span>
+                <input
+                  aria-label={label('Copies', n)}
+                  type="number"
+                  inputMode="numeric"
+                  min="1"
+                  step="1"
+                  required
+                  value={piece.copies}
+                  onChange={e => update(n, { copies: e.target.value })}
+                />
+              </label>
+              <output className="size-amount" aria-live="polite">
+                {ok ? (
+                  <>
+                    {copies} × {npr(price)} = <b>{npr(copies * price)}</b>
+                  </>
+                ) : (
+                  t('Enter the copies', 'प्रति लेख्नुहोस्')
+                )}
+              </output>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label={`Remove kind ${n + 1} from line ${index + 1}`}
+                onClick={() => save(pieces.filter((_, j) => j !== n))}
+              >
+                <X size={16} />
+              </button>
+            </div>
+          );
+        })}
+      </div>
+      <div className="size-footer">
+        <button
+          type="button"
+          className="button quiet"
+          aria-label={`Add kind to line ${index + 1}`}
+          onClick={() => {
+            added.current = true;
+            save([...pieces, { label: '', copies: '1' }]);
+          }}
+        >
+          <Plus size={15} />
+          {t('Add kind', 'प्रकार थप्नुहोस्')}
+        </button>
+        <output className="calc-result" aria-live="polite">
+          {total ? (
+            <>
+              {total} {unit} × {npr(price)} = <b>{npr(total * price)}</b>
+            </>
+          ) : (
+            t('Name each kind and its copies.', 'हरेक प्रकार र प्रति लेख्नुहोस्।')
           )}
         </output>
       </div>

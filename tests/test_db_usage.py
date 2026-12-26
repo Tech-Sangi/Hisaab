@@ -7,6 +7,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import db_usage  # noqa: E402
+from tests.signup import register
 
 MB = db_usage.MB
 
@@ -72,9 +73,9 @@ def test_measure_on_a_real_database():
     try:
         with TestClient(create_app(url, testing=True, registration_enabled=True)) as client:
             assert (
-                client.post(
-                    "/api/v1/auth/register",
-                    json={
+                register(
+                    client,
+                    {
                         "company": "Usage Traders",
                         "name": "Owner",
                         "email": "usage@test.np",

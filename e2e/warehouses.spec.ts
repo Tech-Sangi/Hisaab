@@ -298,17 +298,23 @@ test('quick-add stock waits for a warehouse when viewing all', async ({ page }) 
   await signIn(page, owner);
   await page.goto('/new/sale');
   const box = page.getByRole('combobox', { name: 'Product 1', exact: true });
+  // A new name each run, so the search offers to create it rather than finding last run's product.
+  const name = `Brand new thing ${Date.now().toString(36)}`;
   await box.click();
-  await box.fill('Brand new thing');
-  await page
-    .getByRole('option', { name: /Brand new thing/i })
-    .first()
-    .click();
-  await expect(page.getByLabel('Stock on hand')).toBeDisabled();
-  await expect(page.getByText('Choose the warehouse first')).toBeVisible();
-  await page.getByLabel('Warehouse', { exact: true }).selectOption({ index: 1 });
-  await expect(page.getByLabel('Stock on hand')).toBeEnabled();
-  await expect(page.getByText('Choose the warehouse first')).toHaveCount(0);
+  await box.fill(name);
+  await page.getByRole('option', { name: /Create/ }).click();
+  // Viewing all warehouses, the stock on hand needs to say which one it is in.
+  const form = page.getByRole('dialog', { name: 'Add product' });
+  await form.getByLabel('Stock on hand').fill('5');
+  await form.getByLabel('Cost price (NPR)').fill('100');
+  await form.getByRole('button', { name: 'Save product' }).click();
+  await expect(form.getByText('Choose the warehouse this stock is in.')).toBeVisible();
+  await form.getByLabel('Warehouse it is in').selectOption({ index: 1 });
+  const chosen = await form.getByLabel('Warehouse it is in').inputValue();
+  await form.getByRole('button', { name: 'Save product' }).click();
+  await expect(form).toHaveCount(0);
+  // The sale comes from where that stock was put.
+  await expect(page.getByLabel('Warehouse', { exact: true })).toHaveValue(chosen);
 });
 
 test('a report for one warehouse says so, and so does its CSV file name', async ({ page, request }) => {

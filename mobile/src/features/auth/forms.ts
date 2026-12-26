@@ -50,8 +50,12 @@ export function useSignInForm() {
 export type SignUpKey = 'company' | 'name' | 'email' | 'password';
 
 export function useSignUpForm() {
-  const { register, t } = useSession();
+  const { register, confirmSignup, t } = useSession();
   const [form, setForm] = useState<Record<SignUpKey, string>>({ company: '', name: '', email: '', password: '' });
+  // Set once the code email is sent: how many minutes the code works. The form then asks for the code.
+  const [sent, setSent] = useState<number | null>(null);
+  const [code, setCode] = useState('');
+  const [resent, setResent] = useState(false);
   const [shown, setShown] = useState<Partial<Record<SignUpKey, boolean>>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -75,13 +79,29 @@ export function useSignUpForm() {
     return ok;
   }
 
+  function fail(e: unknown) { setError(e); setFailures(n => n + 1); buzz(); }
+
   async function submit() {
     if (!check(['company', 'name', 'email', 'password'])) return;
     setBusy(true); setError(null);
-    try { await register(form); }
-    catch (e) { setBusy(false); setError(e); setFailures(n => n + 1); buzz(); }
+    try { setSent(await register(form)); setResent(false); }
+    catch (e) { fail(e); }
+    finally { setBusy(false); }
   }
-  return { form, set, problems, errorFor, check, busy, error, failures, submit };
+  async function resend() {
+    setBusy(true); setError(null);
+    try { setSent(await register(form)); setResent(true); setCode(''); }
+    catch (e) { fail(e); }
+    finally { setBusy(false); }
+  }
+  async function confirm() {
+    if (!/^\d{6}$/.test(code.trim())) { fail(new Error(t('Enter the 6 digits from the email.', 'इमेलमा आएका ६ अंक लेख्नुहोस्।'))); return; }
+    setBusy(true); setError(null);
+    try { await confirmSignup(form.email, code); }
+    catch (e) { setBusy(false); fail(e); }
+  }
+  const changeEmail = () => { setSent(null); setCode(''); setError(null); };
+  return { form, set, problems, errorFor, check, busy, error, failures, submit, sent, code, setCode, resent, resend, confirm, changeEmail };
 }
 
 const MONEY = /^\d{1,12}(\.\d{1,2})?$/;

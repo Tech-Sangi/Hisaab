@@ -1,5 +1,7 @@
 """The mobile app: Bearer-token sessions, account deletion and the change counter."""
 
+from tests.signup import register
+
 MOBILE = {"X-Hisaab-Client": "mobile"}
 OWNER = {"email": "owner@test.np", "password": "Test-password-2026!"}
 
@@ -46,9 +48,9 @@ def test_bearer_writes_skip_the_cookie_origin_check(client):
 
 def test_mobile_registration_returns_token(client):
     client.cookies.clear()
-    r = client.post(
-        "/api/v1/auth/register",
-        json={"company": "Phone Traders", "name": "Sita", "email": "sita@phone.np", "password": "Phone-password-2026!"},
+    r = register(
+        client,
+        {"company": "Phone Traders", "name": "Sita", "email": "sita@phone.np", "password": "Phone-password-2026!"},
         headers=MOBILE,
     )
     assert r.status_code == 201, r.text
@@ -72,9 +74,9 @@ def test_change_counter_moves_with_every_write(client, trading):
 def test_change_counter_is_per_company(client):
     auth = mobile_login(client)
     client.cookies.clear()
-    r = client.post(
-        "/api/v1/auth/register",
-        json={"company": "Second Co", "name": "Hari", "email": "hari@second.np", "password": "Second-password-2026!"},
+    r = register(
+        client,
+        {"company": "Second Co", "name": "Hari", "email": "hari@second.np", "password": "Second-password-2026!"},
         headers=MOBILE,
     )
     other = {"Authorization": f"Bearer {r.json()['session_token']}"}
@@ -85,9 +87,9 @@ def test_change_counter_is_per_company(client):
 
 def test_delete_account_needs_password_and_frees_email(client):
     client.cookies.clear()
-    r = client.post(
-        "/api/v1/auth/register",
-        json={"company": "Solo Shop", "name": "Ram", "email": "ram@solo.np", "password": "Solo-password-2026!"},
+    r = register(
+        client,
+        {"company": "Solo Shop", "name": "Ram", "email": "ram@solo.np", "password": "Solo-password-2026!"},
         headers=MOBILE,
     )
     auth = {"Authorization": f"Bearer {r.json()['session_token']}"}
@@ -101,9 +103,9 @@ def test_delete_account_needs_password_and_frees_email(client):
         == 401
     )
     # The address can be used again.
-    r = client.post(
-        "/api/v1/auth/register",
-        json={"company": "Solo Shop Again", "name": "Ram", "email": "ram@solo.np", "password": "Solo-password-2026!"},
+    r = register(
+        client,
+        {"company": "Solo Shop Again", "name": "Ram", "email": "ram@solo.np", "password": "Solo-password-2026!"},
         headers=MOBILE,
     )
     assert r.status_code == 201, r.text

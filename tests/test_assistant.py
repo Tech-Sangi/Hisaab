@@ -11,6 +11,7 @@ from sqlalchemy import select
 from api import models as m
 from api.ai import agent, provider
 from api.config import settings
+from tests.signup import register
 
 PASSWORD = "Role-password-2026!"
 
@@ -259,9 +260,9 @@ def test_other_company_cannot_see_or_approve(client, trading, script):
     script.call("propose_document", kind="expense", amount=100)
     proposal = ask(client, "expense 100").json()["proposals"][0]
     client.post("/api/v1/auth/logout")
-    client.post(
-        "/api/v1/auth/register",
-        json={"company": "Other", "name": "Other", "email": "o@test.np", "password": "Other-password-2026!"},
+    register(
+        client,
+        {"company": "Other", "name": "Other", "email": "o@test.np", "password": "Other-password-2026!"},
     )
     assert client.post(f"/api/v1/assistant/proposals/{proposal['id']}/approve", json={}).status_code == 404
     assert client.post(f"/api/v1/assistant/proposals/{proposal['id']}/reject", json={}).status_code == 404
@@ -270,9 +271,9 @@ def test_other_company_cannot_see_or_approve(client, trading, script):
 def test_ids_from_another_company_are_refused(client, trading, script):
     other_product = trading["product"]
     client.post("/api/v1/auth/logout")
-    client.post(
-        "/api/v1/auth/register",
-        json={"company": "Other", "name": "Other", "email": "o@test.np", "password": "Other-password-2026!"},
+    register(
+        client,
+        {"company": "Other", "name": "Other", "email": "o@test.np", "password": "Other-password-2026!"},
     )
     client.put("/api/v1/assistant/settings", json={"enabled": True})
     script.call(

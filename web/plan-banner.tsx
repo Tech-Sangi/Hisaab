@@ -47,3 +47,26 @@ export function PlanBanner() {
     );
   return null;
 }
+
+/* The Owner's trial counter in the sidebar, shown for the whole trial rather than only its last week, so the
+   end never comes as a surprise. It turns to the warning colour in the last 7 days. */
+export function TrialCounter() {
+  const { t, me } = useApp();
+  const plan = me.plan;
+  if (!plan || me.role !== 'Owner' || plan.status !== 'trial' || plan.days_left === null) return null;
+  const days = plan.days_left;
+  const soon = days <= 7;
+  return (
+    <Link to="/settings?tab=plan" className={`trial-counter${soon ? ' soon' : ''}`}>
+      <span className="trial-counter-days">{days}</span>
+      <span>
+        <strong>
+          {days === 0
+            ? t('Last day of your free trial', 'निःशुल्क परीक्षणको अन्तिम दिन')
+            : t(`day${days === 1 ? '' : 's'} left in your free trial`, 'दिन बाँकी, निःशुल्क परीक्षण')}
+        </strong>
+        <small>{t('Choose a plan', 'योजना रोज्नुहोस्')}</small>
+      </span>
+    </Link>
+  );
+}

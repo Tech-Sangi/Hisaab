@@ -49,7 +49,7 @@ import {
   prefetchRoute,
 } from './routes';
 import { Brand, Credit } from './auth';
-import { PlanBanner } from '../plan-banner';
+import { PlanBanner, TrialCounter } from '../plan-banner';
 import { client } from './queryClient';
 
 /* Nepal's fiscal year starts on 1 Shrawan (mid-July), so BS 2083/84 runs from July 2026 to July 2027. */
@@ -384,6 +384,7 @@ export function Shell() {
           {displayTools}
         </div>
         <div className="sidebar-bottom">
+          <TrialCounter />
           <Link to="/settings">
             <SettingsIcon size={19} />
             {t('Settings', 'सेटिङ')}
