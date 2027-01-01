@@ -25,6 +25,7 @@ on:
   schedule:
     - cron: '15 20 * * *'  # 02:00 Nepal time
   workflow_dispatch:
+  workflow_call:  # deploy-production.yml backs up before every production deploy
 permissions:
   contents: read
   issues: write  # the database-space warning issue

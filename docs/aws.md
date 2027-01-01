@@ -1,8 +1,8 @@
 # Running Hisaab on AWS
 
-Hisaab runs on Vercel today. This folder adds a second way to run it, on AWS, for a few dollars a
-month at low traffic. Start with **staging** (demo data on the dev database); production moves
-only after staging has been tested and a move has been agreed.
+Hisaab runs on AWS: **staging** (ap-south-1, demo data on the dev database) and, from January 2027,
+**production** (us-east-1, next to the live Supabase database, at https://hisaab.techsangi.com.np).
+Vercel served production until then.
 
 ## What gets built
 
@@ -215,8 +215,14 @@ put the new connection strings in step 5.
 Outside AWS, and not part of a move: Cloudflare DNS (step 4), Supabase, Expo (EAS builds and updates), Sentry
 and the GitHub repository settings.
 
-## A custom domain (later)
+## Production
 
-Request a certificate for the domain in ACM in us-east-1, add it and an alias to the
-distribution, point the domain's DNS at CloudFront, and deploy with `--set AppUrl=https://<domain>`
-so reset emails link to it.
+- Stack `hisaab-production` in us-east-1, on the live Supabase database (parameters under `/hisaab/production/`).
+- Its own address comes from `DomainName` (set in `scripts/aws_deploy.py` `STACK_SETTINGS`): the stack makes an ACM
+  certificate and adds the alias to CloudFront. The first deploy waits until the certificate's DNS check record
+  (a CNAME shown in the stack events and in ACM) is added at Cloudflare. Then point `hisaab` at the stack's
+  `CloudFrontDomain` output, as a CNAME with the proxy off ("DNS only").
+- Deploys come from Tech-Sangi/Hisaab main only, started by hand: **Actions > Deploy production > Run workflow**
+  (`.github/workflows/deploy-production.yml`). It backs up the live database and checks the restore first.
+- By hand from a computer (same order, no backup): `$env:HISAAB_CONFIRM_PRODUCTION="yes"; python scripts/aws_deploy.py --env production`
+- Reset emails go through SES as `no-reply@techsangi.com.np`.

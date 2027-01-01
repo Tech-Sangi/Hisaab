@@ -55,6 +55,14 @@ STACK_SETTINGS = {
         "MailDomain=techsangi.com.np",
         "MailFrom=Hisaab staging <no-reply@techsangi.com.np>",
     ],
+    # Production on its own address; reset emails link there and come from the same SES domain.
+    "production": [
+        "MailBackend=ses",
+        "MailDomain=techsangi.com.np",
+        "MailFrom=Hisaab <no-reply@techsangi.com.np>",
+        "DomainName=hisaab.techsangi.com.np",
+        "AppUrl=https://hisaab.techsangi.com.np",
+    ],
 }
 
 

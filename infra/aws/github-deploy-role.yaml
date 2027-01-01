@@ -1,7 +1,7 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Description: >-
-  Lets GitHub Actions in Tech-Sangi/Hisaab deploy staging without stored AWS keys (OpenID Connect).
-  Only the main branch and the "staging" environment of this one repository can take the role.
+  Lets GitHub Actions in Tech-Sangi/Hisaab deploy staging and production without stored AWS keys (OpenID
+  Connect). Only the "staging" and "production" environments of this one repository can take the role.
   Deploy once by hand (see docs/aws.md), then set the repository variable AWS_DEPLOY_ROLE_ARN to the RoleArn output.
 
 Parameters:
@@ -46,8 +46,11 @@ Resources:
             Condition:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
-                # The deploy job runs in the "staging" environment, so the token's subject names it.
-                token.actions.githubusercontent.com:sub: !Sub ${SubjectPrefix}:environment:staging
+                # Deploy jobs run in the "staging" or "production" environment, so the token's subject names
+                # one of them. Production is started by hand (deploy-production.yml) and backs up first.
+                token.actions.githubusercontent.com:sub:
+                  - !Sub ${SubjectPrefix}:environment:staging
+                  - !Sub ${SubjectPrefix}:environment:production
       ManagedPolicyArns: [!Ref DeployPolicyArn]
       # Also in hisaab-deployer (account.yaml); kept here so the role still works with an older, narrower deploy policy.
       Policies:
