@@ -171,7 +171,9 @@ export interface paths {
         put?: never;
         /**
          * Register Confirm
-         * @description Step 2: the right code creates the company, its Owner and the free trial, and signs them in.
+         * @description Step 2: the right code creates the company, its Owner and the free trial, and signs them in. The
+         *     details are the ones sent with the code, so a later sign-up by someone else for the same address
+         *     can't choose the password of the account the address's owner opens.
          */
         post: operations["register_confirm_api_v1_auth_register_confirm_post"];
         delete?: never;
@@ -2568,10 +2570,19 @@ export interface components {
             /** Token */
             token: string;
         };
-        /** SignupConfirm */
+        /**
+         * SignupConfirm
+         * @description The emailed code, sent with the sign-up details still on the screen that asked for it.
+         */
         SignupConfirm: {
+            /** Company */
+            company: string;
+            /** Name */
+            name: string;
             /** Email */
             email: string;
+            /** Password */
+            password: string;
             /** Code */
             code: string;
         };

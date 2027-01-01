@@ -16,4 +16,5 @@ def register(client, payload: dict, **kwargs):
     code = code_for(client, payload["email"]) if first.status_code == 202 else None
     if code is None:
         return first
-    return client.post("/api/v1/auth/register/confirm", json={"email": payload["email"], "code": code}, **kwargs)
+    # The code goes back with the details still on the sign-up screen, as the web and mobile apps send it.
+    return client.post("/api/v1/auth/register/confirm", json={**payload, "code": code}, **kwargs)

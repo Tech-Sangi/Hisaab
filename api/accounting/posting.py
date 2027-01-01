@@ -65,7 +65,7 @@ def validate_refs(db, user, data):
             raise HTTPException(
                 422, "Service charges and kinds of a product can be entered on sales and quotations only"
             )
-        if line.charge_name and product.sku != CHARGE_SKU:
+        if line.charge_name and product.builtin != CHARGE:
             raise HTTPException(422, f"{product.name} keeps its own name. Add a service charge as its own line.")
         if line.pieces and (product.pricing or {}).get("method") == "area":
             raise HTTPException(422, f"{product.name} is priced by size. Enter its sizes instead of kinds.")
@@ -93,7 +93,7 @@ def validate_refs(db, user, data):
         owned(db, m.Document, allocation.document_id, user.tenant_id)
 
 
-CHARGE_SKU = "SERVICE-CHARGE"
+CHARGE, CHARGE_SKU = "service_charge", "SERVICE-CHARGE"
 
 
 def same_line(stored, item):
@@ -104,17 +104,21 @@ def same_line(stored, item):
 def charge_product(db, tenant_id):
     """The company's built-in item that service charges typed on an invoice are kept on. Made the first time one is used,
     so anyone who can make a sale can add a charge without the right to create products."""
-    find = select(m.Product).where(m.Product.tenant_id == tenant_id, m.Product.sku == CHARGE_SKU)
+    find = select(m.Product).where(m.Product.tenant_id == tenant_id, m.Product.builtin == CHARGE)
     found = db.scalar(find)
     if found:
         return found
     tenant_lock(db, tenant_id)  # two invoices adding the first charge together make it once
     found = db.scalar(find)
     if not found:
+        # The company may already sell something of its own with SKU SERVICE-CHARGE: leave it be.
+        taken = set(db.scalars(select(m.Product.sku).where(m.Product.tenant_id == tenant_id)))
+        sku = next(x for x in (CHARGE_SKU, *(f"{CHARGE_SKU}-{n}" for n in range(2, 1000))) if x not in taken)
         found = m.Product(
             tenant_id=tenant_id,
             name="Service charge",
-            sku=CHARGE_SKU,
+            builtin=CHARGE,
+            sku=sku,
             category="Services",
             unit="job",
             track_stock=False,

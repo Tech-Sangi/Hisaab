@@ -51,6 +51,11 @@ def add_product(data: s.ProductIn, db: DB, user: USER):
 def update_product(product_id: str, data: s.ProductIn, db: DB, user: USER):
     require(user, FINANCE | {"Warehouse"})
     row = a.owned(db, m.Product, product_id, user.tenant_id)
+    if row.builtin and data.track_stock:
+        raise HTTPException(
+            422,
+            f"{row.name} holds the service charges typed on invoices, so it never keeps stock. Turn off Track stock.",
+        )
     pr.prepare(db, a.tenant_lock(db, user.tenant_id), data, product_id=row.id)
     if row.track_stock and not data.track_stock:
         held = db.scalar(

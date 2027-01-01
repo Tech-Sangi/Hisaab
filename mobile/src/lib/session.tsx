@@ -39,7 +39,7 @@ type Session = {
   finishGoogleSignup: (details: GoogleDetails) => Promise<void>;
   /* Self sign-up is two steps: register emails a 6-digit code (returns how many minutes it works), confirmSignup sends it back. */
   register: (data: { company: string; name: string; email: string; password: string }) => Promise<number>;
-  confirmSignup: (email: string, code: string) => Promise<void>;
+  confirmSignup: (data: { company: string; name: string; email: string; password: string }, code: string) => Promise<void>;
   /* True right after this phone created a company, until the welcome screen is dismissed. */
   fresh: boolean; clearFresh: () => void;
   signOut: () => Promise<void>;
@@ -155,9 +155,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const proof = await humanProof();
     return (await send<{ minutes: number }>('/auth/register', { ...data, email: data.email.trim() }, proof)).minutes;
   }, []);
-  const confirmSignup = useCallback(async (email: string, code: string) => {
+  // The code goes back with the details from the first step, so the account is made from what this screen holds.
+  const confirmSignup = useCallback(async (data: { company: string; name: string; email: string; password: string }, code: string) => {
     setFresh(true);
-    try { await begin(await send<Me>('/auth/register/confirm', { email: email.trim(), code: code.trim() })); } catch (e) { setFresh(false); throw e; }
+    try { await begin(await send<Me>('/auth/register/confirm', { ...data, email: data.email.trim(), code: code.trim() })); } catch (e) { setFresh(false); throw e; }
   }, [begin]);
   const signOut = useCallback(async () => {
     await send('/auth/logout').catch(() => undefined);

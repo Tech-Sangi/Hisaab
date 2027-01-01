@@ -154,7 +154,10 @@ export function SignIn({ expired }: { expired: boolean }) {
         return;
       }
       if (view === 'code') {
-        const me = await send<Me>('/auth/register/confirm', { email, code: String(data.code ?? '') });
+        // The code goes back with the details from the first step, so the account is made from what this
+        // screen holds, never from a later sign-up someone else started with the same address.
+        if (!signup) return go('register');
+        const me = await send<Me>('/auth/register/confirm', { ...signup, code: String(data.code ?? '') });
         setSignup(null);
         client.removeQueries({ predicate: query => query.queryKey[0] !== 'me' });
         client.setQueryData(['me'], me);

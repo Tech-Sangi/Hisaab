@@ -1,249 +1,240 @@
-# Hisaab QA audit report (round 5)
+# Hisaab QA audit report (round 6)
 
-**Date:** 14 December 2026
-**Code audited:** `main` at `c60801a` (merge of PR #41).
-**Scope:** what changed since round 4:
-- **PR #41:** Add line under the last line, contact editing, draft PDFs, several sizes per line, 20-row pages, and the reminders bell.
-- **PR #39:** reversing money moves and stock transfers, and refusing negative cash in hand.
-- **Migration 013:** the Supabase lockdown.
+**Date:** 31 December 2026
+**Code audited:** `main` at `a066699` (merge of PR #120).
+**Scope:** everything merged since round 5 (`c60801a`), tested in depth where it is new:
 
-The core accounting was tested in depth in rounds 1–3. Those tests run in the full suite and were rerun this round. Earlier reports are in git history: round 4 at `737b335`.
+- **PR #120:** the free trial from the site, sign-up confirmed by a 6-digit emailed code (migration 018), service charges typed on an invoice, kinds of a piece product, and draft editing fixes.
+- **PR #119:** backdated stock drafts ("Post dated …").
+- **Billing and super admin:** QR payment requests, approval, read-only companies, and the admin authenticator.
+- **Others:** the AI assistant, Google sign-in, account deletion, demo requests and the landing site.
+
+The core accounting from rounds 1–5 is covered by the existing suite, which was rerun this round, including the 58-entry invariant dataset. Earlier reports are in git history; round 5 is at `c60801a`.
 
 **Environment:** local only.
-- **Python tests:** throwaway SQLite files, and fresh PostgreSQL databases on the local Docker server (`127.0.0.1:55438`).
-- **Browser tests and probes:** the local dev servers (API 8008, web 5188) and the demo company.
-- **Not used:** any production database, keys or customer data.
 
-**App source changed during audit:** none. Only test files were added (section 6).
+- **Python tests:** throwaway SQLite files. PostgreSQL ran in a throwaway container made for this audit (`hisaab-qa-r6-pg`, `127.0.0.1:55438`), with a fresh database per test.
+- **Browser tests:** the local dev servers (API 8008, web 5188), run against a fresh migrated database in that same container, with CI's settings (`DEMO_MODE=true`, sign-up off).
+- **Not used:** any production database, keys or customer data. The local `hisaab` dev database was not used.
+
+**App source changed during audit:** none. One test file was added (section 6) and this report was rewritten.
 
 ## 1. Executive summary
 
-**Verdict: the books stay correct with the new features in play, but six bugs need fixing.** No Critical or High bugs.
+**Verdict: the books still balance and companies stay isolated, but there are two High bugs to fix before sign-up is turned on in production.**
 
-**Update:** all six bugs (BUG-020 to BUG-025) are fixed on branch `fix-qa-round5`; each bug's **Status** line says how. Their tests no longer carry an expected-failure mark.
+- **BUG-026 (High):** someone else can set the password of the account you are signing up for.
+- **BUG-027 (High):** a service charge can sell a real stocked product and book its cost.
 
 **What held:**
-- **Books balance:** debits equal credits per journal and per warehouse after a VAT sale with sized lines, a partial return of a sized line, and a reversed receipt. The invoice adds up to the paisa.
-- **Isolation and roles:** other companies can't edit my contacts, print my drafts or see my reminders. Viewers and warehouse staff can't edit contacts, and Sales staff can't edit suppliers.
-- **Reversals:** a receipt reversal puts the cash back in the same warehouse. Two people reversing the same money move at once undo it once (PostgreSQL). A reversal can't be undone again by reversing the reversal.
-- **Accessibility:** an axe scan of the reminders panel, pager, size rows and contact edit dialog found no WCAG A or AA violations at 1440 and 360 px.
+
+- **Accounting invariants:** every invariant check passed on SQLite and PostgreSQL. That includes new checks for service charges, kinds, and a quotation turned into a sale and then fully returned.
+- **Isolation and roles:** another company can't see, cancel or open the proof of my payment. Staff can't start a payment. A company Owner gets 404 from every super admin route. The client can't set the payment amount.
+- **Sign-up:** an address that already has an account gets the same reply as a new one. A code works once, five wrong codes lock it, the email is case-insensitive, and the trial is 30 days.
+- **Books after the browser suite:** `scripts/check_books.py` reports every journal balanced and stock reconciled after the browser tests' real postings.
 
 **What broke:**
-- **Medium:** an oversized size order is saved as a draft and then fails with a server error when posted (BUG-020).
-- **Medium:** renaming a customer to "Walk-in customer" quietly moves all future counter sales onto that customer's account (BUG-021).
-- **Low:** two reminders send people to pages they can't open or that don't list the item (BUG-022, BUG-023).
-- **Low:** the per-size rows on a PDF don't always add up to the line above them (BUG-024, BUG-025).
 
-| Severity | Count | Bugs |
-|---|---|---|
-| Critical | 0 | |
-| High | 0 | |
-| Medium | 2 | BUG-020, BUG-021 |
-| Low | 4 | BUG-022, BUG-023, BUG-024, BUG-025 |
+| Severity | Count | Bugs             |
+| -------- | ----- | ---------------- |
+| Critical | 0     |                  |
+| High     | 2     | BUG-026, BUG-027 |
+| Medium   | 2     | BUG-028, BUG-030 |
+| Low      | 1     | BUG-029          |
 
-**Baseline before this round:** SQLite 379 passed, 14 skipped. The same counts as the full runs just before the merge, where PostgreSQL was 392 passed, 1 skipped, and the browser suite 70 passed, 4 failed, 5 skipped. The four browser failures were load and demo-data failures, explained in the PR #41 description. The app booted with no startup warnings: API `/api/v1/health` returned `{"status":"ok","database":"ready"}`, and the web server answered 200.
+**Baseline before this round:**
+
+- **SQLite (full suite):** 574 passed, 17 skipped, 0 failed.
+- **PostgreSQL:** 13 files, including every test that is PostgreSQL-only, ran on PostgreSQL. All 276 tests passed except the 6 new round-6 bug probes (BUG-026 to BUG-029). Nothing was skipped.
+- **Browser suite (150 tests, 2 workers):** 125 passed, 14 failed, 8 skipped, 3 did not run. All 14 failures were load and setup, not the app:
+  - The billing test needs `DATABASE_URL` in the runner's environment, as CI sets it.
+  - The other 13 timed out on the loaded machine.
+  - Rerun one at a time with `DATABASE_URL` set, all 17 tests in those failing files passed except 3 role walkthroughs, which visit every page twice within 30 s. With a 90 s limit all 6 roles tests passed.
+- **App start:** the API started with no warnings except the expected `MAIL_BACKEND=console` line. `/api/v1/health` returned `{"status":"ok","database":"ready"}`, and every web route tried answered 200.
 
 ## 2. Feature inventory
 
-| Feature | Entry points | Key files | Coverage before | Tier | Status this round |
-|---|---|---|---|---|---|
-| Sign-in, sessions, roles | `/auth/*`, `/users` | `main.py`, `auth.py` | good | P0 | **Pass** (suite rerun; not changed) |
-| Documents and posting | `/documents/*`, `/new/:kind` | `accounting.py`, `transactions.tsx` | good | P0 | **Pass** (suite rerun) |
-| Ledger, reports, VAT, locked periods | `/reports/*`, `/periods` | `accounting.py`, `reports.py`, `vat.py` | good | P0 | **Pass** (invariant tests rerun, plus a new one with sized lines) |
-| Reversals of receipts, payments, money moves, transfers (PR #39) | `POST /documents/{id}/reverse` | `main.py:699`, `accounting.py` | good (`test_reversals.py`) | P0 | **Pass**: same-warehouse cash, double-undo refused, PostgreSQL race gives 200/409 |
-| Tenant isolation for the new endpoints | `PUT /contacts/{id}`, `/notifications`, draft `/pdf` | `main.py`, `notifications.py` | partial | P0 | **Pass** |
-| Several sizes per line | sale and quotation lines | `schemas.py:149`, `sizes.py`, `pdf.py:148` | good | P0 | **Fail**: BUG-020, BUG-024, BUG-025 |
-| Draft PDFs | `GET /documents/{id}/pdf` on a draft | `accounting.py:178`, `pdf.py` | good | P1 | **Pass**: packs, VAT-inclusive sizes and receipts all match the posted bill |
-| Contact editing | `PUT /contacts/{id}`, Edit details | `main.py:492`, `contacts.tsx` | good | P1 | **Fail**: BUG-021 |
-| Reminders bell | `GET /notifications`, bell | `notifications.py`, `bell.tsx` | good | P1 | **Partial**: data and role scoping right; links wrong in BUG-022, BUG-023 |
-| 20-row pages, panel spacing | 11 tables | `components.tsx` (`Paged`), `style.css` | good | P2 | **Pass**: keyboard, disabled ends, axe clean |
-| Add line under the last line | sale, purchase, quotation forms | `transactions.tsx` | good | P2 | **Pass** (browser suite) |
-| Supabase lockdown (migration 013) | migration | `013_lock_down_data_api.py` | reviewed | P1 | **Pass** on local PostgreSQL (no-op there). **Not tested** on Supabase: needs the production project |
-| Deploy-time migrations, AI insights with a real provider | | | | P1/P2 | **Not tested**: need production or real keys |
+| Feature                                 | Entry points                                                          | Key files                                          | Coverage before | Tier | Status this round                                                                                                         |
+| --------------------------------------- | --------------------------------------------------------------------- | -------------------------------------------------- | --------------- | ---- | ------------------------------------------------------------------------------------------------------------------------- |
+| Sign-in, sessions, roles                | `/auth/login`, `/users`, `/login`                                     | `routes/auth.py`, `session.py`                     | good            | P0   | **Pass** (suite rerun)                                                                                                    |
+| Sign-up with an emailed code (PR #120)  | `POST /auth/register`, `/auth/register/confirm`, `/login?start=trial` | `routes/auth.py:54-121`, `shell/auth.tsx`          | good            | P0   | **Fail**: BUG-026, BUG-029, BUG-030                                                                                       |
+| Documents and posting                   | `/documents/*`, `/new/:kind`                                          | `accounting/posting.py`, `transactions/Editor.tsx` | good            | P0   | **Pass** (suite rerun)                                                                                                    |
+| Service charges on an invoice (PR #120) | sale lines with `charge_name`                                         | `accounting/posting.py:61-124`, `schemas.py:203`   | partial         | P0   | **Fail**: BUG-027, BUG-028                                                                                                |
+| Kinds of a piece product (PR #120)      | sale lines with `pieces`                                              | `schemas.py:195-235`, `pdf.py:287`                 | partial         | P0   | **Pass**: quantity = sum of copies, totals to the paisa, PDF total matches, refused on sized products                     |
+| Ledger, reports, VAT, locked periods    | `/reports/*`, `/periods`                                              | `accounting/*`, `reports.py`                       | good            | P0   | **Pass** (invariant tests rerun on SQLite and PostgreSQL)                                                                 |
+| Backdated stock drafts (PR #119)        | `POST /documents/{id}/post`, "Post dated …"                           | `accounting/posting.py:190-200`                    | good            | P0   | **Pass** (`test_backdated_stock.py` on both databases)                                                                    |
+| Billing, plans, read-only companies     | `/billing/*`, Settings › Plan                                         | `routes/billing.py`, `billing.py`, `deps.py:38`    | good            | P0   | **Pass**: owner-only, tenant-scoped, server-side price, read-only enforced (browser test "a paused company is read-only") |
+| Super admin panel                       | `/admin/*`                                                            | `routes/platform.py`                               | good            | P0   | **Pass**: 404 for non-admins and phone tokens; approve and reject by keyboard (browser)                                   |
+| AI assistant                            | `/assistant/*`                                                        | `routes/assistant.py`, `assistant/`                | good            | P1   | **Pass** (suite rerun). Each conversation is scoped to its user and company. Not tested with a real model provider        |
+| Google sign-in                          | `/auth/google/*`                                                      | `routes/google.py`                                 | good            | P1   | **Pass** (suite). **Not tested** with real Google                                                                         |
+| Account deletion                        | `POST /me/delete`                                                     | `routes/company.py:194`                            | good            | P1   | **Pass** (suite)                                                                                                          |
+| Demo requests                           | `POST /demo-requests`, `/contact`                                     | `routes/enquiries.py`                              | good            | P1   | **Pass** (suite)                                                                                                          |
+| Public site, trial buttons              | `/`, `/pricing`, `/features`, `/contact`                              | `web/site/*`                                       | good            | P2   | **Pass** (browser `public-site.spec.ts`)                                                                                  |
+| Mobile app (Expo)                       | `mobile/`                                                             |                                                    | partial         | P1   | **Not tested** this round: needs an emulator                                                                              |
+| Real email delivery, deploy migrations  |                                                                       |                                                    |                 | P1   | **Not tested**: need production or real keys                                                                              |
 
 ## 3. Accounting invariants
 
-The round 1–3 invariant tests (`tests/test_qa_audit.py`, `tests/test_qa_audit_warehouses.py`) ran again in the full suite. They post 58 entries across two warehouses from 1 October to today. A new test adds the new features to the mix: `test_books_balance_per_journal_and_per_warehouse_after_sized_sales_returns_and_reversals`. It posts a VAT sale with a sized line at Rs 12.35 per sq ft and paisa discounts, returns 3.33 sq ft of it, and reverses a receipt.
+The round 1–5 invariant tests ran again on SQLite and on PostgreSQL. They post 58 entries across two warehouses from 1 October to today: partial payments, an over-payment, a voided journal, refunds, VAT and sized lines. New this round:
 
-| Invariant | Result |
-|---|---|
-| Every journal entry: debits = credits, to the paisa (company and per warehouse) | Pass, including the new test |
-| Trial balance balances | Pass |
-| Balance sheet: assets = liabilities + equity (company and per warehouse) | Pass |
-| P&L net income = change in equity for the period | Pass |
-| Ledger balances = independent recomputation from the lines | Pass |
-| Invoice totals = lines + VAT − discounts; no paisa lost | **Pass in the books**. The printed per-size rows can differ from the line by a paisa, or by the VAT (BUG-024, BUG-025). The ledger is right; the PDF's breakdown isn't |
-| Money stored as decimal, never float | Pass |
-| Reversal creates a reversing entry; history kept | Pass, now also for money moves and transfers |
-| Locked periods refuse new entries | Pass (reversals are dated today) |
-| Reports repeatable; Oct + Nov = Oct–Nov | Pass |
-| Multi-currency | Not applicable (NPR only) |
-| Audit trail for financial changes | Pass. Contact edits record the changed fields |
+- a service-charge sale;
+- a kinds sale at Rs 3.33 with a paisa discount;
+- a quotation with kinds and a charge, turned into a sale and then fully returned.
+
+| Invariant                                              | Result                                                                                         |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| Every journal entry: debits = credits, to the paisa    | Pass, including the new cases. Also passed on the browser suite's postings (`check_books.py`)  |
+| Trial balance balances                                 | Pass                                                                                           |
+| Balance sheet: assets = liabilities + equity           | Pass                                                                                           |
+| P&L net income = change in equity                      | Pass                                                                                           |
+| Ledger balances = independent recomputation            | Pass                                                                                           |
+| Invoice total = lines + VAT − discounts; no paisa lost | Pass: 3 × Rs 3.33 − Rs 0.01 = Rs 9.98 on the bill and the PDF                                  |
+| Money stored as decimal, never float                   | Pass                                                                                           |
+| Voids and returns keep history                         | Pass: a full return brings receivables back to zero                                            |
+| Locked periods refuse entries                          | Pass (suite, and the assistant test fixed in PR #120)                                          |
+| Reports repeatable; month ranges add up                | Pass                                                                                           |
+| Multi-currency                                         | Not applicable (NPR only)                                                                      |
+| Audit trail                                            | Pass                                                                                           |
+| **Stock moves only for stocked products**              | **Fail: BUG-027.** A typed service charge took one unit and Rs 100 of cost from a real product |
 
 ## 4. Confirmed bugs
 
-### BUG-020: An oversized size order is saved as a draft, then posting it fails with a server error
+### BUG-026: Someone else signing up with your email can set your new account's password
 
-- **Status:** **Fixed (branch `fix-qa-round5`).** Saving refuses sizes that add up to more than one line can hold, with "These sizes come to … square units, more than one line can hold (999,999,999). Check the width, height and copies." A draft saved before the fix now gets a 422 when posted ("This draft can't be posted as it is: the quantity on line 1 is too large to record. Open it, correct it and save it again."), never a 500. Tests: `test_an_impossibly_large_size_order_is_refused_with_a_clear_message` and `test_posting_an_oversized_draft_saved_before_the_fix_explains_instead_of_crashing`.
-- **Severity:** Medium. Nothing wrong reaches the books, but the person gets "Internal Server Error" and a draft that can never be posted. A typo is enough: 100,000 × 10,000 ft is already past the limit.
-- **Feature / Tier:** several sizes per line, P0.
+- **Severity:** High (account takeover)
+- **Feature / Tier:** sign-up with an emailed code / P0
 - **Steps to reproduce:**
-  1. Sign in as the demo owner.
-  2. Start a quotation for a product priced by area (Flex).
-  3. Enter one size: width 100000, height 100000, ft, 100000 copies.
-  4. Save the draft. It saves, with quantity `1000000000000000.00`.
-  5. Post it.
-- **Expected:** saving is refused with a message such as "This order is too large. Check the sizes."
-- **Actual:** saving returns 201. Posting returns **HTTP 500** "Internal Server Error". Tried against the local API with a quotation in the demo company. That draft is still there, with the note "QA round 5 probe - oversized sizes".
-- **Evidence:** `tests/test_qa_audit_round5.py::test_an_impossibly_large_size_order_is_refused_with_a_clear_message` (xfail, strict). A probe run of the post step raised `pydantic_core.ValidationError: 1 validation error for DocumentIn` at `api/accounting.py:472`.
-- **Root cause:** `Item.from_sizes` (`api/schemas.py:149`) runs after field validation and sets `self.quantity` to the summed area at line 166. That bypasses the `Quantity` limit of 999,999,999, so the draft is stored. Posting re-parses the payload with `DocumentIn.model_validate` (`api/accounting.py:472`). The quantity now fails validation, and nothing turns that error into a 422.
-- **Suggested fix:** in `from_sizes`, refuse a total area above the `Quantity` maximum, with a plain message. Separately, catch `ValidationError` at `accounting.py:472` and return 422, so other stored drafts can't cause a 500 either.
+  1. Ram signs up with `ram@test.np` and his password. A code is emailed to him.
+  2. Before Ram types it, someone else signs up with `ram@test.np`, their own password and another company name.
+  3. Ram gets a second code email. The screen tells him "Only the newest code works", so he types the newest code.
+  4. The other person signs in with `ram@test.np` and _their_ password.
+- **Expected:** the new account opens only with Ram's password, or the second request doesn't replace Ram's pending sign-up.
+- **Actual:** the other person signs in (`200`). The account and its company were made from their request: their password, and their company name.
+- **Evidence:** `tests/test_qa_audit_round6.py::test_someone_else_signing_up_with_my_email_cannot_set_the_password` fails with "the other person's password opened Ram's new account" on SQLite and PostgreSQL.
+- **Root cause:** `api/routes/auth.py:70` deletes any pending sign-up for the address and stores the newest request's company, name and password hash. `register_confirm` (`auth.py:114-117`) then builds the account from whatever is pending, whoever asked for it.
+- **Suggested fix:** ask for the password _after_ the code (create the account on confirm with a password typed then). Or keep the first pending row and only re-send its code. Either way the person who can read the inbox chooses the password.
 
-### BUG-021: Renaming a customer to "Walk-in customer" moves every later counter sale onto that customer
+### BUG-027: A service charge sells a real product whose SKU is SERVICE-CHARGE, taking its stock and cost
 
-- **Status:** **Fixed (branch `fix-qa-round5`).** "Walk-in customer" is refused as the name of any other contact, in create and edit, whatever the capitals or spacing. Companies that already have a renamed duplicate keep their counter sales on the real walk-in: when two match, the one never renamed and created first wins. Tests: the walk-in tests in `tests/test_qa_audit_round5.py`.
-- **Severity:** Medium. Money is booked to the wrong customer's account, with no warning.
-- **Feature / Tier:** contact editing, P1. Creating a new contact with that name does the same and predates PR #41.
+- **Severity:** High (wrong stock and wrong profit)
+- **Feature / Tier:** service charges / P0
 - **Steps to reproduce:**
-  1. Make one counter sale, so the shared Walk-in customer exists.
-  2. Open an ordinary customer (Pokhara Stores), choose Edit details and rename it "Walk-in customer". Save.
-  3. Make another counter sale, or call `POST /api/v1/contacts/walk-in`.
-- **Expected:** the rename (and a new contact with that name) is refused, because the name is reserved for counter sales.
-- **Actual:**
-  - The rename returns 200, and the contact list has two "Walk-in customer" entries.
-  - `POST /contacts/walk-in` then returns the renamed customer's id, not the real walk-in's, on both SQLite and PostgreSQL. Every later counter sale goes onto Pokhara Stores' account and its old balance.
-- **Evidence:** `test_a_contact_cannot_be_renamed_into_a_second_walk_in_customer` and `test_a_new_contact_cannot_be_named_walk_in_customer_either` (xfail, strict). A probe printed `REAL a9f88998 RENAMED c74d6ee9 WALKIN RETURNS c74d6ee9`.
-- **Root cause:** `update_contact` (`api/main.py:492`) only protects the existing walk-in's own name, and `add_contact` has no check at all. `walk_in_contact` (`api/main.py:515`) picks the first contact with that name using `db.scalar(...)`, with no order.
-- **Suggested fix:** refuse "Walk-in customer" as the name of any other contact, in both create and edit, ignoring case and spacing. Better still, mark the walk-in contact with a flag and look it up by the flag, not by its name.
-
-### BUG-022: Sales staff's overdue-money reminder sends them back to the Sales list
-
-- **Status:** **Fixed (branch `fix-qa-round5`).** Staff who can't see costs (Sales, Warehouse) are sent to Contacts, which lists balances; Owner and Accountant still go to the Receivables tab.
-- **Severity:** Low. The reminder is right, but the link goes nowhere useful.
-- **Feature / Tier:** reminders bell, P1.
-- **Steps to reproduce:**
-  1. As the demo owner, add a Sales team member.
-  2. Sign in as that member.
-  3. Open the bell and click "Rs 172,625 overdue from 6 customers".
-- **Expected:** a page listing the overdue invoices that the member can open, such as the receivables aging or the Contacts list.
-- **Actual:** the link is `/reports?tab=receivables`. Sales staff can't open Reports (`web/main.tsx:257`), so they're redirected to `/sales`.
+  1. Create a stocked product "Servicing kit" with SKU `SERVICE-CHARGE`. The app allows it.
+  2. Put 10 in stock at Rs 100.
+  3. Post a sale with a typed service charge "Design fee", Rs 750.
+- **Expected:** the charge is income only. Stock stays at 10, and no cost is booked.
+- **Actual:** stock drops to 9. The ledger books Rs 100 of cost of goods sold, and inventory falls by Rs 100. With no stock on hand, the charge can't be posted at all ("Insufficient stock").
 - **Evidence:**
-  - Browser probe: `link text: Rs 172,625 overdue from 6 customers href: /reports?tab=receivables`, then `landed on: http://127.0.0.1:5188/sales`.
-  - Test: `test_sales_staffs_overdue_reminder_opens_a_page_they_can_see` (xfail, strict).
-  - The probe left a user "QA5 Sales probe" in the local demo company.
-- **Root cause:** `api/notifications.py:40` uses one link for every role. The aging API itself allows Sales (`main.py:838`), but the page doesn't.
-- **Suggested fix:** send Sales staff to `/contacts`, sorted by balance, or let them open the Receivables aging tab only.
+  - `test_service_charge_does_not_take_stock_from_a_real_product_with_its_sku` fails with "9.0000 left".
+  - `test_service_charge_is_not_blocked_by_a_product_already_using_its_sku` fails with 409 "Insufficient stock".
+  - Trial balance after step 3: 5000 Cost of goods sold Dr 100.00; 1200 Inventory 1000 → 900.
+- **Root cause:** `charge_product` (`api/accounting/posting.py:104`) finds the built-in item by SKU alone. Product creation (`routes/inventory.py:36`) doesn't reserve that SKU, so a company's own product becomes the charge item.
+- **Suggested fix:** mark the built-in item with a flag (e.g. `builtin="service_charge"`) and look it up by that. Refuse the SKU on user products, or never treat a user product as the charge item.
 
-### BUG-023: The drafts reminder links to the Sales list even when the drafts are stock moves, expenses or journals
+### BUG-028: The built-in Service charge item can be edited, which breaks charges
 
-- **Status:** **Fixed (branch `fix-qa-round5`).** Drafts that are all sales kinds open `/sales?status=draft`, all purchase kinds open `/purchases?status=draft`, and anything else (stock moves, expenses, journals, or a mix) opens the oldest draft itself. The Sales and Purchases lists now honour `?status=draft`, with a note "Showing drafts only" and a Show all transactions button. Browser test: `BUG-022: the drafts reminder opens the Sales list showing drafts only…`.
-- **Severity:** Low.
-- **Feature / Tier:** reminders bell, P1.
+- **Severity:** Medium
+- **Feature / Tier:** service charges / P0
 - **Steps to reproduce:**
-  1. Sign in as Warehouse staff and save a stock transfer as a draft. Or, as the owner, save an expense as a draft.
-  2. Open the bell and click "1 draft not posted yet".
-- **Expected:** the list where that draft appears.
+  1. Add a service charge to any sale, so the item "Service charge" exists.
+  2. Path A: in Products, edit "Service charge" and tick "Track stock". Save works.
+  3. Path A, continued: post a new sale with a service charge.
+  4. Path B, instead of A: edit "Service charge" and change its SKU to `SVC`. Then edit an existing draft that has a service charge and save it.
+- **Expected:** the built-in item can't become a stock item or lose its SKU, or charges keep working whatever its settings.
 - **Actual:**
-  - The link is `/sales`.
-  - Warehouse staff can't open Sales, so they're redirected.
-  - For the owner, the Sales list never shows expenses, journals or transfers, so the draft isn't there.
-  - The Sales list also has no "drafts only" filter, so with many records (534 in the demo) even sales drafts are hard to find.
-- **Evidence:** `test_warehouse_staffs_draft_reminder_opens_a_page_that_lists_their_drafts` and `test_owners_expense_drafts_reminder_leads_to_a_list_that_shows_them` (xfail, strict).
-- **Root cause:** `api/notifications.py:72` picks `/purchases` only when every draft is a purchase kind, and `/sales` otherwise.
-- **Suggested fix:** link by the kind of the oldest draft (stock kinds to `/inventory`, expenses and journals to `/accounting`, sales to `/sales`), and add a status filter (`?status=draft`) to those lists.
+  - **Path A:** every service charge fails with 409 "Insufficient stock. Receive stock before posting this transaction."
+  - **Path B:** the draft can't be saved: 422 "Service charge keeps its own name. Add a service charge as its own line." The next new charge silently makes a second "Service charge" item.
+- **Evidence:** `test_service_charge_after_its_item_is_set_to_track_stock` and `test_draft_with_service_charge_still_saves_after_its_item_sku_changes`.
+- **Root cause:** `update_product` (`api/routes/inventory.py:50-73`) treats the built-in item like any product. `posting.py:68` then rejects charge lines whose item no longer has the charge SKU.
+- **Suggested fix:** the same flag as BUG-027. Lock `sku` and `track_stock` on the built-in item (name and category can stay editable), and recognise it by the flag at `posting.py:68`.
 
-### BUG-024: On the PDF, the per-size rows can miss the line amount by a paisa
+### BUG-030: Wrong sign-up codes sent at the same time aren't all counted
 
-- **Status:** **Fixed (branch `fix-qa-round5`).** The size rows are now shares of the line amount, with the rounding remainder on the largest row, the same rule VAT uses. They always add up to the line exactly.
-- **Severity:** Low. The bill total is right; only the breakdown printed under the line is off.
-- **Feature / Tier:** several sizes per line, PDF, P0.
-- **Steps to reproduce:** post a sale of a Rs 12.35 per sq ft product with three sizes of 13 × 26 in (2.35 sq ft each), then download the PDF.
-- **Expected:** the three size rows add up to the line amount, 87.07.
-- **Actual:** each row shows 29.02 (2.35 × 12.35 = 29.0225), so the rows add to 87.06 under a line of 87.07.
-- **Evidence:** `test_size_rows_on_the_pdf_add_up_to_the_line` (xfail, strict). The PDF text contains "29.02" three times, and the bill total is "87.07".
-- **Root cause:** `api/pdf.py:152` rounds each row on its own, while the line amount rounds the summed area times the rate.
-- **Suggested fix:** put the rounding remainder on the largest row, as `vat._share` already does for VAT.
+- **Severity:** Medium (weakens the five-try limit)
+- **Feature / Tier:** sign-up with an emailed code / P0 (PostgreSQL only)
+- **Steps to reproduce:**
+  1. Start a sign-up.
+  2. Send 12 wrong codes at once, one connection (under its 20-failure limit).
+  3. Send the right code.
+- **Expected:** after five wrong tries the code is dead, so the right code is refused.
+- **Actual:** the right code creates the account (`201`). The parallel requests each read the try count before any of them saved it.
+- **Evidence:** `test_parallel_wrong_codes_still_count_as_five_tries`, run with `HISAAB_TEST_DATABASE_URL`.
+- **Root cause:** `api/routes/auth.py:94` reads the pending row without a lock; `:105` increments it. This is the race that `check_code` in `platform.py` already avoids with `with_for_update()`.
+- **Suggested fix:** `select(m.PendingSignup).where(...).with_for_update()` in `register_confirm`, as the admin code check does.
 
-### BUG-025: On a VAT bill, the per-size rows are before VAT but the line amount includes VAT
+### BUG-029: Three requests from anyone block sign-up for an email address for 15 minutes
 
-- **Status:** **Fixed (branch `fix-qa-round5`).** Line amounts on the PDF are now before VAT when VAT is added on top, so lines and their size rows add up to the Subtotal and the VAT line carries the tax. When prices include VAT, the line shows the amount as typed. This changes the printed line amounts on every VAT-exclusive bill, not only sized ones.
-- **Severity:** Low. PR #41 listed this as a decision to check; seen on a real bill, it reads as a mistake.
-- **Feature / Tier:** several sizes per line, PDF, P0.
-- **Steps to reproduce:** in a VAT-registered company, post a sale with 13% VAT and two sizes (4 × 4 ft × 2, and 8 × 3 ft), then download the PDF.
-- **Expected:** the rows under a line add up to the amount on that line.
-- **Actual:** the rows show 1,920.00 and 1,440.00 (3,360.00 together) under a line amount of 3,796.80.
-- **Evidence:** `test_size_rows_and_the_line_amount_agree_on_a_vat_bill` (xfail, strict).
-- **Root cause:** the line's Amount column is `net + tax` (`accounting.py:210`), while the size rows are `area × rate − discount` (`pdf.py:152`).
-- **Suggested fix:** decide which the bill should show. Either show the line amount before VAT on bills with sized lines and let the VAT line carry the tax, or label the rows "before VAT".
+- **Severity:** Low
+- **Feature / Tier:** sign-up / P0
+- **Steps to reproduce:**
+  1. From one connection, send three sign-up requests with `blocked@test.np`.
+  2. The real owner of that address signs up from another connection.
+- **Expected:** the owner gets a code (the per-address limit slows code emails, without locking out the person).
+- **Actual:** 429 "Too many attempts. Try again in 15 minutes." The block can be renewed every 15 minutes.
+- **Evidence:** `test_someone_else_cannot_block_my_signup_by_using_my_email`.
+- **Root cause:** the `register_account` limit (3 per address, `api/main.py:160`) counts every request for the address, from anyone (`auth.py:61-64`).
+- **Suggested fix:** past the limit, reply 202 as usual but don't send another email. Or count per address _and_ connection, keeping a higher per-address ceiling.
 
-## 5. Suspected issues and observations (not bugs, or not reproduced)
+## 5. Suspected issues and observations (not reproduced as bugs)
 
-- **Overview donut contrast (suspected false positive):** axe reports 2.83:1 for the donut's centre label on the Overview page, against green `#8ccf2f`. The screenshot shows the label on a white inner circle, so axe is probably measuring the ring behind it. It shows with the reminders panel open or closed, so it isn't from PR #41.
-- **The pager stays on its page when a filter changes but the number of rows doesn't.** Seen in the code (`Paged` resets on `rows.length`), not reproduced in the browser. Rare, and the rows shown are still correct.
-- **Resolved since round 4:** stock transfers and money moves can now be reversed, and cash in hand can't go below zero (PR #39). The round 5 tests confirm both.
-- **Still open from round 4:**
-  - a category's spelling can't be changed while two or more products use it;
-  - `workflows.spec.ts:282` adds "quintal" to the demo company on every run.
-- **Local demo data has worn down** from repeated browser runs, causing known failures that aren't app bugs:
-  - Pokhara cash is at Rs 0, so the Pokhara-to-Kathmandu money move test fails;
-  - 219 drafts and 534 sales documents have built up, and the Insights page takes 3–6.5 s to load.
-
-  Reseeding the local demo company would clear these.
+- **Trial restarts:** deleting the Owner account frees the email, and signing up again gives a new 30-day trial. This is the "one trial per business" item still waiting for a decision. It isn't a regression.
+- **Unused sign-ups stay stored:** pending sign-ups that are never confirmed are never deleted, unless the same address signs up again. The table can grow slowly from bots, bounded by the IP limits. Not measured.
+- **"Send a new code" and the bot check:** the web's "send a new code" (`shell/auth.tsx:197`) doesn't retry when the server asks for a fresh human check (428), as the first send does. It wasn't reproduced, because the bot check is off locally.
+- **Slow browser walkthroughs:** the role walkthroughs (`e2e/roles.spec.ts`) need more than 30 s on a slower machine running the unbundled dev server. CI passes. Not an app bug.
 
 ## 6. Coverage gaps and new tests
 
-New files:
-- **`tests/test_qa_audit_round5.py`, 28 tests; 8 reproduce bugs and are marked `xfail(strict=True)`:**
-  - **Sizes:**
-    - an oversized order;
-    - PDF rows against the line, without and with VAT;
-    - the draft PDF of a VAT-inclusive sized line matches the posted bill;
-    - sizes refused on a return;
-    - part of a sized line returned.
-  - **Contacts:**
-    - another company can't edit my contacts;
-    - extra fields are refused;
-    - Viewer and Warehouse get 403;
-    - Sales limits;
-    - a second Walk-in customer, by edit and by create;
-    - the audit entry lists the changed fields.
-  - **Draft PDFs:** another company can't print my draft; a draft in packs matches the posted bill.
-  - **Reminders:**
-    - another company's records never show;
-    - warehouse staff see only their own warehouse's low stock;
-    - Viewers see no drafts;
-    - signed-out users get 401;
-    - where the links lead for Sales, Warehouse and expense drafts.
-  - **Reversals:**
-    - cash goes back to the same warehouse;
-    - a double undo is refused;
-    - reversals are dated today;
-    - PostgreSQL only: two people reversing at once.
-  - **Books:** debits equal credits per journal and per warehouse with all of the above in play.
-- **`e2e/qa-audit-round5.spec.ts`:**
-  - the bell from the keyboard (Enter, Escape, focus back);
-  - the pager's disabled ends and the page announcement;
-  - an axe scan of the reminders, pager, size rows and contact edit dialog at 1440 and 360 px. This needs `AXE_PATH`, as in round 4, so it skips in a normal run. With it set, every new screen scanned clean.
+**New file:** `tests/test_qa_audit_round6.py`, 26 tests.
 
-Gaps still open:
-- deploy-time migrations and migration 013 on the real Supabase project;
-- AI insights with a real provider;
-- a load test with 10,000+ transactions.
+- **Service charges (8):** balanced posting with the printed name, refused on purchases, returns refused for a charge not sold or for more than was sold, duplicate names, and the BUG-027 and BUG-028 cases.
+- **Kinds (3):** quantity and total, a paisa discount with the PDF total, refused on sized products.
+- **Sign-up (8):** same reply for used and new emails, code works once, five-try lock, case-insensitive email, trial options, 30-day trial, and the BUG-026, BUG-029 and BUG-030 cases.
+- **Billing and admin (4):** staff can't pay, another company can't touch my payment, the client can't set the amount, an Owner isn't a super admin.
+- **Round trip (1):** a quotation with kinds and a charge, turned into a sale and fully returned, nets to zero.
 
-The Sales and Purchases lists still load only the latest 200 transactions, so the pager never reaches older records. That needs server-side paging; it's not a bug in what was built, but it's untested at scale.
+Each confirmed bug has a test marked `xfail(strict=True)`. It fails today, and fails the run once the bug is fixed, so the marker gets removed with the fix.
+
+**Still not covered:**
+
+- the mobile app;
+- real Google sign-in and email delivery;
+- the assistant with a real model;
+- the Supabase-specific migration;
+- load with 10k+ transactions (not run this round).
 
 ### Test runs
 
-| Suite | Baseline (before this round) | Final (with the new tests) |
-|---|---|---|
-| pytest, SQLite | 379 passed, 14 skipped | 398 passed, 15 skipped, 8 xfailed (the 8 round 5 bug tests) |
-| pytest, PostgreSQL (throwaway database) | 392 passed, 1 skipped (run before the merge) | 412 passed, 1 skipped, 8 xfailed |
-| Playwright, full run | 70 passed, 4 failed, 5 skipped (run before the merge) | 75 passed, 1 failed, 7 skipped. The failure is the Pokhara cash money move, which fails because the local demo data has run out of Pokhara cash (section 5). The skips include the two axe scans without `AXE_PATH` |
+| Run                                                                         | Result                                                                                               |
+| --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Baseline, SQLite, full suite                                                | 574 passed, 17 skipped, 0 failed                                                                     |
+| PostgreSQL: the PG-only, audit, sign-up, billing, kinds and backdated files | 276 passed, 6 failed (the new bug probes before their marks), 0 skipped                              |
+| PostgreSQL race probe (BUG-030)                                             | failed as described                                                                                  |
+| Browser suite, 2 workers                                                    | 125 passed, 14 failed (load and setup), 8 skipped, 3 did not run                                     |
+| Browser failures rerun one at a time                                        | 14 passed, 3 timed out; with a 90 s limit all 6 roles tests passed                                   |
+| Books after the browser suite (`check_books.py`)                            | journal balanced, inventory reconciled                                                               |
+| **Final, SQLite, full suite with the new file**                             | **593 passed, 18 skipped, 6 xfailed, 0 failed** (the 18th skip is the PostgreSQL-only BUG-030 probe) |
 
 ## 7. Top 5 recommended fixes, in order
 
-1. **BUG-021:** reserve the name "Walk-in customer", or better, find the walk-in contact by a flag, so counter sales can't land on a real customer's account.
-2. **BUG-020:** refuse size orders larger than the quantity limit when saving, and turn any validation error at posting into a 422 instead of a 500.
-3. **BUG-024 and BUG-025:** make the per-size rows on the PDF add up to their line. Put the rounding remainder on the largest row, and decide how VAT shows on sized lines.
-4. **BUG-022 and BUG-023:** point each reminder at a page the person can open that lists the item, and add a drafts-only filter to the lists.
-5. **Reseed the local demo company** before the next browser run, so data wear stops masking real failures.
+1. **BUG-026:** let only the inbox owner choose the password. Ask for it after the code, or keep the first pending sign-up. Do this before sign-up is turned on in production.
+2. **BUG-027 and BUG-028 together:** recognise the built-in Service charge item by a flag, not its SKU. Lock its SKU and stock tracking.
+3. **BUG-030:** lock the pending sign-up row while checking a code.
+4. **BUG-029:** past the per-address limit, reply as normal without sending another email.
+5. **One trial per business:** decide whether to require a phone number, or limit trials by PAN. This also closes the "delete and sign up again" trial restart.
+
+## 8. Fixes made after the audit (branch `qa-round6-fixes`)
+
+All five confirmed bugs are fixed. Each bug's test lost its `xfail` mark and now passes. Run against unfixed `main`, those tests fail.
+
+- **BUG-026:** the confirm step now carries the sign-up details (business, name, password) with the code, from the screen that asked for it, and the account is made from those. A pending sign-up keeps only its code. The web and mobile apps send the details they already hold. A code sent without details is refused (`422`).
+- **BUG-027 and BUG-028:** the Service charge item is marked `builtin = "service_charge"` and found by that mark, never by SKU. If the company already has its own `SERVICE-CHARGE` product, the built-in item gets the next free SKU. The built-in item refuses Track stock (`422`), and changing its SKU no longer breaks drafts.
+- **BUG-030:** the pending sign-up row is locked (`SELECT … FOR UPDATE`) while a code is checked, so parallel wrong codes each count.
+- **BUG-029:** the 3-per-15-minutes limit now counts per address and connection, so other people's requests no longer lock you out. A per-address cap of 10 (any connection) still stops an inbox being flooded.
+
+**Migration 019:**
+
+- adds `products.builtin` and marks the Service charge items that already exist;
+- leaves a company's own `SERVICE-CHARGE` products alone;
+- makes the old `pending_signups` detail columns optional, so a server still running the older code during a deploy keeps working.
+
+It was tested on PostgreSQL with data in the old 018 shape, upgrading, downgrading and upgrading again.

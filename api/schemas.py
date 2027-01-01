@@ -39,8 +39,9 @@ class Register(Input):
     password: str = Field(min_length=12, max_length=128)
 
 
-class SignupConfirm(Input):
-    email: str = Field(min_length=5, max_length=254)
+class SignupConfirm(Register):
+    """The emailed code, sent with the sign-up details still on the screen that asked for it."""
+
     code: str = Field(pattern=r"^\s*\d{6}\s*$")
 
 

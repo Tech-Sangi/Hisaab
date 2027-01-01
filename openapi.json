@@ -306,7 +306,7 @@
     "/api/v1/auth/register/confirm": {
       "post": {
         "summary": "Register Confirm",
-        "description": "Step 2: the right code creates the company, its Owner and the free trial, and signs them in.",
+        "description": "Step 2: the right code creates the company, its Owner and the free trial, and signs them in. The\ndetails are the ones sent with the code, so a later sign-up by someone else for the same address\ncan't choose the password of the account the address's owner opens.",
         "operationId": "register_confirm_api_v1_auth_register_confirm_post",
         "requestBody": {
           "content": {
@@ -6224,11 +6224,30 @@
       },
       "SignupConfirm": {
         "properties": {
+          "company": {
+            "type": "string",
+            "maxLength": 180,
+            "minLength": 2,
+            "title": "Company"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Name"
+          },
           "email": {
             "type": "string",
             "maxLength": 254,
             "minLength": 5,
+            "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$",
             "title": "Email"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 12,
+            "title": "Password"
           },
           "code": {
             "type": "string",
@@ -6239,10 +6258,14 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
+          "company",
+          "name",
           "email",
+          "password",
           "code"
         ],
-        "title": "SignupConfirm"
+        "title": "SignupConfirm",
+        "description": "The emailed code, sent with the sign-up details still on the screen that asked for it."
       },
       "SizeIn": {
         "properties": {
