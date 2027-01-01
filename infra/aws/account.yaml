@@ -52,6 +52,12 @@ Resources:
   # This is the set the staging deploys have run on; github-deploy-role.yaml takes its ARN as DeployPolicyArn.
   DeployPolicy:
     Type: AWS::IAM::ManagedPolicy
+    # cfn-lint's action list predates apigateway:TagResource/UntagResource, which IAM enforces
+    # when a new HTTP API stage is created (the first production deploy failed without them).
+    Metadata:
+      cfn-lint:
+        config:
+          ignore_checks: [W3037]
     Properties:
       ManagedPolicyName: hisaab-deployer
       Description: Deploys the Hisaab stacks (infra/aws/account.yaml).
