@@ -97,7 +97,7 @@ export function useSignUpForm() {
   async function confirm() {
     if (!/^\d{6}$/.test(code.trim())) { fail(new Error(t('Enter the 6 digits from the email.', 'इमेलमा आएका ६ अंक लेख्नुहोस्।'))); return; }
     setBusy(true); setError(null);
-    try { await confirmSignup(form.email, code); }
+    try { await confirmSignup(form, code); }
     catch (e) { setBusy(false); fail(e); }
   }
   const changeEmail = () => { setSent(null); setCode(''); setError(null); };

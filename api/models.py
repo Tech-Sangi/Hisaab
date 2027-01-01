@@ -132,15 +132,14 @@ class PasswordResetToken(Base):
 class PendingSignup(Base):
     """A self sign-up waiting for its emailed 6-digit code. The company, its Owner and the free trial are
     created only once the code is entered, so nobody starts a trial on an address they can't read.
-    Holds the password's hash, never the password; the code is stored as a salted SHA-256."""
+    Holds only the code (as a salted SHA-256): the business, name and password come with the code, from the
+    screen of whoever reads the email, so someone else signing up with the same address can't set them.
+    (Migration 019 left the old company/name/password_hash columns in the table, empty.)"""
 
     __tablename__ = "pending_signups"
     email: Mapped[str] = mapped_column(String(254), primary_key=True)
     code_hash: Mapped[str] = mapped_column(String(64))
     salt: Mapped[str] = mapped_column(String(32))
-    company: Mapped[str] = mapped_column(String(180))
-    name: Mapped[str] = mapped_column(String(120))
-    password_hash: Mapped[str] = mapped_column(Text)
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
@@ -187,6 +186,9 @@ class Product(Base):
     # How invoices suggest a price: None (fixed sale_price), {"method": "area", "area_unit": "sqft"}
     # (sale_price is the rate per square unit) or {"method": "tiers", "tiers": [...]} (unit price by quantity).
     pricing: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # "service_charge" on the item typed service charges are kept on (api/accounting/posting.py charge_product).
+    # Found by this mark, never by SKU, so a company's own product with the same SKU is never sold in its place.
+    builtin: Mapped[str | None] = mapped_column(String(30), nullable=True)
 
 
 class Document(Base):

@@ -58,15 +58,19 @@ def register(data: s.Register, request: Request, db: DB, tasks: BackgroundTasks)
     if not request.app.state.registration_open:
         raise HTTPException(403, "New workspaces are created by your administrator. Ask them for an account.")
     ip, email = client_ip(request), data.email.strip().lower()
-    refuse_if_blocked(request, ("register", ip), ("register_account", email))
+    # Counted per address and connection, so someone else asking for codes can't lock you out of your own
+    # sign-up; the wider per-address cap stops an inbox being flooded from many connections.
+    asker = f"{email} {ip}"
+    refuse_if_blocked(request, ("register", ip), ("register_account", asker), ("register_inbox", email))
     require_human(request, ip)
     request.app.state.limits["register"].fail(ip)
-    request.app.state.limits["register_account"].fail(email)
-    hashed = password_hash(data.password)  # done either way, so both replies take as long
+    request.app.state.limits["register_account"].fail(asker)
+    request.app.state.limits["register_inbox"].fail(email)
     if db.scalar(select(m.User.id).where(m.User.email == email)):
         mail.queue(tasks, request, email, mail.signup_already_registered(email))
     else:
-        # A new code replaces any earlier one, so only the latest email works.
+        # A new code replaces any earlier one, so only the latest email works. Only the code is kept: the
+        # business, name and password come back with it (register_confirm), from whoever reads the email.
         db.execute(delete(m.PendingSignup).where(m.PendingSignup.email == email))
         code, salt = f"{secrets.randbelow(1_000_000):06d}", secrets.token_hex(16)
         db.add(
@@ -74,9 +78,6 @@ def register(data: s.Register, request: Request, db: DB, tasks: BackgroundTasks)
                 email=email,
                 code_hash=code_hash(salt, code),
                 salt=salt,
-                company=data.company.strip(),
-                name=data.name.strip(),
-                password_hash=hashed,
                 expires_at=datetime.now(timezone.utc) + timedelta(minutes=SIGNUP_CODE_MINUTES),
             )
         )
@@ -86,12 +87,15 @@ def register(data: s.Register, request: Request, db: DB, tasks: BackgroundTasks)
 
 @router.post("/api/v1/auth/register/confirm", status_code=201)
 def register_confirm(data: s.SignupConfirm, request: Request, response: Response, db: DB, tasks: BackgroundTasks):
-    """Step 2: the right code creates the company, its Owner and the free trial, and signs them in."""
+    """Step 2: the right code creates the company, its Owner and the free trial, and signs them in. The
+    details are the ones sent with the code, so a later sign-up by someone else for the same address
+    can't choose the password of the account the address's owner opens."""
     if not request.app.state.registration_open:
         raise HTTPException(403, "New workspaces are created by your administrator. Ask them for an account.")
     ip, email, code = client_ip(request), data.email.strip().lower(), data.code.strip()
     refuse_if_blocked(request, ("signup_code", ip))
-    pending = db.get(m.PendingSignup, email)
+    # Locked, so wrong codes sent at the same moment are each counted against the five tries.
+    pending = db.get(m.PendingSignup, email, with_for_update=True)
     expired = (
         pending is None
         or pending.attempts >= SIGNUP_CODE_TRIES
@@ -111,10 +115,10 @@ def register_confirm(data: s.SignupConfirm, request: Request, response: Response
             400,
             f"That code isn't right. Check the latest email and try again ({left} {'try' if left == 1 else 'tries'} left).",
         )
-    details = s.Register(company=pending.company, name=pending.name, email=email, password="x" * 12)
+    details = s.Register(company=data.company.strip(), name=data.name.strip(), email=email, password=data.password)
     db.delete(pending)
     try:
-        user = create_company(db, details, hashed=pending.password_hash)
+        user = create_company(db, details)
     except CompanyExists:
         raise HTTPException(409, "An account with this email already exists. Sign in instead.")
     mail.queue(tasks, request, user.email, mail.welcome(user.name, details.company))

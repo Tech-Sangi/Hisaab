@@ -57,12 +57,12 @@ def test_nothing_is_created_until_the_emailed_code_comes_back(client):
         == 401
     )
     code = code_for(client, "nima@shop.np")
-    r = client.post("/api/v1/auth/register/confirm", json={"email": "nima@shop.np", "code": code})
+    r = client.post("/api/v1/auth/register/confirm", json={**new, "code": code})
     assert r.status_code == 201, r.text
     me = client.get("/api/v1/me").json()
     assert me["company"]["name"] == OWNER["company"] and me["plan"]["status"] == "trial"
     # The code works once.
-    again = client.post("/api/v1/auth/register/confirm", json={"email": "nima@shop.np", "code": code})
+    again = client.post("/api/v1/auth/register/confirm", json={**new, "code": code})
     assert again.status_code == 400
 
 
@@ -72,7 +72,7 @@ def test_wrong_codes_count_down_and_a_new_code_replaces_the_old(client):
     client.post("/api/v1/auth/register", json=new)
     code = code_for(client, "guess@shop.np")
     wrong = "000000" if code != "000000" else "111111"
-    confirm = lambda c: client.post("/api/v1/auth/register/confirm", json={"email": "guess@shop.np", "code": c})
+    confirm = lambda c: client.post("/api/v1/auth/register/confirm", json={**new, "code": c})
     r = confirm(wrong)
     assert r.status_code == 400 and "4 tries left" in r.json()["detail"]
     for _ in range(4):
@@ -98,7 +98,7 @@ def test_code_expires(client):
         row = db.get(m.PendingSignup, "late@shop.np")
         row.expires_at = datetime.now(timezone.utc) - timedelta(seconds=1)
         db.commit()
-    r = client.post("/api/v1/auth/register/confirm", json={"email": "late@shop.np", "code": code})
+    r = client.post("/api/v1/auth/register/confirm", json={**OWNER, "email": "late@shop.np", "code": code})
     assert r.status_code == 400 and "expired" in r.json()["detail"]
 
 
