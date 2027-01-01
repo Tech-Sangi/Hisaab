@@ -77,7 +77,9 @@ Resources:
             Resource: '*'
           - Sid: HttpApis
             Effect: Allow
-            Action: [apigateway:GET, apigateway:POST, apigateway:PUT, apigateway:PATCH, apigateway:DELETE]
+            # TagResource: a new stage (the first production deploy) is created with the stack's tags.
+            Action: [apigateway:GET, apigateway:POST, apigateway:PUT, apigateway:PATCH, apigateway:DELETE,
+                     apigateway:TagResource, apigateway:UntagResource]
             Resource:
               - !Sub arn:${AWS::Partition}:apigateway:${StagingRegion}::/apis
               - !Sub arn:${AWS::Partition}:apigateway:${StagingRegion}::/apis/*

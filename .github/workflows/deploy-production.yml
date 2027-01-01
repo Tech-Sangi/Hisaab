@@ -50,6 +50,7 @@ jobs:
         env:
           HISAAB_CONFIRM_PRODUCTION: 'yes'
         run: |
+          set -o pipefail   # a failed deploy must fail this step, not pass through tee
           python scripts/aws_deploy.py --env production | tee deploy.log
           echo "url=$(grep -o 'https://[a-z0-9.]*cloudfront.net' deploy.log | tail -1)" >> "$GITHUB_OUTPUT"
       # Through CloudFront's own address as well as the site's, so a DNS problem can't hide a broken deploy.
