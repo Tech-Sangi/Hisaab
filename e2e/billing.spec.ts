@@ -228,8 +228,13 @@ test('a paused company is read-only and sees why', async () => {
   await openAdmin(page);
   await page.keyboard.press('2');
   await expect(page.getByRole('heading', { name: 'Companies' })).toBeVisible();
-  await page.keyboard.press('/');
-  await expect(page.getByLabel(/Search name or email/)).toBeFocused();
+  // The tab's "/" shortcut is attached just after the heading renders, so press until it lands.
+  const search = page.getByLabel(/Search name or email/);
+  await expect(async () => {
+    await page.keyboard.press('/');
+    await expect(search).toBeFocused({ timeout: 500 });
+  }).toPass({ timeout: 5000 });
+  await search.fill('');
   await page.keyboard.type(company);
   const open = page.getByRole('button', { name: company });
   await open.focus();
