@@ -56,12 +56,20 @@ Parameters:
     Type: String
     Default: ''
     Description: Email that gets alarm notices (AWS sends a confirmation link first). Empty = alarms only show in the console.
+  DomainName:
+    Type: String
+    Default: ''
+    Description: >-
+      The site's own address (hisaab.techsangi.com.np for production). Empty = only the cloudfront.net address.
+      Needs the stack in us-east-1 (CloudFront reads certificates only there). The first deploy waits until the
+      certificate's DNS check record (shown in the stack events) is added at the DNS host.
 
 Conditions:
   NoAppUrl: !Equals [!Ref AppUrl, '']
   UseSes: !Equals [!Ref MailBackend, ses]
   CapConcurrency: !Not [!Equals [!Ref ApiConcurrency, 0]]
   HasAlarmEmail: !Not [!Equals [!Ref AlarmEmail, '']]
+  HasDomain: !Not [!Equals [!Ref DomainName, '']]
 
 Globals:
   Function:
@@ -260,12 +268,25 @@ Resources:
           ContentTypeOptions: {Override: true}
           StrictTransportSecurity: {AccessControlMaxAgeSec: 31536000, IncludeSubdomains: true, Override: true}
 
+  # HTTPS for the site's own address, checked by a DNS record and renewed by AWS for as long as it stays.
+  Certificate:
+    Type: AWS::CertificateManager::Certificate
+    Condition: HasDomain
+    Properties:
+      DomainName: !Ref DomainName
+      ValidationMethod: DNS
+
   Site:
     Type: AWS::CloudFront::Distribution
     Properties:
       DistributionConfig:
         Enabled: true
         Comment: !Sub Hisaab ${EnvName}
+        Aliases: !If [HasDomain, [!Ref DomainName], !Ref AWS::NoValue]
+        ViewerCertificate: !If
+          - HasDomain
+          - {AcmCertificateArn: !Ref Certificate, SslSupportMethod: sni-only, MinimumProtocolVersion: TLSv1.2_2021}
+          - !Ref AWS::NoValue
         HttpVersion: http2and3
         PriceClass: PriceClass_200   # includes edge locations in India, close to Nepal
         DefaultRootObject: index.html
@@ -372,6 +393,9 @@ Resources:
 Outputs:
   SiteUrl:
     Value: !Sub https://${Site.DomainName}
+  CloudFrontDomain:
+    Description: Point the site's own address here (a CNAME, "DNS only" at Cloudflare).
+    Value: !GetAtt Site.DomainName
   SiteBucketName:
     Value: !Ref SiteBucket
   DistributionId:
