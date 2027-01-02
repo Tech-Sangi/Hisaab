@@ -486,6 +486,31 @@ class PlatformAdmin(Base):
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     granted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     note: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    # Admins who joined by invite (and any whose authenticator another admin reset) can't open the panel
+    # without an authenticator, and can't turn it off. Command-line grants leave it optional (017).
+    require_two_factor: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    invited_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+
+
+class PlatformAdminInvite(Base):
+    """A super admin's invitation to another person to join the admin team (api/routes/admin_team.py).
+    Only the SHA-256 of the emailed link's token is stored. The invitee sets up an authenticator before
+    the grant exists, so nobody joins the team without one. The authenticator key they are scanning is
+    kept here, encrypted, until they enter a code from it."""
+
+    __tablename__ = "platform_admin_invites"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    email: Mapped[str] = mapped_column(String(254), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    note: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    invited_by: Mapped[str] = mapped_column(String(36))
+    status: Mapped[str] = mapped_column(String(20), default="pending", index=True)  # pending accepted cancelled
+    pending_secret: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    accepted_user_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class PlatformAudit(Base):

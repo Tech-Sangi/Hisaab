@@ -40,6 +40,8 @@ class Boundary extends Component<{ children: ReactNode }, { error: boolean }> {
 const PublicRoutes = lazy(() => import('./site').then(m => ({ default: m.PublicRoutes })));
 // The Tech Sangi super admin panel: its own chunk, never downloaded by a company's own staff.
 const AdminApp = lazy(() => import('./admin'));
+// Accepting an invitation to the admin team, from the emailed link, before signing in.
+const AdminInvite = lazy(() => import('./admin/join'));
 const PUBLIC = new Set(['/', '/features', '/pricing', '/about', '/contact', '/faq', '/security', '/privacy', '/terms']);
 // The user guide is /guide and /guide/<chapter>, and the same under /ne for Nepali.
 const isPublic = (path: string) =>
@@ -101,6 +103,14 @@ function App() {
     return () => clearTimeout(id);
   }, [path]);
   if (resetting) return <ResetPassword />;
+  if (path === '/admin-invite')
+    return (
+      <Boundary>
+        <Suspense fallback={<Splash />}>
+          <AdminInvite />
+        </Suspense>
+      </Boundary>
+    );
   // Google sign-up: a new business fills in its details here, before it has a session.
   if (path === '/welcome' && !session.data) return session.isPending && hinted() ? <Splash /> : <Welcome />;
   if (path === '/welcome') return <Navigate to="/" replace />;

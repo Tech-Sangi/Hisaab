@@ -374,6 +374,8 @@ def test_migration_keeps_existing_companies_free_and_writable_and_runs_twice_saf
         with Operations.context(context):
             migration.upgrade()
             migration.upgrade()  # a second run finds nothing to do
+            # The tables 016 rebuilt need the admin team's columns (020) before the app reads them again.
+            importlib.import_module("migrations.versions.020_admin_team").upgrade()
         rows = {
             r[0]: (r[1], r[2])
             for r in connection.execute(sa.text("SELECT tenant_id, plan, ends_at FROM subscriptions")).all()

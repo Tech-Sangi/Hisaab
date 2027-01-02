@@ -2,10 +2,12 @@
 plan changes. Separate from a company's own Owner role.
 
 Who gets in: only someone granted from the server's command line (`python -m api.admin
-grant-superadmin`), signed in with the browser cookie (not a phone app token). An admin who has set
-up an authenticator must also have entered its code in this session within the last 12 hours; the
-authenticator is optional and is set up or turned off from inside the panel. Anyone else gets 404, so the panel
-doesn't announce itself. Every route here writes a platform_audit row, reads included.
+grant-superadmin`) or who accepted another admin's invitation (routes/admin_team.py), signed in with
+the browser cookie (not a phone app token). An admin who has set up an authenticator must also have
+entered its code in this session within the last 12 hours. For command-line grants the authenticator is
+optional and is set up or turned off from inside the panel; an admin who joined by invite, or whose
+authenticator was reset by another admin, must have one (require_two_factor) and can do nothing but set
+one up until they do. Anyone else gets 404, so the panel doesn't announce itself. Every route here writes a platform_audit row, reads included.
 """
 
 import hashlib
@@ -47,9 +49,17 @@ def verified(session_row) -> bool:
     return at is not None and billing.now() - at < VERIFIED_FOR
 
 
+def must_enrol(admin) -> bool:
+    """An admin who has to have an authenticator and hasn't set one up (yet, or since a reset)."""
+    return admin is not None and admin.require_two_factor and not admin.totp_secret
+
+
 def let_in(admin, session_row) -> bool:
-    """No authenticator set up: signing in is enough. With one: its code in this session, recently."""
-    return admin is not None and (not admin.totp_secret or verified(session_row))
+    """No authenticator set up (and none required): signing in is enough. With one: its code in this
+    session, recently. Required but missing: not in; only the set-up routes below accept them."""
+    if admin is None or must_enrol(admin):
+        return False
+    return not admin.totp_secret or verified(session_row)
 
 
 def is_verified_admin(db, user, request: Request) -> bool:
@@ -93,6 +103,16 @@ def record(db, request: Request, admin, action, tenant_id=None, target="", detai
     )
 
 
+def enrolling_admin(request: Request, db: DB, who=Depends(signed_in_admin)):
+    """For the authenticator set-up routes: an admin past the gate, or one who must set one up first."""
+    user, session_row = who
+    admin = admin_row(db, user)
+    if not (let_in(admin, session_row) or must_enrol(admin)):
+        raise HTTPException(403, "step_up_required")
+    request.state.admin = user
+    return user
+
+
 ADMIN = Depends(superadmin)
 
 
@@ -107,16 +127,19 @@ class StepUp(BaseModel):
 @router.get("/api/v1/admin/session")
 def admin_session(request: Request, db: DB, who=Depends(signed_in_admin)):
     user, session_row = who
-    two_factor = bool(admin_row(db, user).totp_secret)
+    admin = admin_row(db, user)
+    two_factor = bool(admin.totp_secret)
     code_entered = two_factor and verified(session_row)
     until = billing.aware(session_row.admin_verified_at) + VERIFIED_FOR if code_entered else None
     record(db, request, user, "admin.session_checked")
     return {
         "name": user.name,
         "email": user.email,
-        "verified": code_entered or not two_factor,
+        "verified": let_in(admin, session_row),
         "verified_until": stamp(until),
         "two_factor": two_factor,
+        "two_factor_required": bool(admin.require_two_factor),
+        "must_set_up_two_factor": must_enrol(admin),
     }
 
 
@@ -182,7 +205,7 @@ class TwoFactorOff(BaseModel):
 
 
 @router.post("/api/v1/admin/two-factor/new")
-def new_two_factor(request: Request, db: DB, admin=ADMIN):
+def new_two_factor(request: Request, db: DB, admin=Depends(enrolling_admin)):
     """A fresh secret to scan. Nothing is saved until a code from it is entered (two-factor/on)."""
     if admin_row(db, admin).totp_secret:
         raise HTTPException(409, "An authenticator is already set up. Turn it off first to set up a new one.")
@@ -193,7 +216,7 @@ def new_two_factor(request: Request, db: DB, admin=ADMIN):
 
 
 @router.post("/api/v1/admin/two-factor/on")
-def two_factor_on(data: TwoFactorOn, request: Request, db: DB, admin=ADMIN):
+def two_factor_on(data: TwoFactorOn, request: Request, db: DB, admin=Depends(enrolling_admin)):
     row = db.scalar(select(m.PlatformAdmin).where(m.PlatformAdmin.user_id == admin.id).with_for_update())
     if row.totp_secret:
         raise HTTPException(409, "An authenticator is already set up.")
@@ -214,6 +237,10 @@ def two_factor_on(data: TwoFactorOn, request: Request, db: DB, admin=ADMIN):
 
 @router.post("/api/v1/admin/two-factor/off")
 def two_factor_off(data: TwoFactorOff, request: Request, db: DB, admin=ADMIN):
+    if admin_row(db, admin).require_two_factor:
+        raise HTTPException(
+            409, "Your admin account must keep an authenticator. To move to a new phone, ask another admin to reset it."
+        )
     row, method = check_code(db, request, admin, data.code)
     row.totp_secret = None
     row.recovery_hashes = []
@@ -643,7 +670,7 @@ def audit_trail(request: Request, db: DB, admin=ADMIN, tenant_id: str = "", acti
     return [
         {
             "id": r.id,
-            "admin": names.get(r.admin_id, "Former admin"),
+            "admin": names.get(r.admin_id, "Former admin") if r.admin_id else "Invitee (not an admin yet)",
             "action": r.action,
             "tenant_id": r.tenant_id,
             "company": companies.get(r.tenant_id),

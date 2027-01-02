@@ -7,8 +7,9 @@ Create the first company and its Owner on the server:
 The password is read from the HISAAB_OWNER_PASSWORD environment variable, or
 prompted for without echo, so it never appears in shell history.
 
-Super admins (the Tech Sangi team, who check payments and manage plans) exist only through these
-commands; nothing in the app can grant the role:
+Super admins (the Tech Sangi team, who check payments and manage plans) start from these commands.
+After that, an admin with an authenticator can also invite, remove and reset others from the panel's
+Admin team tab (api/routes/admin_team.py); invited admins must keep an authenticator:
 
     python -m api.admin grant-superadmin --email someone@techsangi.com.np
     python -m api.admin reset-superadmin-totp --email someone@techsangi.com.np

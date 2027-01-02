@@ -12,7 +12,38 @@ import { rupees, StatusLabel, type PaymentRequest } from '../billing';
 import '../billing/billing.css';
 import './admin.css';
 
-type Session = { name: string; email: string; verified: boolean; verified_until: string | null; two_factor: boolean };
+type Session = {
+  name: string;
+  email: string;
+  verified: boolean;
+  verified_until: string | null;
+  two_factor: boolean;
+  two_factor_required: boolean;
+  must_set_up_two_factor: boolean;
+};
+type TeamAdmin = {
+  id: string;
+  name: string;
+  email: string;
+  active: boolean;
+  two_factor: boolean;
+  two_factor_required: boolean;
+  granted_at: string;
+  invited_by: string | null;
+  note: string;
+};
+type TeamInvite = {
+  id: string;
+  name: string;
+  email: string;
+  note: string;
+  status: 'pending' | 'expired';
+  invited_by: string;
+  created_at: string;
+  expires_at: string;
+  authenticator_started: boolean;
+};
+type Team = { you: string; you_can_manage: boolean; admins: TeamAdmin[]; invites: TeamInvite[] };
 type QueueItem = PaymentRequest & { company: string; possible_duplicate_of: string[] };
 type RequestDetail = QueueItem & {
   proof: { width: number; height: number; size: number } | null;
@@ -122,6 +153,21 @@ export default function AdminApp() {
         <Link to="/">Return to your overview</Link>
       </main>
     );
+  if (session.data.must_set_up_two_factor)
+    return (
+      <main className="admin-gate">
+        <div className="admin-enrol">
+          <TwoFactor
+            on={false}
+            required
+            gate
+            title="Set up your authenticator"
+            intro={`${session.data.name}, your admin access needs an authenticator app. Set one up to open the panel; until then nothing else here is available.`}
+          />
+          <Link to="/">Back to my company</Link>
+        </div>
+      </main>
+    );
   if (!session.data.verified) return <StepUp name={session.data.name} />;
   return <Panel session={session.data} />;
 }
@@ -179,6 +225,7 @@ const TABS = [
   ['audit', 'Audit trail', ''],
   ['settings', 'Checkout settings', ''],
   ['security', 'Your sign-in', ''],
+  ['team', 'Admin team', ''],
 ] as const;
 
 function Panel({ session }: { session: Session }) {
@@ -194,7 +241,7 @@ function Panel({ session }: { session: Session }) {
       if (e.key === '?') {
         e.preventDefault();
         setHelp(true);
-      } else if (['1', '2', '3', '4', '5'].includes(e.key)) {
+      } else if (['1', '2', '3', '4', '5', '6'].includes(e.key)) {
         e.preventDefault();
         setParams({ tab: TABS[Number(e.key) - 1][0] });
       }
@@ -234,7 +281,8 @@ function Panel({ session }: { session: Session }) {
         {tab === 'companies' && <Companies />}
         {tab === 'audit' && <Audit />}
         {tab === 'settings' && <SettingsForm />}
-        {tab === 'security' && <TwoFactor on={session.two_factor} />}
+        {tab === 'team' && <AdminTeam />}
+        {tab === 'security' && <TwoFactor on={session.two_factor} required={session.two_factor_required} />}
       </main>
       {help && <Shortcuts onClose={() => setHelp(false)} />}
     </div>
@@ -243,7 +291,7 @@ function Panel({ session }: { session: Session }) {
 
 function Shortcuts({ onClose }: { onClose: () => void }) {
   const rows = [
-    ['1 – 5', 'Switch section'],
+    ['1 – 6', 'Switch section'],
     ['j / ↓', 'Next payment'],
     ['k / ↑', 'Previous payment'],
     ['v', 'View the screenshot full size'],
@@ -1045,6 +1093,7 @@ function Audit() {
             <option value="proof.">Screenshots viewed</option>
             <option value="settings.">Checkout settings</option>
             <option value="admin.">Admin sign-in codes</option>
+            <option value="team.">Admin team changes</option>
           </select>
         </div>
       </div>
@@ -1100,7 +1149,19 @@ function Audit() {
 
 function summary(details: Record<string, unknown>) {
   const parts: string[] = [];
-  for (const key of ['reason', 'note', 'reference', 'plan', 'period', 'days', 'method', 'q', 'status']) {
+  for (const key of [
+    'email',
+    'reason',
+    'note',
+    'reference',
+    'plan',
+    'period',
+    'days',
+    'method',
+    'why',
+    'q',
+    'status',
+  ]) {
     const value = details[key];
     if (value !== undefined && value !== '' && value !== null) parts.push(`${key}: ${String(value)}`);
   }
@@ -1216,7 +1277,20 @@ function SettingsForm() {
 
 /* Off by default. Setting it up shows a key to add to an authenticator app; nothing is saved until a
    code from that app is entered, so a mistyped key can't lock anyone out. */
-function TwoFactor({ on }: { on: boolean }) {
+/* In the gate (an admin who must set one up), the panel opens only after the recovery codes are saved. */
+function TwoFactor({
+  on,
+  required = false,
+  gate = false,
+  title = 'Your sign-in',
+  intro,
+}: {
+  on: boolean;
+  required?: boolean;
+  gate?: boolean;
+  title?: string;
+  intro?: string;
+}) {
   const cache = useQueryClient();
   const [setup, setSetup] = useState<{ secret: string; uri: string } | null>(null);
   const [codes, setCodes] = useState<string[] | null>(null);
@@ -1227,7 +1301,7 @@ function TwoFactor({ on }: { on: boolean }) {
     out => {
       setSetup(null);
       setCodes(out.recovery_codes);
-      refresh();
+      if (!gate) refresh();
     },
   );
   const disable = useAdminAction((code: string) => send('/admin/two-factor/off', { code }), refresh);
@@ -1235,8 +1309,9 @@ function TwoFactor({ on }: { on: boolean }) {
   return (
     <section aria-labelledby="security-title">
       <div className="admin-section-heading">
-        <h1 id="security-title">Your sign-in</h1>
+        <h1 id="security-title">{title}</h1>
       </div>
+      {intro && <p className="admin-lead">{intro}</p>}
       <div className="panel form-panel admin-form">
         <h2>Authenticator app</h2>
         {codes ? (
@@ -1250,10 +1325,22 @@ function TwoFactor({ on }: { on: boolean }) {
                 </li>
               ))}
             </ul>
-            <Button type="button" onClick={() => setCodes(null)}>
+            <Button
+              type="button"
+              onClick={() => {
+                setCodes(null);
+                if (gate) refresh();
+              }}
+            >
               I have saved them
             </Button>
           </>
+        ) : on && required ? (
+          <p>
+            On, and required for your admin access, so it can&apos;t be turned off here. Moving to a new phone? Ask
+            another admin to reset it under Admin team; you&apos;ll set up the new phone the next time you open the
+            panel.
+          </p>
         ) : on ? (
           <form
             onSubmit={e => {
@@ -1314,8 +1401,9 @@ function TwoFactor({ on }: { on: boolean }) {
         ) : (
           <>
             <p>
-              Off. Anyone who signs in to your Hisaab account can open this panel. An authenticator adds a code from
-              your phone, so a stolen password alone isn't enough.
+              {required
+                ? 'Required. Add an account to an authenticator app on your phone; the panel then asks for its code every 12 hours.'
+                : "Off. Anyone who signs in to your Hisaab account can open this panel. An authenticator adds a code from your phone, so a stolen password alone isn't enough."}
             </p>
             <ErrorNotice error={start.error} />
             <Button type="button" busy={start.isPending} onClick={() => start.mutate(undefined)}>
@@ -1325,5 +1413,280 @@ function TwoFactor({ on }: { on: boolean }) {
         )}
       </div>
     </section>
+  );
+}
+
+/* ---- Admin team: who can open this panel ------------------------------------------------------------ */
+
+/* The server checks everything here again. Inviting, removing and resetting each ask for a fresh code
+   from your own authenticator, because they change who can see every company's payments. */
+function CodeField() {
+  return (
+    <Field
+      label="Code from your authenticator, or a recovery code"
+      name="code"
+      required
+      autoComplete="one-time-code"
+      minLength={6}
+      maxLength={20}
+      hint="Asked again for every change to the team."
+    />
+  );
+}
+
+type TeamDialog = { kind: 'invite' } | { kind: 'remove' | 'reset'; admin: TeamAdmin };
+
+function AdminTeam() {
+  const team = useAdmin<Team>('/admin/team');
+  const [dialog, setDialog] = useState<TeamDialog | null>(null);
+  const [done, setDone] = useState('');
+  const cancel = useAdminAction(
+    (id: string) => send(`/admin/team/invites/${id}/cancel`, { reason: '' }),
+    () => setDone('Invitation cancelled. Its link no longer works.'),
+  );
+  return (
+    <section aria-labelledby="team-title">
+      <div className="admin-section-heading">
+        <h1 id="team-title">Admin team</h1>
+        {team.data?.you_can_manage && (
+          <Button type="button" onClick={() => (setDone(''), setDialog({ kind: 'invite' }))}>
+            Invite an admin
+          </Button>
+        )}
+      </div>
+      <p className="admin-lead">
+        Everyone here can check payments and change any company&apos;s plan. People you invite set up their own password
+        and an authenticator app before they can open the panel.
+      </p>
+      {done && <Success>{done}</Success>}
+      <QueryState query={team}>
+        {data => (
+          <>
+            {!data.you_can_manage && (
+              <div className="notice" role="note">
+                <AlertTriangle size={18} aria-hidden="true" />
+                <span>
+                  To invite, remove or reset admins, first set up an authenticator under{' '}
+                  <Link to="?tab=security">Your sign-in</Link>.
+                </span>
+              </div>
+            )}
+            <div className="table-scroll panel">
+              <table className="admin-table">
+                <caption className="visually-hidden">Admins</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Name</th>
+                    <th scope="col">Access</th>
+                    <th scope="col">Authenticator</th>
+                    <th scope="col">Added</th>
+                    <th scope="col">
+                      <span className="visually-hidden">Actions</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.admins.map(a => (
+                    <tr key={a.id}>
+                      <th scope="row">
+                        {a.name}
+                        {a.id === data.you && ' (you)'}
+                        <br />
+                        <small>{a.email}</small>
+                      </th>
+                      <td>{a.active ? 'Active' : 'Removed'}</td>
+                      <td>
+                        {!a.active
+                          ? '—'
+                          : a.two_factor
+                            ? a.two_factor_required
+                              ? 'On, required'
+                              : 'On'
+                            : a.two_factor_required
+                              ? 'Must set up at next visit'
+                              : 'Off'}
+                      </td>
+                      <td>
+                        {day(a.granted_at)}
+                        {a.invited_by && (
+                          <>
+                            <br />
+                            <small>invited by {a.invited_by}</small>
+                          </>
+                        )}
+                      </td>
+                      <td className="admin-row-actions">
+                        {a.active && a.id !== data.you && data.you_can_manage && (
+                          <>
+                            <button
+                              type="button"
+                              className="link-button"
+                              onClick={() => (setDone(''), setDialog({ kind: 'reset', admin: a }))}
+                            >
+                              Reset authenticator
+                            </button>
+                            <button
+                              type="button"
+                              className="link-button danger"
+                              onClick={() => (setDone(''), setDialog({ kind: 'remove', admin: a }))}
+                            >
+                              Remove
+                            </button>
+                          </>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <h2 className="admin-subheading">Invitations waiting</h2>
+            {data.invites.length === 0 ? (
+              <p>No invitations are waiting.</p>
+            ) : (
+              <div className="table-scroll panel">
+                <table className="admin-table">
+                  <caption className="visually-hidden">Invitations waiting</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Invited</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Sent by</th>
+                      <th scope="col">
+                        <span className="visually-hidden">Actions</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.invites.map(i => (
+                      <tr key={i.id}>
+                        <th scope="row">
+                          {i.name}
+                          <br />
+                          <small>{i.email}</small>
+                        </th>
+                        <td>
+                          {i.status === 'expired'
+                            ? `Expired ${when(i.expires_at)}`
+                            : `Link works until ${when(i.expires_at)}${i.authenticator_started ? '; setting up' : ''}`}
+                        </td>
+                        <td>
+                          {i.invited_by}, {ago(i.created_at)}
+                        </td>
+                        <td className="admin-row-actions">
+                          {data.you_can_manage && (
+                            <button
+                              type="button"
+                              className="link-button"
+                              disabled={cancel.isPending}
+                              onClick={() => (setDone(''), cancel.mutate(i.id))}
+                            >
+                              Cancel invitation
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <ErrorNotice error={cancel.error} />
+          </>
+        )}
+      </QueryState>
+      {dialog && (
+        <TeamChange
+          dialog={dialog}
+          onClose={() => setDialog(null)}
+          onDone={message => {
+            setDialog(null);
+            setDone(message);
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+function TeamChange({
+  dialog,
+  onClose,
+  onDone,
+}: {
+  dialog: TeamDialog;
+  onClose: () => void;
+  onDone: (message: string) => void;
+}) {
+  const message = useRef('');
+  const run = useAdminAction(
+    ({ path, body }: { path: string; body: Record<string, string> }) => send(path, body),
+    () => onDone(message.current),
+  );
+  const submit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
+    if (dialog.kind === 'invite') {
+      message.current = `Invitation sent to ${data.email}. The link works for 72 hours.`;
+      run.mutate({ path: '/admin/team/invites', body: data });
+    } else {
+      const { admin } = dialog;
+      message.current =
+        dialog.kind === 'remove'
+          ? `${admin.name} can no longer open the admin panel.`
+          : `${admin.name}'s authenticator is reset. They set up a new one the next time they open the panel.`;
+      const path = `/admin/team/${admin.id}/${dialog.kind === 'remove' ? 'remove' : 'reset-two-factor'}`;
+      run.mutate({ path, body: data });
+    }
+  };
+  const title =
+    dialog.kind === 'invite'
+      ? 'Invite an admin'
+      : dialog.kind === 'remove'
+        ? `Remove ${dialog.admin.name}`
+        : `Reset ${dialog.admin.name}'s authenticator`;
+  return (
+    <Modal title={title} onClose={onClose}>
+      <form className="admin-form" onSubmit={submit}>
+        {dialog.kind === 'invite' ? (
+          <>
+            <p>
+              They get an email with a link that works once, for 72 hours. They choose their own password (or confirm
+              the one for their existing Hisaab account) and set up an authenticator before they can open the panel.
+            </p>
+            <Field label="Full name" name="name" required minLength={2} maxLength={120} autoComplete="off" />
+            <Field label="Email" name="email" type="email" required maxLength={254} autoComplete="off" />
+          </>
+        ) : dialog.kind === 'remove' ? (
+          <p>
+            {dialog.admin.name} ({dialog.admin.email}) loses access to this panel at once. Their own Hisaab sign-in and
+            company stay as they are.
+          </p>
+        ) : (
+          <p>
+            For a lost or replaced phone. {dialog.admin.name}&apos;s codes and recovery codes stop working at once, and
+            the panel stays closed to them until they set up a new authenticator.
+          </p>
+        )}
+        <ReasonField
+          label={dialog.kind === 'invite' ? 'Why they need access' : 'Reason'}
+          hint="Kept in the audit trail."
+        />
+        <CodeField />
+        <ErrorNotice error={run.error} />
+        <div className="form-actions">
+          <button type="button" className="button quiet" onClick={onClose}>
+            Cancel
+          </button>
+          <Button type="submit" className={dialog.kind === 'remove' ? 'button danger' : 'button'} busy={run.isPending}>
+            {dialog.kind === 'invite'
+              ? 'Send invitation'
+              : dialog.kind === 'remove'
+                ? 'Remove admin'
+                : 'Reset authenticator'}
+          </Button>
+        </div>
+      </form>
+    </Modal>
   );
 }

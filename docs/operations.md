@@ -20,3 +20,23 @@ Backups use a consistent exported PostgreSQL snapshot and Fernet authenticated e
 
 Operational probes: `/api/v1/health` for readiness, `scripts/check_books.py` for per-company reconciliation, structured API failure logs, and `/api/v1/jobs/{id}` for job failures. Credentials and request bodies are excluded from application failure logs. Store AI credentials only in server-side environment secrets. No public deployment or production account changes are made by local setup.
 
+
+## The super admin team
+
+The first super admin is made on the server: `python -m api.admin grant-superadmin --email ...` (the person
+signs up first). Their authenticator is optional, but they must set one up (Admin panel, Your sign-in)
+before they can change the team.
+
+From then on, the panel's **Admin team** tab does the rest, each step needing a fresh authenticator or
+recovery code and a reason, and each recorded in the audit trail (`team.*`):
+
+- **Invite an admin.** The person gets a one-time link (`/admin-invite`, 72 hours). They set up an
+  authenticator, enter a code from it, and either confirm the password of their existing Hisaab account or
+  choose one for a new account (which gets its own empty workspace, as signing up does). The grant exists
+  only after that, and requires the authenticator from then on; they can't turn it off.
+- **Reset authenticator** for a lost phone: their codes stop working and the panel stays closed to them
+  until they set up a new one.
+- **Remove** takes panel access away at once. Their own Hisaab sign-in is untouched.
+
+The server needs `BILLING_SECRET_KEY` (it encrypts authenticator keys) and working email for invitations.
+Migration 020 adds the invitation table; run `alembic upgrade head` before deploying.

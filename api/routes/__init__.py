@@ -2,6 +2,7 @@
 
 from . import (
     accounting,
+    admin_team,
     assistant,
     auth,
     billing,
@@ -32,4 +33,6 @@ ROUTERS = [
     assistant.router,
     billing.router,
     platform.router,
+    admin_team.router,
+    admin_team.join_router,
 ]
