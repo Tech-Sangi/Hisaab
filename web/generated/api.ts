@@ -803,7 +803,11 @@ export interface paths {
         get: operations["document_api_v1_documents__doc_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Draft
+         * @description Discard a draft. Drafts never reached the books, so nothing needs reversing; posted records stay forever.
+         */
+        delete: operations["delete_draft_api_v1_documents__doc_id__delete"];
         options?: never;
         head?: never;
         /** Edit Document */
@@ -4370,6 +4374,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DocumentOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_draft_api_v1_documents__doc_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "if-match"?: string;
+            };
+            path: {
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
