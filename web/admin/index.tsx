@@ -1540,13 +1540,13 @@ function AdminTeam() {
                 </tbody>
               </table>
             </div>
-            <h2 className="admin-subheading">Invitations waiting</h2>
+            <h2 className="admin-subheading">Invitations</h2>
             {data.invites.length === 0 ? (
-              <p>No invitations are waiting.</p>
+              <p>No invitations are waiting or recently expired.</p>
             ) : (
               <div className="table-scroll panel">
                 <table className="admin-table">
-                  <caption className="visually-hidden">Invitations waiting</caption>
+                  <caption className="visually-hidden">Invitations</caption>
                   <thead>
                     <tr>
                       <th scope="col">Invited</th>
@@ -1574,7 +1574,7 @@ function AdminTeam() {
                           {i.invited_by}, {ago(i.created_at)}
                         </td>
                         <td className="admin-row-actions">
-                          {data.you_can_manage && (
+                          {data.you_can_manage && i.status === 'pending' && (
                             <button
                               type="button"
                               className="link-button"

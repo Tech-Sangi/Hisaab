@@ -172,6 +172,9 @@ def create_app(database_url=None, testing=False, registration_enabled=None, stat
         "totp_day": limit("totp_day", 20, 86400),  # the same, per UTC day, so slow guessing also stops
         "invite_token": limit("invite_token", 20),  # unknown or used admin invitation links from one address
         "invite_attempt": limit("invite_attempt", 5),  # wrong codes or passwords accepting one admin invitation
+        "invite_attempt_day": limit(
+            "invite_attempt_day", 20, 86400
+        ),  # the same per day, so the 72-hour link can't be worn down
     }
     challenge_on = settings.auth_challenge and not testing
     challenge_secret = settings.auth_challenge_secret or _secrets.token_hex(32)

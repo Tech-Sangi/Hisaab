@@ -1,15 +1,18 @@
 """Super admins managing the admin team: invitations with a required authenticator, removing an admin,
 resetting a lost authenticator. Who may do each, that it is checked on the server, and that it is recorded."""
 
+import hashlib
+import os
 import re
 from datetime import timedelta
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 
 from api import billing, models as m, totp
-from api.admin import grant_superadmin
+from api.admin import grant_superadmin, revoke_superadmin
 from billing_helpers import PASSWORD, current_code, db_of, expire, make_admin, other_company, step_up, tenant_id
 
 NEW_PASSWORD = "Invitee-password-2027!"
@@ -313,3 +316,204 @@ def test_a_wrong_password_for_a_google_only_account_explains_what_to_do(lead):
     secret = guest.post("/api/v1/admin-invite/authenticator", json={"token": token}).json()["secret"]
     r = guest.post("/api/v1/admin-invite/accept", json={"token": token, "code": current_code(secret), "password": "x"})
     assert r.status_code == 422 and "Forgot password" in r.json()["detail"]
+
+
+# ---- Gaps closed in review: expiry, departed inviters, limits, races ------------------------------------------
+
+PG = pytest.mark.skipif(not os.getenv("HISAAB_TEST_DATABASE_URL"), reason="PostgreSQL-only concurrency test")
+
+
+def test_a_lapsed_invitation_drops_its_authenticator_key(lead):
+    client = lead["client"]
+    invite(lead)
+    token = link_token(client, "asha@test.np")
+    TestClient(client.app).post("/api/v1/admin-invite/authenticator", json={"token": token})
+    with db_of(client).begin() as db:
+        row = db.scalar(select(m.PlatformAdminInvite))
+        assert row.pending_secret is not None
+        row.expires_at = billing.now() - timedelta(minutes=1)
+    assert TestClient(client.app).post("/api/v1/admin-invite/check", json={"token": token}).status_code == 400
+    with db_of(client)() as db:
+        row = db.scalar(select(m.PlatformAdminInvite))
+        assert row.status == "expired" and row.pending_secret is None
+
+
+def test_invitations_from_a_removed_admin_stop_working(pair):
+    client, asha = pair["client"], pair["asha"]
+    r = asha.post(
+        "/api/v1/admin/team/invites",
+        json={"email": "hari@test.np", "name": "Hari KC", "reason": "Joins the desk", "code": pair["asha_codes"][1]},
+    )
+    assert r.status_code == 201, r.text
+    token = link_token(client, "hari@test.np")
+    removed = client.post(
+        f"/api/v1/admin/team/{pair['asha_id']}/remove", json={"reason": "Left the company", "code": fresh(pair)}
+    )
+    assert removed.status_code == 200
+    assert removed_invites(client) == ["cancelled"]
+    assert TestClient(client.app).post("/api/v1/admin-invite/check", json={"token": token}).status_code == 400
+
+
+def removed_invites(client):
+    with db_of(client)() as db:
+        return [
+            r.status
+            for r in db.scalars(select(m.PlatformAdminInvite).where(m.PlatformAdminInvite.email == "hari@test.np"))
+        ]
+
+
+def test_an_invitation_whose_sender_left_by_command_line_stops_working(lead):
+    """Even if the sender was revoked outside the panel, where their invitations aren't cancelled."""
+    client = lead["client"]
+    other_company(client, "ram@test.np", "Ram Stores")
+    make_admin(client, "ram@test.np")
+    with db_of(client).begin() as db:
+        ram = db.scalar(select(m.User).where(m.User.email == "ram@test.np"))
+        db.add(
+            m.PlatformAdminInvite(
+                token_hash=hashlib.sha256(b"t" * 43).hexdigest(),
+                email="hari@test.np",
+                name="Hari KC",
+                invited_by=ram.id,
+                status="pending",
+                expires_at=billing.now() + timedelta(hours=1),
+            )
+        )
+    guest = TestClient(client.app)
+    assert guest.post("/api/v1/admin-invite/check", json={"token": "t" * 43}).status_code == 200
+    with db_of(client).begin() as db:
+        revoke_superadmin(db, "ram@test.np")
+    assert guest.post("/api/v1/admin-invite/check", json={"token": "t" * 43}).status_code == 400
+
+
+def test_one_waiting_invitation_per_address_is_enforced_by_the_database(lead):
+    client = lead["client"]
+    invite(lead)
+    with db_of(client)() as db:
+        first = db.scalar(select(m.PlatformAdminInvite))
+        db.add(
+            m.PlatformAdminInvite(
+                token_hash="0" * 64,
+                email=first.email,
+                name="Duplicate",
+                invited_by=first.invited_by,
+                status="pending",
+                expires_at=first.expires_at,
+            )
+        )
+        with pytest.raises(IntegrityError):
+            db.commit()
+        db.rollback()
+    with db_of(client).begin() as db:
+        db.scalar(select(m.PlatformAdminInvite)).status = "cancelled"
+    assert invite(lead).status_code == 201  # a cancelled one no longer counts
+
+
+def test_a_link_allows_twenty_wrong_tries_a_day_at_most(lead):
+    client = lead["client"]
+    invite(lead)
+    token = link_token(client, "asha@test.np")
+    guest = TestClient(client.app)
+    secret = guest.post("/api/v1/admin-invite/authenticator", json={"token": token}).json()["secret"]
+    with db_of(client)() as db:
+        invite_id = db.scalar(select(m.PlatformAdminInvite.id))
+    body = {"token": token, "code": "000000", "password": NEW_PASSWORD}
+    limits = client.app.state.limits
+    for _ in range(4):  # four 15-minute windows of five wrong codes
+        assert [guest.post("/api/v1/admin-invite/accept", json=body).status_code for _ in range(5)] == [422] * 5
+        limits["invite_attempt"].clear(invite_id)
+        limits["invite_token"].clear("testclient")
+    right = {**body, "code": current_code(secret)}
+    assert guest.post("/api/v1/admin-invite/accept", json=right).status_code == 429
+
+
+def test_an_account_created_mid_acceptance_leaves_the_link_usable(lead, monkeypatch):
+    """The invitation is claimed before the account is made; if making it fails, the claim rolls back."""
+    from api.admin import CompanyExists
+    from api.routes import admin_team
+
+    client = lead["client"]
+    invite(lead)
+    token = link_token(client, "asha@test.np")
+
+    def taken(*_a, **_k):
+        raise CompanyExists("taken")
+
+    monkeypatch.setattr(admin_team, "create_company", taken)
+    r, _ = accept(client, token)
+    assert r.status_code == 409
+    with db_of(client)() as db:
+        assert db.scalar(select(m.PlatformAdminInvite.status)) == "pending"
+        assert db.scalar(select(m.User).where(m.User.email == "asha@test.np")) is None
+    monkeypatch.undo()
+    assert accept(client, token)[0].status_code == 200
+
+
+def own(browser):
+    """A separate client with the same signed-in cookie, so parallel requests don't share one connection."""
+    return TestClient(browser.app, cookies=dict(browser.cookies))
+
+
+def in_parallel(*calls):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    start = Barrier(len(calls))
+
+    def run(call):
+        start.wait()
+        return call()
+
+    with ThreadPoolExecutor(len(calls)) as pool:
+        return list(pool.map(run, calls))
+
+
+@PG
+def test_two_admins_removing_each_other_at_once_leave_one_on_the_team(pair):
+    client, asha = pair["client"], pair["asha"]
+    me = client.get("/api/v1/me").json()["id"]
+    results = in_parallel(
+        lambda: (
+            own(client).post(
+                f"/api/v1/admin/team/{pair['asha_id']}/remove", json={"reason": "Race check", "code": fresh(pair)}
+            ).status_code
+        ),
+        lambda: (
+            own(asha).post(
+                f"/api/v1/admin/team/{me}/remove", json={"reason": "Race check", "code": pair["asha_codes"][2]}
+            ).status_code
+        ),
+    )
+    assert sorted(results) == [200, 404], results
+    with db_of(client)() as db:
+        assert db.scalar(select(func.count()).where(m.PlatformAdmin.active.is_(True))) == 1
+
+
+@PG
+def test_one_link_accepted_twice_at_once_makes_one_admin(lead):
+    client = lead["client"]
+    invite(lead)
+    token = link_token(client, "asha@test.np")
+    guest = TestClient(client.app)
+    secret = guest.post("/api/v1/admin-invite/authenticator", json={"token": token}).json()["secret"]
+    body = {"token": token, "code": current_code(secret), "password": NEW_PASSWORD}
+    results = in_parallel(
+        *[lambda: TestClient(client.app).post("/api/v1/admin-invite/accept", json=body).status_code] * 3
+    )
+    assert sorted(results) == [200, 400, 400], results
+    with db_of(client)() as db:
+        assert db.scalar(select(func.count()).select_from(m.User).where(m.User.email == "asha@test.np")) == 1
+
+
+@PG
+def test_the_same_person_invited_three_times_at_once_gets_one_link(lead):
+    client = lead["client"]
+    codes = [fresh(lead) for _ in range(3)]
+    body = {"email": "asha@test.np", "name": "Asha Gurung", "reason": "Joins the payments desk"}
+    results = in_parallel(
+        *[
+            (lambda c: lambda: own(client).post("/api/v1/admin/team/invites", json={**body, "code": c}).status_code)(c)
+            for c in codes
+        ]
+    )
+    assert sorted(results) == [201, 409, 409], results

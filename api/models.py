@@ -505,12 +505,23 @@ class PlatformAdminInvite(Base):
     name: Mapped[str] = mapped_column(String(120))
     note: Mapped[str] = mapped_column(String(200), default="", server_default="")
     invited_by: Mapped[str] = mapped_column(String(36))
-    status: Mapped[str] = mapped_column(String(20), default="pending", index=True)  # pending accepted cancelled
+    status: Mapped[str] = mapped_column(String(20), default="pending", index=True)  # pending accepted cancelled expired
     pending_secret: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
     accepted_user_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    # One waiting invitation per address, even when two admins invite the same person at the same moment.
+    __table_args__ = (
+        Index(
+            "uq_platform_admin_invites_pending_email",
+            "email",
+            unique=True,
+            postgresql_where=text("status = 'pending'"),
+            sqlite_where=text("status = 'pending'"),
+        ),
+    )
 
 
 class PlatformAudit(Base):

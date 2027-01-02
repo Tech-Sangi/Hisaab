@@ -26,15 +26,17 @@ from datetime import timedelta
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 
 from .. import billing, emails as mail, models as m, totp
 from ..config import settings
 from ..deps import DB
+from ..admin import CompanyExists, create_company
 from ..schemas import Register
 from ..security import verify_password
 from ..session import client_ip, refuse_if_blocked
 from .billing import stamp
-from .platform import ADMIN, admin_row, check_code, record
+from .platform import ADMIN, NOT_FOUND, admin_row, check_code, record
 
 router = APIRouter()  # the panel's side: /api/v1/admin/team...
 join_router = APIRouter()  # the invitee's side, before they are an admin: /api/v1/admin-invite/...
@@ -96,6 +98,30 @@ def invite_state(row) -> str:
     return row.status
 
 
+def expire_invites(db, email=None):
+    """Mark lapsed invitations expired and drop their encrypted authenticator keys. Pending invitations are
+    few, so this runs on every team listing, new invitation and link check."""
+    query = select(m.PlatformAdminInvite).where(m.PlatformAdminInvite.status == "pending")
+    if email:
+        query = query.where(m.PlatformAdminInvite.email == email)
+    for row in db.scalars(query).all():
+        if invite_state(row) == "expired":
+            row.status, row.finished_at, row.pending_secret = "expired", billing.now(), None
+    db.flush()
+
+
+def cancel_invites_from(db, admin_id):
+    """An admin who loses access can't leave invitations behind that still work."""
+    rows = db.scalars(
+        select(m.PlatformAdminInvite).where(
+            m.PlatformAdminInvite.invited_by == admin_id, m.PlatformAdminInvite.status == "pending"
+        )
+    ).all()
+    for row in rows:
+        row.status, row.finished_at, row.pending_secret = "cancelled", billing.now(), None
+    return [r.id for r in rows]
+
+
 def invite_out(row, names) -> dict:
     return {
         "id": row.id,
@@ -112,12 +138,19 @@ def invite_out(row, names) -> dict:
 
 @router.get("/api/v1/admin/team")
 def team(request: Request, db: DB, admin=ADMIN):
+    expire_invites(db)
     rows = db.execute(
         select(m.PlatformAdmin, m.User).join(m.User, m.User.id == m.PlatformAdmin.user_id).order_by(m.User.name)
     ).all()
     invites = db.scalars(
         select(m.PlatformAdminInvite)
-        .where(m.PlatformAdminInvite.status == "pending")
+        .where(
+            (m.PlatformAdminInvite.status == "pending")
+            | (
+                (m.PlatformAdminInvite.status == "expired")
+                & (m.PlatformAdminInvite.expires_at > billing.now() - timedelta(days=14))
+            )
+        )
         .order_by(m.PlatformAdminInvite.created_at.desc())
         .limit(100)
     ).all()
@@ -154,15 +187,14 @@ def invite(data: Invite, request: Request, tasks: BackgroundTasks, db: DB, admin
         raise HTTPException(409, f"{data.email} is already on the admin team.")
     if user and not user.active:
         raise HTTPException(409, f"The Hisaab account for {data.email} is turned off, so it can't be invited.")
-    waiting = db.scalars(
-        select(m.PlatformAdminInvite).where(
+    expire_invites(db, data.email)
+    waiting = f"{data.email} already has an invitation waiting. Cancel it to send a new one."
+    if db.scalar(
+        select(m.PlatformAdminInvite.id).where(
             m.PlatformAdminInvite.email == data.email, m.PlatformAdminInvite.status == "pending"
         )
-    ).all()
-    if any(invite_state(w) == "pending" for w in waiting):
-        raise HTTPException(409, f"{data.email} already has an invitation waiting. Cancel it to send a new one.")
-    for old in waiting:  # expired ones: close them so only the new link is open
-        old.status, old.finished_at, old.pending_secret = "cancelled", billing.now(), None
+    ):
+        raise HTTPException(409, waiting)
     token = secrets.token_urlsafe(32)
     row = m.PlatformAdminInvite(
         token_hash=token_hash(token),
@@ -173,8 +205,14 @@ def invite(data: Invite, request: Request, tasks: BackgroundTasks, db: DB, admin
         status="pending",
         expires_at=billing.now() + timedelta(hours=INVITE_HOURS),
     )
-    db.add(row)
-    db.flush()
+    try:
+        # One waiting invitation per address, enforced by a partial unique index (020), so two admins
+        # inviting the same person at the same moment can't both send a working link.
+        with db.begin_nested():
+            db.add(row)
+            db.flush()
+    except IntegrityError:
+        raise HTTPException(409, waiting) from None
     record(
         db,
         request,
@@ -214,9 +252,24 @@ def cancel_invite(invite_id: str, data: Cancel, request: Request, db: DB, admin=
 
 
 def other_admin(db, admin, user_id):
+    """Lock the acting admin's row and the target's, always in the same order, so two admins acting on each
+    other at once queue up instead of deadlocking; then check both are still on the team. Without the
+    re-check, two admins removing each other at the same moment could both succeed."""
     if user_id == admin.id:
         raise HTTPException(409, "You can't do this to your own admin access. Ask another admin.")
-    row = db.scalar(select(m.PlatformAdmin).where(m.PlatformAdmin.user_id == user_id).with_for_update())
+    rows = {
+        r.user_id: r
+        for r in db.scalars(
+            select(m.PlatformAdmin)
+            .where(m.PlatformAdmin.user_id.in_([admin.id, user_id]))
+            .order_by(m.PlatformAdmin.user_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)  # read them again now that they're locked
+        ).all()
+    }
+    if admin.id not in rows or not rows[admin.id].active:
+        raise HTTPException(404, NOT_FOUND)
+    row = rows.get(user_id)
     if not row or not row.active:
         raise HTTPException(404, "That admin was not found")
     return row, db.get(m.User, user_id)
@@ -229,12 +282,20 @@ def close_sessions(db, user_id):
 
 @router.post("/api/v1/admin/team/{user_id}/remove")
 def remove_admin(user_id: str, data: Confirmed, request: Request, tasks: BackgroundTasks, db: DB, admin=MANAGER):
-    check_code(db, request, admin, data.code)
     row, user = other_admin(db, admin, user_id)
+    check_code(db, request, admin, data.code)
     row.active = False
+    cancelled = cancel_invites_from(db, user_id)
     row.totp_secret, row.recovery_hashes, row.last_totp_step = None, [], 0  # a new invite means a new authenticator
     close_sessions(db, user_id)
-    record(db, request, admin, "team.removed", target=user_id, details={"email": user.email, "reason": data.reason})
+    record(
+        db,
+        request,
+        admin,
+        "team.removed",
+        target=user_id,
+        details={"email": user.email, "reason": data.reason, "invites_cancelled": cancelled},
+    )
     mail.queue(tasks, request, user.email, mail.admin_access_removed(user.name, admin.name, data.reason))
     return {"id": user_id, "active": False}
 
@@ -242,8 +303,8 @@ def remove_admin(user_id: str, data: Confirmed, request: Request, tasks: Backgro
 @router.post("/api/v1/admin/team/{user_id}/reset-two-factor")
 def reset_two_factor(user_id: str, data: Confirmed, request: Request, tasks: BackgroundTasks, db: DB, admin=MANAGER):
     """For a lost phone. They keep their access, but the panel stays closed until they set up a new one."""
-    check_code(db, request, admin, data.code)
     row, user = other_admin(db, admin, user_id)
+    check_code(db, request, admin, data.code)
     row.totp_secret, row.recovery_hashes, row.last_totp_step = None, [], 0
     row.require_two_factor = True
     close_sessions(db, user_id)
@@ -284,7 +345,13 @@ def open_invite(db, request: Request, token: str, lock=False):
     refuse_if_blocked(request, ("invite_token", client_ip(request)))
     query = select(m.PlatformAdminInvite).where(m.PlatformAdminInvite.token_hash == token_hash(token))
     row = db.scalar(query.with_for_update() if lock else query)
-    if not row or invite_state(row) != "pending":
+    if row is not None and row.status == "pending" and invite_state(row) == "expired":
+        row.status, row.finished_at, row.pending_secret = "expired", billing.now(), None
+        db.commit()  # drop the lapsed key even though this request fails
+    if not row or row.status != "pending":
+        raise invalid_invite(request)
+    inviter = db.get(m.PlatformAdmin, row.invited_by)
+    if not inviter or not inviter.active:  # the admin who sent it has since left the team
         raise invalid_invite(request)
     return row
 
@@ -293,6 +360,7 @@ def failed(db, request: Request, row, why: str):
     """Counted per invitation and per address, and kept in the trail, even though the request fails."""
     limits = request.app.state.limits
     limits["invite_attempt"].fail(row.id)
+    limits["invite_attempt_day"].fail(row.id)
     limits["invite_token"].fail(client_ip(request))
     db.add(
         m.PlatformAudit(
@@ -336,10 +404,8 @@ def invite_authenticator(data: Token, request: Request, db: DB):
 
 @join_router.post("/api/v1/admin-invite/accept")
 def accept_invite(data: Accept, request: Request, tasks: BackgroundTasks, db: DB):
-    from ..admin import create_company
-
     row = open_invite(db, request, data.token, lock=True)
-    refuse_if_blocked(request, ("invite_attempt", row.id))
+    refuse_if_blocked(request, ("invite_attempt", row.id), ("invite_attempt_day", row.id))
     if row.pending_secret is None:
         raise HTTPException(409, "Set up the authenticator first.")
     secret = billing.decrypt("totp", row.pending_secret).decode()
@@ -362,26 +428,43 @@ def accept_invite(data: Accept, request: Request, tasks: BackgroundTasks, db: DB
             )
         if admin_row(db, user):
             raise HTTPException(409, f"{row.email} is already on the admin team.")
-        new_account = False
-    else:
-        if len(data.password) < 12:
-            raise HTTPException(422, "Choose a password of at least 12 characters.")
-        user = create_company(
-            db,
-            Register(
-                company=f"{row.name} (Hisaab admin)"[:180], name=row.name, email=row.email, password=data.password
-            ),
-        )
-        new_account = True
-    # Claim the invitation; of two simultaneous acceptances only one changes the row.
+    elif len(data.password) < 12:
+        raise HTTPException(422, "Choose a password of at least 12 characters.")
+    # Claim the invitation before creating anything: of two simultaneous acceptances only one changes the
+    # row, and the other stops here instead of racing to create the same account. Any failure below rolls
+    # the claim back with everything else.
     claimed = db.execute(
         update(m.PlatformAdminInvite)
         .where(m.PlatformAdminInvite.id == row.id, m.PlatformAdminInvite.status == "pending")
-        .values(status="accepted", finished_at=billing.now(), accepted_user_id=user.id, pending_secret=None)
+        .values(status="accepted", finished_at=billing.now(), pending_secret=None)
         .execution_options(synchronize_session=False)
     ).rowcount
     if claimed != 1:
         raise invalid_invite(request)
+    new_account = user is None
+    if new_account:
+        try:
+            with db.begin_nested():
+                user = create_company(
+                    db,
+                    Register(
+                        company=f"{row.name} (Hisaab admin)"[:180],
+                        name=row.name,
+                        email=row.email,
+                        password=data.password,
+                    ),
+                )
+        except (CompanyExists, IntegrityError):
+            # Someone signed up with this address a moment ago: nothing is kept; the link works again.
+            raise HTTPException(
+                409, "An account with this email was just created. Reopen the link and enter its password."
+            ) from None
+    db.execute(
+        update(m.PlatformAdminInvite)
+        .where(m.PlatformAdminInvite.id == row.id)
+        .values(accepted_user_id=user.id)
+        .execution_options(synchronize_session=False)
+    )
     codes = totp.recovery_codes()
     admin = db.get(m.PlatformAdmin, user.id)
     if not admin:

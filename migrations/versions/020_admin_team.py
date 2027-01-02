@@ -3,7 +3,8 @@
 platform_admins gets require_two_factor (an admin who joined by invite, or whose authenticator another
 admin reset, can't open the panel without one) and invited_by. New table platform_admin_invites holds
 pending invitations: only the SHA-256 of the emailed link's token, and the encrypted authenticator key
-the invitee is setting up. Command-line grants keep working and stay optional (017).
+the invitee is setting up. A partial unique index allows one waiting invitation per address. Command-line
+grants keep working and stay optional (017).
 Safe to run again: a database built from the models already has these.
 """
 
@@ -26,8 +27,24 @@ def upgrade():
             )
         if "invited_by" not in columns:
             batch.add_column(sa.Column("invited_by", sa.String(36), nullable=True))
-    if inspector.has_table("platform_admin_invites"):
-        return
+    if not inspector.has_table("platform_admin_invites"):
+        create_invites()
+    indexes = {i["name"] for i in sa.inspect(op.get_bind()).get_indexes("platform_admin_invites")}
+    if PENDING_INDEX not in indexes:
+        op.create_index(
+            PENDING_INDEX,
+            "platform_admin_invites",
+            ["email"],
+            unique=True,
+            postgresql_where=sa.text("status = 'pending'"),
+            sqlite_where=sa.text("status = 'pending'"),
+        )
+
+
+PENDING_INDEX = "uq_platform_admin_invites_pending_email"
+
+
+def create_invites():
     op.create_table(
         "platform_admin_invites",
         sa.Column("id", sa.String(36), primary_key=True),
