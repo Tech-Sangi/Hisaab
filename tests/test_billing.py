@@ -27,14 +27,31 @@ from billing_helpers import (
 # ---- Trial and plan summary ----------------------------------------------------------------------------------
 
 
-def test_a_new_company_starts_a_30_day_trial_with_pro_features(client):
+def test_a_new_company_starts_a_14_day_trial_with_pro_features(client):
     plan = client.get("/api/v1/me").json()["plan"]
     assert plan["plan"] == "trial" and plan["status"] == "trial" and not plan["read_only"]
-    assert plan["days_left"] in (29, 30)
+    assert plan["days_left"] in (13, 14)
     assert set(plan["features"]) == {"jobs", "imports", "insights"}
     overview = client.get("/api/v1/billing").json()
     assert overview["can_pay"] and overview["open_request"] is None
     assert overview["usage"] == {"members": 1, "warehouses": 1}
+
+
+def test_a_shorter_trial_setting_never_shortens_a_trial_already_given(client, monkeypatch):
+    """Trials are 14 days from 2027-01-02. A company that signed up on the old 30-day trial keeps its end date:
+    the end is stored when the trial starts, and nothing recomputes it from the setting."""
+    from api.config import settings
+
+    monkeypatch.setattr(settings, "billing_trial_days", 30)
+    earlier = other_company(client, "thirty@test.np", "Signed Up Earlier")
+    before = earlier.get("/api/v1/me").json()["plan"]
+    monkeypatch.setattr(settings, "billing_trial_days", 14)
+    after = earlier.get("/api/v1/me").json()["plan"]
+    assert after["ends_at"] == before["ends_at"]
+    assert after["days_left"] in (29, 30) and after["status"] == "trial"
+    # A company signing up now gets the new length.
+    fresh = other_company(client, "fourteen@test.np", "Signed Up Now").get("/api/v1/me").json()["plan"]
+    assert fresh["days_left"] in (13, 14)
 
 
 def test_checkout_details_come_from_settings_not_the_page(client):
@@ -395,10 +412,10 @@ def test_migration_keeps_existing_companies_free_and_writable_and_runs_twice_saf
     assert client.post("/api/v1/contacts", json={"name": "Years Later", "kind": "customer"}).status_code == 201
     monkeypatch.undo()
 
-    # A company created after the migration starts the 30-day trial.
+    # A company created after the migration starts the 14-day trial.
     fresh = other_company(client, "new-after@test.np", "Opened Later")
     fresh_plan = fresh.get("/api/v1/me").json()["plan"]
-    assert fresh_plan["plan"] == "trial" and fresh_plan["days_left"] in (29, 30)
+    assert fresh_plan["plan"] == "trial" and fresh_plan["days_left"] in (13, 14)
 
 
 def test_a_company_without_a_subscription_row_is_kept_free(client):

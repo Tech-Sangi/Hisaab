@@ -1,4 +1,5 @@
-"""The public "Book a demo" form on the contact page. Each request is emailed to Tech Sangi.
+"""The public "Send us a message" form on the contact page (once "Book a demo"; the route keeps its name so
+older pages still work). Each message is emailed to Tech Sangi.
 
 Nothing is stored: the email is the record. The form is open to anyone, so it gets the same
 protection as password reset: a per-address limit on every request and the invisible bot check.
@@ -40,10 +41,10 @@ def request_demo(data: s.DemoRequest, request: Request, tasks: BackgroundTasks):
         f"People who will use Hisaab: {data.people or 'not given'}",
         f"Plan: {data.plan or 'not given'}",
     ]
-    body = "A demo request from the Hisaab contact page.\n\n" + "\n".join(lines)
+    body = "A message from the Hisaab contact page.\n\n" + "\n".join(lines)
     if data.message:
         body += f"\n\nMessage:\n{data.message}"
     reply = data.email or data.phone
     body += f"\n\nReply to {reply}."
-    tasks.add_task(send_email, inbox, f"Demo request: {data.business}", body, request.app.state.outbox)
-    return {"detail": "Thanks. Tech Sangi will contact you to arrange the demo."}
+    tasks.add_task(send_email, inbox, f"Website enquiry: {data.business}", body, request.app.state.outbox)
+    return {"detail": "Thanks. Tech Sangi will reply to you soon."}

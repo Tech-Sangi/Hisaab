@@ -158,13 +158,13 @@ function SiteNav({ signedIn }: { signedIn: boolean }) {
                 Sign in
               </Link>
               {trial.open ? (
-                // Demo requests stay on the Contact page; the header keeps one job: get people in.
+                // The header keeps one job: get people in. Questions go through the Contact page.
                 <Link className="site-cta" to={TRIAL_PATH}>
                   Start free trial
                 </Link>
               ) : (
-                <Link className="site-cta" to="/contact#demo">
-                  Book a demo
+                <Link className="site-cta" to="/contact">
+                  Contact us
                 </Link>
               )}
             </>

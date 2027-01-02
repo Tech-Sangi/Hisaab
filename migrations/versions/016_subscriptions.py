@@ -8,7 +8,7 @@ admin_verified_at, the time of the last authenticator code in that session.
 Every company that exists when this runs, demo or not, becomes complimentary with no end date: a
 company already keeping its books in Hisaab must never turn read-only because plans arrived. Tech
 Sangi moves one onto a paid plan by hand from /admin. Only companies created after this run start
-the 30-day trial (api.admin.create_company). Safe to run again: a database
+the free trial (api.admin.create_company). Safe to run again: a database
 built from the models (001 on an empty database, tests) already has every table, and companies
 that already have a subscription are left alone.
 """

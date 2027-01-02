@@ -98,7 +98,9 @@ class Settings(BaseSettings):
     # a stolen admin session must not be able to redirect payments.
     billing_merchant_name: str = "Tech Sangi Private Limited"
     billing_qr_image: str = "/qr/techsangi-fonepay.webp"
-    billing_trial_days: int = 30
+    # Length of the free trial a NEW company gets. Each company's trial end is stored on its subscription
+    # when it signs up (billing.start_trial), so changing this never shortens or lengthens a trial already given.
+    billing_trial_days: int = 14
 
     @field_validator("*", mode="before")
     @classmethod

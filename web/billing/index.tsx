@@ -441,7 +441,9 @@ export function CheckoutPage() {
                 ) : (
                   <ErrorNotice error={begin.error || cancel.error} />
                 )}
-                {step === 1 ? (
+                {/* While another plan's payment is open there is no amount or reference for this one yet, so the QR
+                    stays hidden: nobody should pay without them. */}
+                {conflict ? null : step === 1 ? (
                   <PayStep
                     info={info}
                     request={request}
@@ -535,39 +537,42 @@ function PayStep({
           )}
         </figcaption>
       </figure>
-      <ol className="pay-howto">
-        <li>
-          {t(
-            'Scan the code with eSewa, Khalti, IME Pay or any banking app.',
-            'eSewa, Khalti, IME Pay वा जुनसुकै बैंक एपले कोड स्क्यान गर्नुहोस्।',
-          )}
-        </li>
-        <li>
-          {request
-            ? t(
-                `Enter ${rupees(request.amount_npr)} and write ${request.reference} in the remarks.`,
-                `${rupees(request.amount_npr)} लेख्नुहोस् र कैफियतमा ${request.reference} लेख्नुहोस्।`,
-              )
-            : t('Enter the amount shown above.', 'माथिको रकम लेख्नुहोस्।')}
-        </li>
-        <li>{t('Take a screenshot of the success screen.', 'सफल भएको स्क्रिनको स्क्रिनसट लिनुहोस्।')}</li>
-      </ol>
-      <p className="pay-save">
-        <a className="button quiet" href={info.qr_image} download="hisaab-payment-qr.webp">
-          <Download size={16} aria-hidden="true" />
-          {t('Save the QR to this device', 'QR यो उपकरणमा सेभ गर्नुहोस्')}
-        </a>
-        <small>
-          {t(
-            'Paying from this same phone? Save the QR, then open it from your banking app’s “scan from gallery”.',
-            'यही फोनबाट तिर्दै हुनुहुन्छ? QR सेभ गर्नुहोस्, अनि बैंक एपको “ग्यालरीबाट स्क्यान” मा खोल्नुहोस्।',
-          )}
-        </small>
-      </p>
-      <ErrorNotice error={paid.error} />
-      <Button type="button" busy={busy || paid.isPending} disabled={!request} onClick={() => paid.mutate()}>
-        {t('I have paid', 'मैले तिरें')}
-      </Button>
+      {/* On a wide panel these sit beside the QR; on a phone they follow it (billing.css). */}
+      <div className="pay-details">
+        <ol className="pay-howto">
+          <li>
+            {t(
+              'Scan the code with eSewa, Khalti, IME Pay or any banking app.',
+              'eSewa, Khalti, IME Pay वा जुनसुकै बैंक एपले कोड स्क्यान गर्नुहोस्।',
+            )}
+          </li>
+          <li>
+            {request
+              ? t(
+                  `Enter ${rupees(request.amount_npr)} and write ${request.reference} in the remarks.`,
+                  `${rupees(request.amount_npr)} लेख्नुहोस् र कैफियतमा ${request.reference} लेख्नुहोस्।`,
+                )
+              : t('Enter the amount shown above.', 'माथिको रकम लेख्नुहोस्।')}
+          </li>
+          <li>{t('Take a screenshot of the success screen.', 'सफल भएको स्क्रिनको स्क्रिनसट लिनुहोस्।')}</li>
+        </ol>
+        <p className="pay-save">
+          <a className="button quiet" href={info.qr_image} download="hisaab-payment-qr.webp">
+            <Download size={16} aria-hidden="true" />
+            {t('Save the QR to this device', 'QR यो उपकरणमा सेभ गर्नुहोस्')}
+          </a>
+          <small>
+            {t(
+              'Paying from this same phone? Save the QR, then open it from your banking app’s “scan from gallery”.',
+              'यही फोनबाट तिर्दै हुनुहुन्छ? QR सेभ गर्नुहोस्, अनि बैंक एपको “ग्यालरीबाट स्क्यान” मा खोल्नुहोस्।',
+            )}
+          </small>
+        </p>
+        <ErrorNotice error={paid.error} />
+        <Button type="button" busy={busy || paid.isPending} disabled={!request} onClick={() => paid.mutate()}>
+          {t('I have paid', 'मैले तिरें')}
+        </Button>
+      </div>
     </div>
   );
 }

@@ -18,7 +18,7 @@ import { PricingTeaser } from './components/PricingTeaser';
 import { ProductCTA } from './components/ProductCTA';
 import { TRIAL_PATH, useTrial } from './hooks/useTrial';
 
-/* The questions a first-time visitor asks before booking a demo; the rest live on /faq. */
+/* The questions a first-time visitor asks before starting a trial; the rest live on /faq. */
 const LANDING_FAQ = [0, 3, 4, 5, 9, 11].map(i => FAQ[i]);
 
 export function Landing({ signedIn }: { signedIn: boolean }) {
@@ -29,9 +29,12 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
       <section className="hero" aria-labelledby="hero-headline">
         <div className="site-wrap hero-grid">
           <div className="hero-copy">
-            <h1 id="hero-headline">Know your business. Grow with clarity.</h1>
+            {/* Says what the product does in the owner's words: you write the bill, the books follow (the scroll
+                scene below shows exactly that). */}
+            <h1 id="hero-headline">Write the bill. Hisaab keeps the books.</h1>
             <p className="hero-lede">
-              Manage your accounting, sales, purchases and inventory in one place. Built for businesses in Nepal.
+              Make a sale in under a minute, in Nepali or English. Stock, cash, bank, what customers owe and your ledger
+              all update from that one bill, so you know today’s profit before you close the shutter.
             </p>
             <p className="hero-ne" lang="ne">
               हरेक कारोबारको स्पष्ट हिसाब।
@@ -46,8 +49,8 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
                   Start {trial.days}-day free trial
                 </Link>
               ) : (
-                <Link className="site-button primary" to="/contact#demo">
-                  Book a demo
+                <Link className="site-button primary" to="/contact">
+                  Contact us
                 </Link>
               )}
               {!signedIn && trial.open ? (
