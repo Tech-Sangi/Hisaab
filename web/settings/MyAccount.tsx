@@ -88,7 +88,7 @@ export function MyAccount() {
             minLength={12}
             required
             autoComplete="new-password"
-            hint={t('Use at least 12 characters.', 'कम्तीमा १२ अक्षर।')}
+            hint={t('Use at least 12 characters.', 'कम्तीमा 12 अक्षर।')}
           />
           <Field
             label={t('Repeat new password', 'नयाँ पासवर्ड दोहोर्याउनुहोस्')}

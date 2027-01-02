@@ -16,7 +16,7 @@ import { npr, num, type Summary } from './api';
 import { Empty, PageHeading, QueryState } from './components';
 import { BackupButton } from './backup';
 import { QuickActions } from './quick-actions';
-import { AreaTrend, Money, Donut, Gauge, useHatch } from './charts';
+import { AreaTrend, Money, Donut, Gauge, RingMoney, useHatch } from './charts';
 
 const isoDay = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -300,14 +300,14 @@ export function Overview() {
                       return (
                         <>
                           <p className="trend-caption">
-                            {t('Cash and bank over the last 90 days', 'पछिल्लो ९० दिनको नगद र बैंक')}
+                            {t('Cash and bank over the last 90 days', 'पछिल्लो 90 दिनको नगद र बैंक')}
                           </p>
                           <AreaTrend
                             format={trendLabel}
                             points={points}
                             label={t(
                               'Cash and bank balance for each of the last 90 days',
-                              'पछिल्लो ९० दिनको दैनिक नगद र बैंक मौज्दात',
+                              'पछिल्लो 90 दिनको दैनिक नगद र बैंक मौज्दात',
                             )}
                             endLabel={`${t('Today', 'आज')} ${npr(Number(trend.data.cash))}`}
                           />
@@ -449,7 +449,7 @@ export function Overview() {
                       )}
                     >
                       <span>{t('Sold', 'बिक्री')}</span>
-                      <Money value={sales} />
+                      <RingMoney value={sales} />
                     </Donut>
                     <ul className="donut-legend">
                       {spend.map((row, i) => (
@@ -483,10 +483,10 @@ export function Overview() {
                 {(() => {
                   const buckets = [
                     { label: t('Not due', 'भाका बाँकी'), test: (d: number) => d <= 0, cls: 'b0' },
-                    { label: t('1–30 days', '१–३० दिन'), test: (d: number) => d > 0 && d <= 30, cls: 'b1' },
-                    { label: t('31–60 days', '३१–६० दिन'), test: (d: number) => d > 30 && d <= 60, cls: 'b2' },
-                    { label: t('61–90 days', '६१–९० दिन'), test: (d: number) => d > 60 && d <= 90, cls: 'b3' },
-                    { label: t('Over 90', '९० भन्दा बढी'), test: (d: number) => d > 90, cls: 'b4' },
+                    { label: t('1–30 days', '1–30 दिन'), test: (d: number) => d > 0 && d <= 30, cls: 'b1' },
+                    { label: t('31–60 days', '31–60 दिन'), test: (d: number) => d > 30 && d <= 60, cls: 'b2' },
+                    { label: t('61–90 days', '61–90 दिन'), test: (d: number) => d > 60 && d <= 90, cls: 'b3' },
+                    { label: t('Over 90', '90 भन्दा बढी'), test: (d: number) => d > 90, cls: 'b4' },
                   ].map(b => ({
                     ...b,
                     value: data.collections
@@ -607,7 +607,7 @@ export function Overview() {
                   </ul>
                 )}
                 <p className="bills-foot">
-                  {t('Due within 7 days', '७ दिनभित्र तिर्नुपर्ने')}
+                  {t('Due within 7 days', '7 दिनभित्र तिर्नुपर्ने')}
                   <strong>{npr(data.upcoming_dues)}</strong>
                 </p>
               </section>

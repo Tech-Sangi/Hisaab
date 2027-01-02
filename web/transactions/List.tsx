@@ -95,9 +95,9 @@ export function TransactionList({ area }: { area: 'sales' | 'purchases' }) {
           const open = posted.filter(d => d.kind === billKind && Number(d.outstanding) > 0);
           const ageParts = [
             [t('Not due', 'भाका बाँकी'), (n: number) => n <= 0, 'b0'],
-            [t('1–30 days late', '१–३० दिन ढिला'), (n: number) => n > 0 && n <= 30, 'b1'],
-            [t('31–60 days late', '३१–६० दिन ढिला'), (n: number) => n > 30 && n <= 60, 'b2'],
-            [t('Over 60 days late', '६० दिनभन्दा बढी ढिला'), (n: number) => n > 60, 'b3'],
+            [t('1–30 days late', '1–30 दिन ढिला'), (n: number) => n > 0 && n <= 30, 'b1'],
+            [t('31–60 days late', '31–60 दिन ढिला'), (n: number) => n > 30 && n <= 60, 'b2'],
+            [t('Over 60 days late', '60 दिनभन्दा बढी ढिला'), (n: number) => n > 60, 'b3'],
           ].map(([label, test, cls]) => ({
             label: label as string,
             cls: cls as string,
@@ -236,7 +236,7 @@ export function TransactionList({ area }: { area: 'sales' | 'purchases' }) {
                     {'spark' in x && x.spark && (
                       <Sparkline
                         values={x.spark as number[]}
-                        label={t(`${x.label} each week, last 12 weeks`, `${x.label}, पछिल्ला १२ हप्ता`)}
+                        label={t(`${x.label} each week, last 12 weeks`, `${x.label}, पछिल्ला 12 हप्ता`)}
                       />
                     )}
                   </div>
@@ -296,7 +296,7 @@ export function TransactionList({ area }: { area: 'sales' | 'purchases' }) {
                 <div className="table-footnote">
                   {t(
                     'Totals and counts cover the most recent 200 transactions. Posted records are preserved in your books.',
-                    'योग र सङ्ख्या हालका २०० कारोबारका हुन्। प्रविष्ट कारोबार सुरक्षित छन्।',
+                    'योग र सङ्ख्या हालका 200 कारोबारका हुन्। प्रविष्ट कारोबार सुरक्षित छन्।',
                   )}
                 </div>
               </section>

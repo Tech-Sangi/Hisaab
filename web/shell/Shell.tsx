@@ -496,7 +496,7 @@ export function Shell() {
               className="fiscal-label"
               title={t(
                 'Fiscal year runs from 1 Shrawan to the end of Asar (mid-July to mid-July)',
-                'आर्थिक वर्ष साउन १ देखि असार मसान्तसम्म',
+                'आर्थिक वर्ष साउन 1 देखि असार मसान्तसम्म',
               )}
             >
               {t('FY', 'आ.व.')} {fiscalLabel(me.calendar.fiscal_year, calendar)}
@@ -506,7 +506,7 @@ export function Shell() {
             <Link
               className="avatar small"
               to="/settings?tab=account"
-              aria-label={t(`My account: ${me.name}`, `मेरो खाता: ${me.name}`)}
+              aria-label={`${initials(me.name)}, ${t(`my account: ${me.name}`, `मेरो खाता: ${me.name}`)}`}
               title={me.name}
             >
               {initials(me.name)}

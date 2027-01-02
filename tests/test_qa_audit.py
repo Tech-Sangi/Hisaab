@@ -542,10 +542,12 @@ def test_locked_period_blocks_posting_and_imports(client, trading):
             "csv": f"date,account,debit,credit\n{locked},1000,10,0\n{locked},3000,0,10\n",
         },
     ).json()
-    assert batch["valid"]
+    # The preview already says so (BUG-P18), and the commit still refuses it.
+    assert not batch["valid"]
+    assert "locked period" in batch["errors"][0]["message"]
     assert (
         client.post(f"/api/v1/imports/{batch['id']}/commit", headers={"Idempotency-Key": str(uuid.uuid4())}).status_code
-        == 409
+        == 422
     )
     assert client.post("/api/v1/periods/lock", json={"through": str(locked - timedelta(days=5))}).status_code == 422
 

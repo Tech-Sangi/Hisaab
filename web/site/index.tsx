@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Link, Route, Routes } from 'react-router-dom';
 import { Landing } from './landing-new';
 import { FeaturePage, FeaturesIndex } from './features';
@@ -14,6 +14,12 @@ export { PUBLIC_PATHS } from './content';
 
 export function NotFound({ signedIn }: { signedIn: boolean }) {
   usePageMeta('/404', 'Page not found · Hisaab');
+  // The server answers 200 for every address (the app is one page), so tell search engines not to index this one.
+  useEffect(() => {
+    const robots = Object.assign(document.createElement('meta'), { name: 'robots', content: 'noindex' });
+    document.head.appendChild(robots);
+    return () => robots.remove();
+  }, []);
   return (
     <Page signedIn={signedIn}>
       <section className="site-section">

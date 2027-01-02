@@ -36,6 +36,8 @@ def require_human(request: Request, ip):
     if not state["enabled"]:
         return
     proof = request.headers.get("x-hisaab-proof", "")
+    if not proof:
+        raise HTTPException(428, "Security check missing. Reload the page and try again.")
     if not pow_check.verify(state["secret"], proof, challenge_bits(request, ip), request.app.state.session_factory):
         raise HTTPException(428, "Security check expired. Try again.")
 
@@ -44,11 +46,14 @@ def refuse_if_blocked(request: Request, *checks):
     limits = request.app.state.limits
     for kind, key in checks:
         if limits[kind].blocked(key):
-            raise HTTPException(
-                429,
-                "Too many attempts. Try again in 15 minutes.",
-                headers={"Retry-After": str(limits[kind].retry_after())},
-            )
+            wait = limits[kind].retry_after()
+            raise HTTPException(429, too_many(wait), headers={"Retry-After": str(wait)})
+
+
+def too_many(seconds: int) -> str:
+    """The lockout message, with the real wait: counters reset at the end of a fixed window, not 15 minutes later."""
+    minutes = max(1, -(-seconds // 60))
+    return f"Too many attempts. Try again in {minutes} minute{'s' if minutes != 1 else ''}."
 
 
 SIGNED_IN_HINT = "hisaab_signed_in"
@@ -165,6 +170,6 @@ def plan_summary(db, tenant_id):
         "read_only": plan["read_only"],
         "ends_at": ends.isoformat() if ends else None,
         "ends_on": billing.nepal_date(ends) if ends else None,
-        "days_left": max(0, (ends - billing.now()).days) if ends else None,
+        "days_left": billing.days_left(ends) if ends else None,
         "features": plan["limits"]["features"],
     }

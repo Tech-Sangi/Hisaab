@@ -165,11 +165,9 @@ export function DemoRequestForm() {
       setSent(values);
     } catch (error) {
       setFailure(
-        error instanceof ApiError && error.status === 429
-          ? 'Too many requests from this connection. Try again in 15 minutes.'
-          : error instanceof ApiError && error.status < 500
-            ? error.message
-            : `The request didn't go through. Check your connection and send it again.`,
+        error instanceof ApiError && error.status < 500
+          ? error.message
+          : `The request didn't go through. Check your connection and send it again.`,
       );
     } finally {
       setBusy(false);

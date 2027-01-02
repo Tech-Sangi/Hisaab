@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { npr, num, type Stock } from '../api';
 import { useApp } from '../context';
-import { Money, Donut, StackBar } from '../charts';
+import { Donut, RingMoney, StackBar } from '../charts';
 
 type StockRow = Pick<
   Stock,
@@ -126,7 +126,7 @@ export function InventoryCharts({ rows, finance }: { rows: StockRow[]; finance: 
             parts={categories.map(([, v], i) => ({ value: v, className: `seg-${i}` }))}
           >
             <span>{t('Stock value', 'मौज्दात मूल्य')}</span>
-            <Money value={total} />
+            <RingMoney value={total} />
           </Donut>
           <ul className="donut-legend">
             {categories.map(([c, v], i) => (

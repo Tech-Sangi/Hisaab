@@ -326,11 +326,11 @@ export function ProposalSlip({ proposal, onChange }: { proposal: Proposal; onCha
 }
 
 const SUGGESTIONS: Record<string, [string, string][]> = {
-  sale: [['Cash sale of 2 bags of rice to a walk-in customer', 'हिँडेर आएका ग्राहकलाई २ बोरा चामल नगद बिक्री']],
-  expense: [['Paid 450 for a taxi today', 'आज ट्याक्सीको ४५० तिरेँ']],
+  sale: [['Cash sale of 2 bags of rice to a walk-in customer', 'हिँडेर आएका ग्राहकलाई 2 बोरा चामल नगद बिक्री']],
+  expense: [['Paid 450 for a taxi today', 'आज ट्याक्सीको 450 तिरेँ']],
   purchase_order: [['Make a purchase order for low-stock items', 'कम मौज्दात भएका वस्तुको खरिद आदेश बनाउनुहोस्']],
-  receipt: [['Ram paid 5,000 in cash against his bill', 'रामले बीजकबापत ५,००० नगद तिर्यो']],
-  goods_receipt: [['Received 20 cartons of noodles from the supplier', 'आपूर्तिकर्ताबाट २० कार्टुन चाउचाउ आयो']],
+  receipt: [['Ram paid 5,000 in cash against his bill', 'रामले बीजकबापत 5,000 नगद तिर्यो']],
+  goods_receipt: [['Received 20 cartons of noodles from the supplier', 'आपूर्तिकर्ताबाट 20 कार्टुन चाउचाउ आयो']],
 };
 
 /** The conversation and its slips. */
@@ -431,7 +431,7 @@ export function AssistantPanel({ autoFocus = false }: { autoFocus?: boolean }) {
           onChange={e => setText(e.target.value)}
           maxLength={1000}
           autoComplete="off"
-          placeholder={t('e.g. Sold 2 bags of rice to Ram on credit', 'जस्तै: रामलाई २ बोरा चामल उधारोमा बेचेँ')}
+          placeholder={t('e.g. Sold 2 bags of rice to Ram on credit', 'जस्तै: रामलाई 2 बोरा चामल उधारोमा बेचेँ')}
         />
         <Button busy={turn.isPending} type="submit" aria-label={t('Send', 'पठाउनुहोस्')}>
           <Send size={18} />

@@ -114,12 +114,31 @@ export function Loading() {
 export function QueryState<T>({
   query,
   children,
+  back,
 }: {
   query: UseQueryResult<T, Error>;
   children: (data: T) => ReactNode;
+  /* Where to send someone when the record doesn't exist; retrying a 404 can't help. */
+  back?: { to: string; label: string };
 }) {
   const { t } = useApp();
   if (query.isPending) return <Loading />;
+  if (query.isError && (query.error as { status?: number }).status === 404)
+    return (
+      <div className="empty">
+        <FileText size={30} strokeWidth={1.3} />
+        <h1>{t('This record isn’t here', 'यो रेकर्ड भेटिएन')}</h1>
+        <p>
+          {t(
+            'It may have been deleted, or the link is for another company.',
+            'यो मेटाइएको हुन सक्छ, वा लिंक अर्को कम्पनीको हो।',
+          )}
+        </p>
+        <Link className="button" to={back?.to ?? '/'}>
+          {back?.label ?? t('Go to the dashboard', 'ड्यासबोर्डमा जानुहोस्')}
+        </Link>
+      </div>
+    );
   if (query.isError)
     return (
       <div className="error-region">

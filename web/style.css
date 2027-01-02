@@ -2072,8 +2072,12 @@ td small {
   justify-content: center;
   color: var(--color-muted);
 }
-.empty h3 {
+.empty h3,
+.empty h1 {
   color: var(--color-ink);
+}
+.empty h1 {
+  font-size: 1.25rem;
 }
 .empty p {
   max-width: 55ch;
@@ -2322,6 +2326,10 @@ select {
 }
 .document-notes {
   padding-inline: var(--space-panel);
+}
+.document-notes h2 {
+  font-size: 1rem;
+  margin: 0;
 }
 .document-notes p {
   white-space: pre-wrap;
@@ -5319,10 +5327,12 @@ a:hover {
 }
 .donut-center {
   position: absolute;
-  inset: 0;
+  /* Keep the label inside the ring's hole (radius 39 of 120), never over the ring itself. */
+  inset: 20%;
   display: grid;
   place-content: center;
   text-align: center;
+  line-height: 1.2;
 }
 .donut-center span:first-child {
   font-size: 0.8125rem;
