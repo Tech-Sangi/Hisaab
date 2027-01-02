@@ -158,14 +158,10 @@ function SiteNav({ signedIn }: { signedIn: boolean }) {
                 Sign in
               </Link>
               {trial.open ? (
-                <>
-                  <Link className="site-signin" to="/contact#demo" data-label="Book a demo">
-                    Book a demo
-                  </Link>
-                  <Link className="site-cta" to={TRIAL_PATH}>
-                    Start free trial
-                  </Link>
-                </>
+                // Demo requests stay on the Contact page; the header keeps one job: get people in.
+                <Link className="site-cta" to={TRIAL_PATH}>
+                  Start free trial
+                </Link>
               ) : (
                 <Link className="site-cta" to="/contact#demo">
                   Book a demo
@@ -334,9 +330,6 @@ export function Closing({ signedIn }: { signedIn: boolean }) {
                 </Link>
               )}
             </div>
-            <p className="site-close-signin">
-              Already have a workspace? <Link to="/login">Sign in</Link>
-            </p>
           </>
         )}
       </div>
