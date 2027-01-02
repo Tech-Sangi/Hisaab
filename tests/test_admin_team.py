@@ -44,7 +44,7 @@ def link_token(client, to):
 
 
 def accept(client, token, password=NEW_PASSWORD):
-    """The invitee's browser, not signed in: check the link, scan a key, enter a code and a password."""
+    """A new invitee's browser, not signed in: check the link, scan a key, enter a code, choose a password."""
     guest = TestClient(client.app)
     assert guest.post("/api/v1/admin-invite/check", json={"token": token}).status_code == 200
     setup = guest.post("/api/v1/admin-invite/authenticator", json={"token": token}).json()
@@ -117,29 +117,93 @@ def test_a_new_person_joins_with_their_own_sign_in_and_an_authenticator(lead):
     assert "owner@test.np" in inbox  # the inviter hears that they joined
 
 
-def test_someone_with_a_hisaab_account_proves_it_with_their_password(lead):
+def accept_as(browser, token, offset=0):
+    """An invitee who already has an account, in a browser of theirs."""
+    setup = browser.post("/api/v1/admin-invite/authenticator", json={"token": token}).json()
+    return browser.post(
+        "/api/v1/admin-invite/accept", json={"token": token, "code": current_code(setup["secret"], offset)}
+    )
+
+
+def test_someone_with_a_hisaab_account_accepts_from_their_own_signed_in_browser(lead):
+    """The invite link is never a second place to try an existing account's password: they sign in the
+    normal way (bot check, lockouts, or Google) and accept from that browser."""
     client = lead["client"]
     other_company(client, "shop@test.np", "Bhaktapur Hardware")
     assert invite(lead, "shop@test.np", "Ram Shrestha").status_code == 201
     token = link_token(client, "shop@test.np")
+
     guest = TestClient(client.app)
-    assert guest.post("/api/v1/admin-invite/check", json={"token": token}).json()["has_account"] is True
+    check = guest.post("/api/v1/admin-invite/check", json={"token": token}).json()
+    assert check["has_account"] is True and check["signed_in_as_invitee"] is False
+    # Not signed in: refused before any code or password is looked at, and nothing is counted against the link.
+    refused = accept_as(guest, token)
+    assert refused.status_code == 403 and "shop@test.np" in refused.json()["detail"]
+    # A password in the body changes nothing.
     secret = guest.post("/api/v1/admin-invite/authenticator", json={"token": token}).json()["secret"]
-    wrong = guest.post(
-        "/api/v1/admin-invite/accept",
-        json={"token": token, "code": current_code(secret), "password": "not-their-password"},
-    )
-    assert wrong.status_code == 422 and "password" in wrong.json()["detail"]
-    assert "team.invite_accept_failed" in actions(client)
-    right = guest.post(
-        "/api/v1/admin-invite/accept", json={"token": token, "code": current_code(secret, 1), "password": PASSWORD}
-    )
+    body = {"token": token, "code": current_code(secret), "password": PASSWORD}
+    assert guest.post("/api/v1/admin-invite/accept", json=body).status_code == 403
+    assert "team.invite_accept_failed" not in actions(client)
+
+    ram = sign_in(client, "shop@test.np", PASSWORD)
+    assert ram.post("/api/v1/admin-invite/check", json={"token": token}).json()["signed_in_as_invitee"] is True
+    right = accept_as(ram, token)
     assert right.status_code == 200, right.text
     assert right.json()["new_account"] is False
     with db_of(client)() as db:
         user = db.scalar(select(m.User).where(m.User.email == "shop@test.np"))
         assert db.get(m.PlatformAdmin, user.id).active
         assert user.role == "Owner"  # their company role is untouched
+    # Their open session is not let into the panel by accepting: it must pass the gate with the new key.
+    session = ram.get("/api/v1/admin/session").json()
+    assert session["verified"] is False and session["two_factor_required"]
+
+
+def test_another_account_or_a_phone_token_cannot_accept_for_an_existing_account(lead):
+    client = lead["client"]
+    other_company(client, "shop@test.np", "Bhaktapur Hardware")
+    other_company(client, "someone@test.np", "Pokhara Traders")
+    invite(lead, "shop@test.np", "Ram Shrestha")
+    token = link_token(client, "shop@test.np")
+
+    someone = sign_in(client, "someone@test.np", PASSWORD)
+    check = someone.post("/api/v1/admin-invite/check", json={"token": token}).json()
+    assert check["signed_in_as_someone_else"] is True and check["signed_in_as_invitee"] is False
+    assert accept_as(someone, token).status_code == 403
+    # The lead is signed in too, and is also the wrong person.
+    assert accept_as(lead["client"], token, 1).status_code == 403
+
+    phone = TestClient(client.app)
+    r = phone.post(
+        "/api/v1/auth/login",
+        json={"email": "shop@test.np", "password": PASSWORD},
+        headers={"X-Hisaab-Client": "mobile"},
+    )
+    bearer = {"Authorization": f"Bearer {r.json()['session_token']}"}
+    secret = phone.post("/api/v1/admin-invite/authenticator", json={"token": token}).json()["secret"]
+    body = {"token": token, "code": current_code(secret)}
+    assert phone.post("/api/v1/admin-invite/accept", json=body, headers=bearer).status_code == 403
+    with db_of(client)() as db:
+        assert db.scalar(select(m.PlatformAdminInvite.status)) == "pending"
+        assert db.scalar(select(func.count()).select_from(m.PlatformAdmin)) == 1
+
+
+def test_a_new_account_passes_the_same_bot_check_as_registering(lead):
+    from test_bot_protection import SECRET, solve
+
+    client = lead["client"]
+    invite(lead)
+    token = link_token(client, "asha@test.np")
+    client.app.state.challenge.update(enabled=True, secret=SECRET)
+    guest = TestClient(client.app)
+    secret = guest.post("/api/v1/admin-invite/authenticator", json={"token": token}).json()["secret"]
+    body = {"token": token, "code": current_code(secret), "password": NEW_PASSWORD}
+    assert guest.post("/api/v1/admin-invite/accept", json=body).status_code == 428
+    assert "team.invite_accept_failed" not in actions(client)  # no proof, no code checked
+    c = guest.get("/api/v1/auth/challenge").json()
+    proof = {"X-Hisaab-Proof": solve(c["challenge"], c["bits"])}
+    r = guest.post("/api/v1/admin-invite/accept", json=body, headers=proof)
+    assert r.status_code == 200, r.text
 
 
 def test_wrong_codes_stop_after_five_tries(lead):
@@ -311,15 +375,21 @@ def test_the_panel_does_not_depend_on_the_admins_own_company_plan(pair):
     assert r.status_code == 200, r.text
 
 
-def test_a_wrong_password_for_a_google_only_account_explains_what_to_do(lead):
+def test_a_google_only_account_accepts_after_signing_in_with_google(lead):
+    """No password is ever asked of an existing account here, so an account without one (Google only) is
+    not stuck: any sign-in session for that account works, however it was made."""
+    from api.security import new_session
+
     client = lead["client"]
     other_company(client, "shop@test.np", "Bhaktapur Hardware")
     invite(lead, "shop@test.np", "Ram Shrestha")
     token = link_token(client, "shop@test.np")
-    guest = TestClient(client.app)
-    secret = guest.post("/api/v1/admin-invite/authenticator", json={"token": token}).json()["secret"]
-    r = guest.post("/api/v1/admin-invite/accept", json={"token": token, "code": current_code(secret), "password": "x"})
-    assert r.status_code == 422 and "Forgot password" in r.json()["detail"]
+    with db_of(client).begin() as db:
+        user = db.scalar(select(m.User).where(m.User.email == "shop@test.np"))
+        user.password_hash = ""  # as an account made through Google has none
+        cookie = new_session(db, user, 1)
+    browser = TestClient(client.app, cookies={"hisaab_session": cookie})
+    assert accept_as(browser, token).status_code == 200
 
 
 # ---- Gaps closed in review: expiry, departed inviters, limits, races ------------------------------------------

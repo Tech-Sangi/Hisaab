@@ -1651,8 +1651,8 @@ function TeamChange({
         {dialog.kind === 'invite' ? (
           <>
             <p>
-              They get an email with a link that works once, for 72 hours. They choose their own password (or confirm
-              the one for their existing Hisaab account) and set up an authenticator before they can open the panel.
+              They get an email with a link that works once, for 72 hours. They set up an authenticator before they can
+              open the panel. Someone new chooses a password; someone with a Hisaab account signs in to it first.
             </p>
             <Field label="Full name" name="name" required minLength={2} maxLength={120} autoComplete="off" />
             <Field label="Email" name="email" type="email" required maxLength={254} autoComplete="off" />

@@ -31,9 +31,11 @@ From then on, the panel's **Admin team** tab does the rest, each step needing a 
 recovery code and a reason, and each recorded in the audit trail (`team.*`):
 
 - **Invite an admin.** The person gets a one-time link (`/admin-invite`, 72 hours). They set up an
-  authenticator, enter a code from it, and either confirm the password of their existing Hisaab account or
-  choose one for a new account (which gets its own empty workspace, as signing up does). The grant exists
-  only after that, and requires the authenticator from then on; they can't turn it off.
+  authenticator and enter a code from it. Someone with a Hisaab account must accept from a browser signed
+  in to that account through the normal sign-in (password with its bot check and lockouts, or Google); the
+  link never checks a password itself. Someone new chooses a password, behind the same bot check as
+  signing up, and gets their own empty workspace. The grant exists only after that, and requires the
+  authenticator from then on; they can't turn it off.
 - **Reset authenticator** for a lost phone: their codes stop working and the panel stays closed to them
   until they set up a new one.
 - **Remove** takes panel access away at once. Their own Hisaab sign-in is untouched.

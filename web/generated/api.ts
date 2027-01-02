@@ -2011,7 +2011,7 @@ export interface components {
             /** Code */
             code: string;
             /** Password */
-            password: string;
+            password?: string | null;
         };
         /** AccountDelete */
         AccountDelete: {

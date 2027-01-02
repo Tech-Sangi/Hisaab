@@ -9,8 +9,10 @@ Who can do what (all checked here, on the server):
 
 Onboarding: an invitation is emailed as a one-time link (only its SHA-256 is stored; the token travels
 in the URL fragment, as password reset links do). The invitee opens it without being signed in, sets
-up an authenticator and enters a code from it, and either confirms the password of their existing
-Hisaab account or chooses one for a new account. Only then does the grant exist, always with
+up an authenticator and enters a code from it. Someone who already has a Hisaab account accepts from a
+browser signed in to that account through the normal sign-in (password with its bot check and limits,
+or Google), so the link never becomes a second place to try that account's password. Someone new
+chooses a password and passes the same bot check as registering. Only then does the grant exist, always with
 require_two_factor, so nobody joins the team without an authenticator. The link expires in 72 hours.
 A new account gets its own empty workspace, the same as signing up, because every Hisaab sign-in
 belongs to a company.
@@ -33,8 +35,8 @@ from ..config import settings
 from ..deps import DB
 from ..admin import CompanyExists, create_company
 from ..schemas import Register
-from ..security import verify_password
-from ..session import client_ip, end_sessions, refuse_if_blocked
+from ..security import authenticated
+from ..session import client_ip, end_sessions, refuse_if_blocked, require_human
 from .billing import stamp
 from .platform import ADMIN, NOT_FOUND, admin_row, check_code, record
 
@@ -345,8 +347,21 @@ class Token(BaseModel):
 
 class Accept(Token):
     code: str = Field(min_length=6, max_length=7)
-    # An existing account's current password, or a new account's chosen one (12+ characters, checked below).
-    password: str = Field(min_length=1, max_length=128)
+    # Only for a new account (12+ characters, checked below). An existing account proves itself by being
+    # signed in, never with a password here.
+    password: str | None = Field(default=None, min_length=1, max_length=128)
+
+
+def browser_user(db, request: Request):
+    """The account this browser is signed in to, from the sign-in cookie only: a bearer token from the
+    mobile app is not accepted here (the panel and its invitations are browser-only)."""
+    token = request.cookies.get("hisaab_session")
+    if not token:
+        return None
+    try:
+        return authenticated(db, token)
+    except HTTPException:
+        return None
 
 
 def invalid_invite(request: Request):
@@ -401,8 +416,16 @@ def failed(db, request: Request, row, why: str):
 @join_router.post("/api/v1/admin-invite/check")
 def check_invite(data: Token, request: Request, db: DB):
     row = open_invite(db, request, data.token)
-    has_account = db.scalar(select(m.User.id).where(m.User.email == row.email)) is not None
-    return {"name": row.name, "email": row.email, "has_account": has_account, "expires_at": stamp(row.expires_at)}
+    account = db.scalar(select(m.User.id).where(m.User.email == row.email))
+    signed_in = browser_user(db, request)
+    return {
+        "name": row.name,
+        "email": row.email,
+        "has_account": account is not None,
+        "signed_in_as_invitee": bool(signed_in and signed_in.id == account),
+        "signed_in_as_someone_else": bool(signed_in and signed_in.id != account),
+        "expires_at": stamp(row.expires_at),
+    }
 
 
 @join_router.post("/api/v1/admin-invite/authenticator")
@@ -431,28 +454,29 @@ def accept_invite(data: Accept, request: Request, tasks: BackgroundTasks, db: DB
     refuse_if_blocked(request, ("invite_attempt", row.id), ("invite_attempt_day", row.id))
     if row.pending_secret is None:
         raise HTTPException(409, "Set up the authenticator first.")
+    user = db.scalar(select(m.User).where(m.User.email == row.email))
+    if user:
+        if not user.active:
+            raise invalid_invite(request)
+        # The account's own sign-in already did the password (or Google), bot check and lockouts. Nothing
+        # here checks its password, so the link can't be used to guess it.
+        signed_in = browser_user(db, request)
+        if signed_in is None or signed_in.id != user.id:
+            raise HTTPException(
+                403, f"Sign in to Hisaab as {row.email} in this browser first, then open the invitation again."
+            )
+        if admin_row(db, user):
+            raise HTTPException(409, f"{row.email} is already on the admin team.")
+    else:
+        # Creating an account: the same bot check as registering.
+        require_human(request, client_ip(request))
+        if not data.password or len(data.password) < 12:
+            raise HTTPException(422, "Choose a password of at least 12 characters.")
     secret = billing.decrypt("totp", row.pending_secret).decode()
     step = totp.matching_step(secret, data.code, 0)
     if step is None:
         failed(db, request, row, "code")
         raise HTTPException(422, "That code didn't match. Enter the 6-digit code your authenticator shows now.")
-    user = db.scalar(select(m.User).where(m.User.email == row.email))
-    if user:
-        refuse_if_blocked(request, ("account", user.email))
-        if not user.active:
-            raise invalid_invite(request)
-        if not verify_password(data.password, user.password_hash):
-            request.app.state.limits["account"].fail(user.email)
-            failed(db, request, row, "password")
-            raise HTTPException(
-                422,
-                f"That isn't the password for {row.email}. Use the one you sign in to Hisaab with. If you only "
-                "sign in with Google, set a password first with Forgot password on the sign-in page.",
-            )
-        if admin_row(db, user):
-            raise HTTPException(409, f"{row.email} is already on the admin team.")
-    elif len(data.password) < 12:
-        raise HTTPException(422, "Choose a password of at least 12 characters.")
     # Claim the invitation before creating anything: of two simultaneous acceptances only one changes the
     # row, and the other stops here instead of racing to create the same account. Any failure below rolls
     # the claim back with everything else.
@@ -480,7 +504,7 @@ def accept_invite(data: Accept, request: Request, tasks: BackgroundTasks, db: DB
         except (CompanyExists, IntegrityError):
             # Someone signed up with this address a moment ago: nothing is kept; the link works again.
             raise HTTPException(
-                409, "An account with this email was just created. Reopen the link and enter its password."
+                409, "An account with this email was just created. Sign in to it, then open the invitation again."
             ) from None
     db.execute(
         update(m.PlatformAdminInvite)

@@ -1,21 +1,32 @@
-/* Accepting an invitation to the Hisaab admin team, from the emailed link, before the person is signed
-   in. Three steps on one card: check the link, add a key to an authenticator app, then enter a code
-   from it with a password. The server creates the admin grant only after the last step, and keeps it
+/* Accepting an invitation to the Hisaab admin team, from the emailed link. Three steps on one card:
+   check the link, add a key to an authenticator app, then enter a code from it. Someone new also
+   chooses a password (with the same invisible bot check as signing up). Someone who already has an
+   account accepts while signed in to it through the normal sign-in, so this page never asks for an
+   existing password. The server creates the admin grant only after the last step, and keeps it
    requiring the authenticator. Its own chunk, like the panel. English only, like the panel. */
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ApiError, send } from '../api';
+import { humanCheckHeaders, prepareHumanCheck } from '../humancheck';
+import { dropInvite, holdInvite, pendingInvite } from './invite-token';
 import { Button, ErrorNotice, Field } from '../components';
 import { AuthLayout, PasswordField, useHeadingFocus } from '../shell/auth';
 import './admin.css';
 
-type Invitation = { name: string; email: string; has_account: boolean; expires_at: string };
+type Invitation = {
+  name: string;
+  email: string;
+  has_account: boolean;
+  signed_in_as_invitee: boolean;
+  signed_in_as_someone_else: boolean;
+  expires_at: string;
+};
 type Key = { secret: string; uri: string };
 
 export default function AdminInvite() {
   const navigate = useNavigate();
-  const [token] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('token') ?? '');
+  const [token] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('token') ?? pendingInvite());
   useEffect(() => {
     document.title = 'Join the Hisaab admin team';
     // Keep the token out of the address bar and history once it is read.
@@ -35,11 +46,43 @@ export default function AdminInvite() {
     mutationFn: () => send<Key>('/admin-invite/authenticator', { token }),
     onSuccess: setKey,
   });
+  const newAccount = check.data ? !check.data.has_account : false;
+  useEffect(() => {
+    if (newAccount) prepareHumanCheck(); // solve the bot check while they set up the app
+  }, [newAccount]);
   const accept = useMutation({
-    mutationFn: (body: { code: string; password: string }) =>
-      send<{ recovery_codes: string[] }>('/admin-invite/accept', { token, ...body }),
-    onSuccess: out => setCodes(out.recovery_codes),
+    mutationFn: async (body: { code: string; password?: string }) => {
+      type Out = { recovery_codes: string[] };
+      const path = '/admin-invite/accept';
+      if (!newAccount) return send<Out>(path, { token, ...body });
+      // A new account gets the same invisible bot check as signing up, with one retry if its proof expired.
+      try {
+        return await send<Out>(path, { token, ...body }, await humanCheckHeaders());
+      } catch (failure) {
+        if (failure instanceof ApiError && failure.status === 428)
+          return send<Out>(path, { token, ...body }, await humanCheckHeaders());
+        throw failure;
+      }
+    },
+    onSuccess: out => {
+      dropInvite();
+      setCodes(out.recovery_codes);
+    },
   });
+  const signOut = useMutation({
+    mutationFn: () => send('/auth/logout'),
+    onSuccess: () => {
+      holdInvite(token);
+      window.location.assign('/login'); // a fresh start, with nothing of the other account cached
+    },
+  });
+  const signInFirst = () => {
+    holdInvite(token);
+    navigate('/login', { replace: true });
+  };
+  useEffect(() => {
+    if (token.length < 20 || check.isError) dropInvite();
+  }, [token, check.isError]);
   const step =
     token.length < 20 || check.isError
       ? 'invalid'
@@ -54,7 +97,8 @@ export default function AdminInvite() {
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
-    accept.mutate({ code: String(form.get('code')), password: String(form.get('password')) });
+    const code = String(form.get('code'));
+    accept.mutate(newAccount ? { code, password: String(form.get('password')) } : { code });
   };
   const title = (text: string) => (
     <h2 id="signin-title" ref={heading} tabIndex={-1}>
@@ -102,13 +146,55 @@ export default function AdminInvite() {
             </li>
           ))}
         </ul>
-        <p>
-          Then sign in as <strong>{invitation.email}</strong> and go to /admin. The panel asks for a code from your
-          authenticator every 12 hours.
+        {newAccount ? (
+          <>
+            <p>
+              Then sign in as <strong>{invitation.email}</strong> and go to /admin. The panel asks for a code from your
+              authenticator every 12 hours.
+            </p>
+            <Link className="button" to="/login" replace>
+              I have saved them, sign in
+            </Link>
+          </>
+        ) : (
+          <>
+            <p>The panel asks for a code from your authenticator when you open it, and again every 12 hours.</p>
+            <a className="button" href="/admin">
+              I have saved them, open the panel
+            </a>
+          </>
+        )}
+      </AuthLayout>
+    );
+  if (step === 'welcome' && invitation.has_account && !invitation.signed_in_as_invitee)
+    return (
+      <AuthLayout>
+        {title('Join the admin team')}
+        <p className="signin-lede">
+          {invitation.name}, you’re invited to the Hisaab admin panel as <strong>{invitation.email}</strong>, which
+          already has a Hisaab account.
         </p>
-        <Link className="button" to="/login" replace>
-          I have saved them, sign in
-        </Link>
+        {invitation.signed_in_as_someone_else ? (
+          <>
+            <p>
+              This browser is signed in to a different account. Sign out, sign in as {invitation.email}, and you’ll come
+              back here to finish.
+            </p>
+            <ErrorNotice error={signOut.error} />
+            <Button type="button" busy={signOut.isPending} onClick={() => signOut.mutate()}>
+              Sign out and continue
+            </Button>
+          </>
+        ) : (
+          <>
+            <p>
+              Sign in to it first, with your password or Google, the way you always do. You’ll come back here to finish.
+            </p>
+            <Button type="button" onClick={signInFirst}>
+              Sign in as {invitation.email}
+            </Button>
+          </>
+        )}
       </AuthLayout>
     );
   if (step === 'welcome')
@@ -147,14 +233,7 @@ export default function AdminInvite() {
           minLength={6}
           maxLength={7}
         />
-        {invitation.has_account ? (
-          <PasswordField
-            id="invite-password"
-            label="Your Hisaab password"
-            autoComplete="current-password"
-            hint="You already have a Hisaab account. Enter its password to confirm it’s you. If you only sign in with Google, set a password first with Forgot password on the sign-in page, then come back to this link."
-          />
-        ) : (
+        {newAccount && (
           <PasswordField
             id="invite-password"
             label="Choose a password"

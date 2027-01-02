@@ -13,6 +13,7 @@ import './site.css';
 import './landing.css';
 import { pages } from './shell/routes';
 import { ResetPassword, SignIn, Welcome } from './shell/auth';
+import { pendingInvite } from './admin/invite-token';
 import { Shell } from './shell/Shell';
 import { client } from './shell/queryClient';
 
@@ -130,6 +131,8 @@ function App() {
       </div>
     );
   }
+  // Someone who opened an admin invitation and was sent to sign in first goes back to finish it.
+  if ((path === '/login' || path === '/') && pendingInvite()) return <Navigate to="/admin-invite" replace />;
   if (path === '/login') return <Navigate to="/" replace />;
   if (path === '/admin' || path.startsWith('/admin/'))
     return (

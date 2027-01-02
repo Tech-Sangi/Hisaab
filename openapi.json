@@ -4776,9 +4776,16 @@
             "title": "Code"
           },
           "password": {
-            "type": "string",
-            "maxLength": 128,
-            "minLength": 1,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Password"
           }
         },
@@ -4786,8 +4793,7 @@
         "type": "object",
         "required": [
           "token",
-          "code",
-          "password"
+          "code"
         ],
         "title": "Accept"
       },
