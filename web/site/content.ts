@@ -197,9 +197,9 @@ export const PLANS: Plan[] = [
       'Sales, purchases, stock and payments',
       'All reports, CSV export and PDF bills',
       'English and Nepali, BS dates',
-      'Nightly encrypted backups, test-restored',
+      'Hourly encrypted backups, test-restored',
     ],
-    cta: 'Request Basic',
+    cta: 'Ask about Basic',
   },
   {
     id: 'pro',
@@ -214,7 +214,7 @@ export const PLANS: Plan[] = [
       'CSV imports for products, contacts and opening balances',
       'Insights on collections, reorders and margins',
     ],
-    cta: 'Request Pro',
+    cta: 'Ask about Pro',
   },
   {
     id: 'enterprise',
@@ -269,7 +269,7 @@ export const FAQ: [string, string][] = [
   ],
   [
     'How is my data kept safe?',
-    'Each company’s records are kept apart from every other company’s. Connections are encrypted, passwords are stored as one-way hashes, and the database is backed up every night into encrypted copies that are test-restored.',
+    'Each company’s records are kept apart from every other company’s. Connections are encrypted, passwords are stored as one-way hashes, and the database is backed up every hour into encrypted copies that are test-restored and kept in a second region.',
   ],
   [
     'Can I bring in my existing records?',
@@ -281,7 +281,7 @@ export const FAQ: [string, string][] = [
   ],
   [
     'How do I get a Hisaab workspace?',
-    'Workspaces are set up by the Tech Sangi team. Choose a plan on the pricing page and contact Tech Sangi through techsangi.com.np.',
+    'Start a free trial from this website: enter your business name, your name, your email and a password, then type the 6-digit code we email you. Your workspace opens at once with 30 days of every Pro feature. Choose a plan and pay by QR from inside Hisaab whenever you are ready.',
   ],
 ];
 
@@ -340,9 +340,9 @@ export const PAGES: PageMeta[] = [
   {
     path: '/contact',
     name: 'Contact',
-    title: 'Contact and book a demo · Hisaab',
+    title: 'Contact Tech Sangi · Hisaab',
     description:
-      'Book a demo of Hisaab, ask which plan suits your shop, or get help with your account. Hisaab is built and supported in Nepal by Tech Sangi.',
+      'Ask which plan suits your shop, how to bring in your records, or get help with your account. Hisaab is built and supported in Nepal by Tech Sangi.',
     priority: 0.6,
   },
   {
@@ -358,7 +358,7 @@ export const PAGES: PageMeta[] = [
     name: 'Security',
     title: 'Security and backups · Hisaab',
     description:
-      'How Hisaab protects your books: company isolation, roles, records that cannot be altered, encrypted nightly backups and secure sign-in.',
+      'How Hisaab protects your books: company isolation, roles, records that cannot be altered, encrypted hourly backups and secure sign-in.',
     priority: 0.5,
   },
   {

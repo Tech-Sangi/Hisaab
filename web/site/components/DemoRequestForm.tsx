@@ -1,5 +1,5 @@
 /*
- * "Book a demo" form on the contact page. It posts to /api/v1/demo-requests, which emails Tech Sangi;
+ * "Send us a message" form on the contact page. It posts to /api/v1/demo-requests (the name is historical), which emails Tech Sangi;
  * nothing is stored. Validation runs on blur and on submit, every field keeps what was typed when the
  * request fails, and the plan can be preselected with ?plan=Basic or ?plan=Pro from the pricing cards.
  */
@@ -180,11 +180,10 @@ export function DemoRequestForm() {
     return (
       <div className="cf-sent" role="status">
         <h3 ref={done} tabIndex={-1}>
-          Request sent
+          Message sent
         </h3>
         <p>
-          Thanks, {sent.name.split(' ')[0]}. Tech Sangi will contact you at {sent.email || sent.phone} to arrange a demo
-          for {sent.business}.
+          Thanks, {sent.name.split(' ')[0]}. Tech Sangi will reply to {sent.email || sent.phone} about {sent.business}.
         </p>
         <button
           type="button"
@@ -196,7 +195,7 @@ export function DemoRequestForm() {
             setSubmitted(false);
           }}
         >
-          Send another request
+          Send another message
         </button>
       </div>
     );
@@ -298,9 +297,9 @@ export function DemoRequestForm() {
       <div className="cf-actions">
         <button type="submit" className="site-button primary" disabled={busy} aria-busy={busy}>
           {busy && <LoaderCircle size={18} className="spin" aria-hidden="true" />}
-          {busy ? 'Sending request' : 'Request a demo'}
+          {busy ? 'Sending message' : 'Send message'}
         </button>
-        <small>Your details go only to Tech Sangi, to arrange the demo.</small>
+        <small>Your details go only to Tech Sangi, to answer you.</small>
       </div>
     </form>
   );

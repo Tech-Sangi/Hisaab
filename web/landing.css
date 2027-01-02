@@ -1945,6 +1945,30 @@ i.ag-3 {
   color: var(--stage-muted);
   max-width: 34em;
 }
+/* What signing up involves, as three short lines ruled like a ledger page, numbered in the accent. */
+.cta-steps {
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: cta-step;
+  max-width: 34em;
+}
+.cta-steps li {
+  counter-increment: cta-step;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid #ffffff22;
+  color: var(--stage-ink);
+  line-height: 1.5;
+}
+.cta-steps li::before {
+  content: counter(cta-step);
+  font-weight: 700;
+  color: var(--lime);
+  font-variant-numeric: tabular-nums;
+}
 .cta-actions {
   display: grid;
   gap: 12px;

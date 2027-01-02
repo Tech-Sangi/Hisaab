@@ -24,10 +24,18 @@ export function PricingTeaser({ signedIn }: PricingTeaserProps) {
         </p>
         <div className="pricing-teaser__cards">
           {PLANS.map(plan => (
-            <article key={plan.id} className="pricing-card">
-              <h3 className="pricing-card__name">{plan.name}</h3>
+            <article
+              key={plan.id}
+              className={`pricing-card${plan.id === 'pro' ? ' pricing-card--featured' : ''}`}
+              aria-labelledby={`teaser-${plan.id}`}
+            >
+              {/* Same pick as the pricing page: most shops that outgrow one counter have staff. */}
+              {plan.id === 'pro' && <p className="pricing-card__flag">For shops with staff</p>}
+              <h3 id={`teaser-${plan.id}`} className="pricing-card__name">
+                {plan.name}
+              </h3>
               <div className="pricing-card__price">
-                <span className="pricing-card__currency">NPR</span>
+                {plan.monthly !== null && <span className="pricing-card__currency">NPR</span>}
                 {plan.monthly !== null ? plan.monthly.toLocaleString('en-IN') : 'Custom'}
                 <span className="pricing-card__period">{plan.monthly !== null ? '/month' : ''}</span>
               </div>
@@ -37,13 +45,13 @@ export function PricingTeaser({ signedIn }: PricingTeaserProps) {
                 ))}
               </ul>
               <Link
-                className="site-button pricing-card__cta"
+                className={`site-button pricing-card__cta${plan.id === 'pro' ? ' primary' : ''}`}
                 to={
                   signedIn
                     ? '/'
                     : tryFree && plan.monthly !== null
                       ? TRIAL_PATH
-                      : `/contact?plan=${encodeURIComponent(plan.name)}#demo`
+                      : `/contact?plan=${encodeURIComponent(plan.name)}#message`
                 }
               >
                 {signedIn ? 'Open dashboard' : tryFree && plan.monthly !== null ? 'Start free trial' : plan.cta}

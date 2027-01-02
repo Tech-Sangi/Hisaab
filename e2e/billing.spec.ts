@@ -106,6 +106,12 @@ async function payByKeyboard(page: Page, plan: 'basic' | 'pro') {
   await expect(page.getByRole('img', { name: /QR code/ })).toBeVisible();
   await axe(page, 'checkout, pay');
   const paid = page.getByRole('button', { name: 'I have paid' });
+  // On a desktop the steps and "I have paid" sit beside the QR, in view without scrolling (they used to sit under
+  // it, with the right half of the panel empty).
+  const qr = (await page.getByRole('img', { name: /QR code/ }).boundingBox())!;
+  const button = (await paid.boundingBox())!;
+  expect(button.x).toBeGreaterThan(qr.x + qr.width);
+  expect(button.y + button.height).toBeLessThan(page.viewportSize()!.height);
   for (let i = 0; i < 40 && !(await paid.evaluate(el => el === document.activeElement)); i++)
     await page.keyboard.press('Tab');
   await expect(paid).toBeFocused();
@@ -143,6 +149,19 @@ test.beforeAll(async ({ browser }) => {
 
 test.afterAll(async () => {
   await page.context().close();
+});
+
+test('while another plan is being paid for, no QR is shown until that payment is cancelled', async () => {
+  await page.goto('/billing/checkout?plan=basic&period=month');
+  await expect(page.getByRole('img', { name: /QR code/ })).toBeVisible();
+  await page.goto('/billing/checkout?plan=pro&period=month');
+  await expect(page.getByText(/You already have a Basic payment in progress/)).toBeVisible();
+  // No amount or reference exists for Pro yet, so nothing invites a payment.
+  await expect(page.getByRole('img', { name: /QR code/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'I have paid' })).toHaveCount(0);
+  await page.getByRole('button', { name: /cancel it/ }).click();
+  await expect(page.getByRole('img', { name: /QR code/ })).toBeVisible();
+  await expect(page.getByText('NPR 3,500').first()).toBeVisible();
 });
 
 test('an Owner pays by QR and an admin approves it by keyboard', async () => {

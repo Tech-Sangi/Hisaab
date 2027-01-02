@@ -158,17 +158,12 @@ function SiteNav({ signedIn }: { signedIn: boolean }) {
                 Sign in
               </Link>
               {trial.open ? (
-                <>
-                  <Link className="site-signin" to="/contact#demo" data-label="Book a demo">
-                    Book a demo
-                  </Link>
-                  <Link className="site-cta" to={TRIAL_PATH}>
-                    Start free trial
-                  </Link>
-                </>
+                <Link className="site-cta" to={TRIAL_PATH}>
+                  Start free trial
+                </Link>
               ) : (
-                <Link className="site-cta" to="/contact#demo">
-                  Book a demo
+                <Link className="site-cta" to="/contact">
+                  Contact us
                 </Link>
               )}
             </>
