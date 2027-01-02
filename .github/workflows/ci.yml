@@ -58,7 +58,7 @@ jobs:
       matrix: { shard: [1, 2, 3, 4] }
     # Playwright's own image: Chromium and every library it needs are already inside, matching @playwright/test.
     container:
-      image: mcr.microsoft.com/playwright:v1.66.0-noble
+      image: mcr.microsoft.com/playwright:v1.66.1-noble
       options: --ipc=host
     services:
       postgres:
@@ -103,7 +103,7 @@ jobs:
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 20
     container:
-      image: mcr.microsoft.com/playwright:v1.66.0-noble
+      image: mcr.microsoft.com/playwright:v1.66.1-noble
       options: --ipc=host
     services:
       postgres:
