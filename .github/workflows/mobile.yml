@@ -8,11 +8,13 @@ name: Mobile app
 on:
   push:
     branches: [main]
-    paths: ['mobile/**', 'web/vat.ts', 'web/generated/api.ts', 'api/**', 'scripts/e2e_mobile_api.py', '.github/workflows/mobile.yml']
+    paths: ['mobile/**', 'web/vat.ts', 'web/generated/api.ts', 'api/**', 'scripts/e2e_mobile_api.py', 'requirements.lock.txt', '.github/workflows/mobile.yml']
   pull_request:
-    paths: ['mobile/**', 'web/vat.ts', 'web/generated/api.ts', 'api/**', 'scripts/e2e_mobile_api.py', '.github/workflows/mobile.yml']
+    paths: ['mobile/**', 'web/vat.ts', 'web/generated/api.ts', 'api/**', 'scripts/e2e_mobile_api.py', 'requirements.lock.txt', '.github/workflows/mobile.yml']
+  workflow_dispatch:   # any branch, always with a fresh APK build
+# Runs on main and by hand get a group of their own (the run id), so a quick run of merges never drops one.
 concurrency:
-  group: mobile-${{ github.event.pull_request.number || github.ref }}
+  group: mobile-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -31,6 +33,16 @@ jobs:
             echo "::error::mobile/ now imports: $found. Add any new file to the paths and the APK key in mobile.yml."
             exit 1
           fi
+          # Only those two stay out of the key's blind spots: the API types must stay type-only (erased from the
+          # bundle) and web/vat.ts must import nothing, or the APK key in the e2e job misses what they pull in.
+          if grep -rn "web/generated/api" src | grep -vE "^[^:]+:[0-9]+:[[:space:]]*import type "; then
+            echo "::error::web/generated/api is imported as a value above; keep it 'import type' or add it to the APK key."
+            exit 1
+          fi
+          if grep -nE "^[[:space:]]*(import|export)[[:space:]].*from|require\(" ../web/vat.ts; then
+            echo "::error::web/vat.ts now imports other files; add them to the paths and the APK key in mobile.yml."
+            exit 1
+          fi
       - run: npm ci
       - run: npx tsc --noEmit
       - run: npm run lint
@@ -46,6 +58,8 @@ jobs:
   # The key covers everything that goes into the APK: the app's files (not its flows, docs, tests or store
   # listing), web/vat.ts, and this workflow (the build env, the cleartext patch). Pushes to main always
   # build, so main keeps proving a release build still works, and refresh the cache for pull requests.
+  # Left out on purpose: the runner image's Android SDK, the Node/Java patch level and Maven downloads. A reused
+  # APK can be a few days older in toolchain than a fresh one; main's own runs catch a toolchain break.
   e2e:
     needs: check
     runs-on: ubuntu-24.04
@@ -59,7 +73,7 @@ jobs:
       - name: Work out the APK's cache key
         id: apk-key
         run: >-
-          echo "key=mobile-apk-v1-${{ hashFiles('mobile/**', '!mobile/.maestro/**', '!mobile/docs/**',
+          echo "key=mobile-apk-v1-${{ runner.os }}-${{ hashFiles('mobile/**', '!mobile/.maestro/**', '!mobile/docs/**',
           '!mobile/tests/**', '!mobile/store/**', '!mobile/**/*.md', 'web/vat.ts', '.github/workflows/mobile.yml') }}"
           >> "$GITHUB_OUTPUT"
       - name: Reuse the APK if this app was built before

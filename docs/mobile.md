@@ -49,6 +49,8 @@ npx eas-cli@latest update --channel preview --message "What changed"
   a new build, not an update.
 - Send updates only from code that passed the Mobile app CI, and send to `preview` first. An update skips
   store review, so a broken one reaches every phone on that channel.
+  The Mobile app CI runs on pull requests and on main; for a branch with no pull request, run it by hand
+  (Actions > Mobile app > Run workflow), which always builds a fresh APK.
 - Undo a bad update with `npx eas-cli@latest update:rollback`.
 - Don't set `EXPO_PUBLIC_API_URL` in your shell when you publish: it would be baked into the update and
   override the channel's server.
