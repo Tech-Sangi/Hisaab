@@ -138,8 +138,14 @@ def grant_superadmin(db, email, note="", reset=False, two_factor=True):
     admin.recovery_hashes = [totp.recovery_hash(c) for c in codes]
     admin.last_totp_step = 0
     admin.active = True
-    # Any session that already passed the old code must enter a new one.
-    db.execute(m.AuthSession.__table__.update().where(m.AuthSession.user_id == user.id).values(admin_verified_at=None))
+    if reset:
+        # A reset is for a lost phone: sign them out everywhere, so a stolen session can't set up the new one.
+        db.execute(m.AuthSession.__table__.delete().where(m.AuthSession.user_id == user.id))
+    else:
+        # Any session that already passed the old code must enter a new one.
+        db.execute(
+            m.AuthSession.__table__.update().where(m.AuthSession.user_id == user.id).values(admin_verified_at=None)
+        )
     db.add(
         m.PlatformAudit(
             admin_id=user.id,

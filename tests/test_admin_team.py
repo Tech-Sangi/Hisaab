@@ -253,6 +253,10 @@ def test_a_reset_authenticator_must_be_set_up_again_before_anything_else(pair):
         json={"reason": "Lost her phone", "code": fresh(pair)},
     )
     assert r.status_code == 200, r.text
+    # Every session of hers ended: a stolen cookie can't set up the new authenticator.
+    assert asha.get("/api/v1/me").status_code == 401
+    assert asha.post("/api/v1/admin/two-factor/new").status_code == 404
+    asha = sign_in(client, "asha@test.np", NEW_PASSWORD)  # she signs in again with her password
     session = asha.get("/api/v1/admin/session").json()
     assert session["verified"] is False and session["must_set_up_two_factor"] is True
     assert asha.get("/api/v1/admin/overview").status_code == 403
@@ -474,14 +478,14 @@ def test_two_admins_removing_each_other_at_once_leave_one_on_the_team(pair):
     me = client.get("/api/v1/me").json()["id"]
     results = in_parallel(
         lambda: (
-            own(client).post(
-                f"/api/v1/admin/team/{pair['asha_id']}/remove", json={"reason": "Race check", "code": fresh(pair)}
-            ).status_code
+            own(client)
+            .post(f"/api/v1/admin/team/{pair['asha_id']}/remove", json={"reason": "Race check", "code": fresh(pair)})
+            .status_code
         ),
         lambda: (
-            own(asha).post(
-                f"/api/v1/admin/team/{me}/remove", json={"reason": "Race check", "code": pair["asha_codes"][2]}
-            ).status_code
+            own(asha)
+            .post(f"/api/v1/admin/team/{me}/remove", json={"reason": "Race check", "code": pair["asha_codes"][2]})
+            .status_code
         ),
     )
     assert sorted(results) == [200, 404], results
@@ -517,3 +521,37 @@ def test_the_same_person_invited_three_times_at_once_gets_one_link(lead):
         ]
     )
     assert sorted(results) == [201, 409, 409], results
+
+
+def test_a_refused_invitation_does_not_spend_the_code(lead):
+    client = lead["client"]
+    code = fresh(lead)
+    body = {"email": "owner@test.np", "name": "Owner", "reason": "Already on the team", "code": code}
+    assert client.post("/api/v1/admin/team/invites", json=body).status_code == 409
+    r = client.post("/api/v1/admin/team/invites", json={**body, "email": "asha@test.np", "name": "Asha Gurung"})
+    assert r.status_code == 201, r.text  # the same recovery code still works once
+
+
+def test_cancelling_and_expiring_never_overwrite_an_accepted_invitation(pair):
+    """What a removal or listing racing with an acceptance would do: the accepted status must stand."""
+    from api.routes.admin_team import cancel_invites_from, expire_invites
+
+    client = pair["client"]
+    with db_of(client).begin() as db:
+        row = db.scalar(select(m.PlatformAdminInvite))
+        assert row.status == "accepted"
+        row.expires_at = billing.now() - timedelta(minutes=1)
+        lead_id = row.invited_by
+    with db_of(client).begin() as db:
+        assert cancel_invites_from(db, lead_id) == []
+        expire_invites(db)
+    with db_of(client)() as db:
+        assert db.scalar(select(m.PlatformAdminInvite.status)) == "accepted"
+
+
+def test_a_command_line_reset_signs_the_admin_out_everywhere(client):
+    make_admin(client)
+    assert client.get("/api/v1/me").status_code == 200
+    with db_of(client).begin() as db:
+        grant_superadmin(db, "owner@test.np", reset=True, two_factor=False)
+    assert client.get("/api/v1/me").status_code == 401

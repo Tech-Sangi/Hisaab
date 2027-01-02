@@ -34,7 +34,7 @@ from ..deps import DB
 from ..admin import CompanyExists, create_company
 from ..schemas import Register
 from ..security import verify_password
-from ..session import client_ip, refuse_if_blocked
+from ..session import client_ip, end_sessions, refuse_if_blocked
 from .billing import stamp
 from .platform import ADMIN, NOT_FOUND, admin_row, check_code, record
 
@@ -104,22 +104,32 @@ def expire_invites(db, email=None):
     query = select(m.PlatformAdminInvite).where(m.PlatformAdminInvite.status == "pending")
     if email:
         query = query.where(m.PlatformAdminInvite.email == email)
-    for row in db.scalars(query).all():
-        if invite_state(row) == "expired":
-            row.status, row.finished_at, row.pending_secret = "expired", billing.now(), None
-    db.flush()
+    lapsed = [row.id for row in db.scalars(query).all() if invite_state(row) == "expired"]
+    if lapsed:
+        # Conditional on still being pending: an acceptance committing at the same moment keeps its status.
+        db.execute(
+            update(m.PlatformAdminInvite)
+            .where(m.PlatformAdminInvite.id.in_(lapsed), m.PlatformAdminInvite.status == "pending")
+            .values(status="expired", finished_at=billing.now(), pending_secret=None)
+            .execution_options(synchronize_session=False)
+        )
+        db.expire_all()
 
 
 def cancel_invites_from(db, admin_id):
     """An admin who loses access can't leave invitations behind that still work."""
-    rows = db.scalars(
-        select(m.PlatformAdminInvite).where(
-            m.PlatformAdminInvite.invited_by == admin_id, m.PlatformAdminInvite.status == "pending"
+    # One conditional UPDATE: an invitation accepted in the meantime is left as accepted (and accepting one
+    # locks the inviter's row first, so it waits for this removal and then finds the inviter gone).
+    pending = (m.PlatformAdminInvite.invited_by == admin_id) & (m.PlatformAdminInvite.status == "pending")
+    ids = list(db.scalars(select(m.PlatformAdminInvite.id).where(pending).with_for_update()).all())
+    if ids:
+        db.execute(
+            update(m.PlatformAdminInvite)
+            .where(pending, m.PlatformAdminInvite.id.in_(ids))
+            .values(status="cancelled", finished_at=billing.now(), pending_secret=None)
+            .execution_options(synchronize_session=False)
         )
-    ).all()
-    for row in rows:
-        row.status, row.finished_at, row.pending_secret = "cancelled", billing.now(), None
-    return [r.id for r in rows]
+    return ids
 
 
 def invite_out(row, names) -> dict:
@@ -180,7 +190,6 @@ def team(request: Request, db: DB, admin=ADMIN):
 
 @router.post("/api/v1/admin/team/invites", status_code=201)
 def invite(data: Invite, request: Request, tasks: BackgroundTasks, db: DB, admin=MANAGER):
-    check_code(db, request, admin, data.code)
     billing._subkey("totp")  # 503 now, not when the invitee is scanning, if the server has no key
     user = db.scalar(select(m.User).where(m.User.email == data.email))
     if user and admin_row(db, user):
@@ -195,6 +204,8 @@ def invite(data: Invite, request: Request, tasks: BackgroundTasks, db: DB, admin
         )
     ):
         raise HTTPException(409, waiting)
+    # Checked last, so a refusal above doesn't roll back (and so hand back) a spent code.
+    check_code(db, request, admin, data.code)
     token = secrets.token_urlsafe(32)
     row = m.PlatformAdminInvite(
         token_hash=token_hash(token),
@@ -307,7 +318,9 @@ def reset_two_factor(user_id: str, data: Confirmed, request: Request, tasks: Bac
     check_code(db, request, admin, data.code)
     row.totp_secret, row.recovery_hashes, row.last_totp_step = None, [], 0
     row.require_two_factor = True
-    close_sessions(db, user_id)
+    # Sign them out everywhere: whoever holds one of their sessions (a stolen cookie) must not be able to set
+    # up the new authenticator. They sign in again with their password, then set it up.
+    end_sessions(db, user_id)
     request.app.state.limits["totp"].clear(user_id)
     request.app.state.limits["totp_day"].clear(user_id)
     record(
@@ -344,7 +357,17 @@ def invalid_invite(request: Request):
 def open_invite(db, request: Request, token: str, lock=False):
     refuse_if_blocked(request, ("invite_token", client_ip(request)))
     query = select(m.PlatformAdminInvite).where(m.PlatformAdminInvite.token_hash == token_hash(token))
-    row = db.scalar(query.with_for_update() if lock else query)
+    row = db.scalar(query)
+    if row is not None and lock:
+        # Same lock order as removing an admin (admin rows, then invitations): hold the inviter's row
+        # shared, so a removal in progress finishes first and this then sees the inviter gone.
+        db.scalar(
+            select(m.PlatformAdmin)
+            .where(m.PlatformAdmin.user_id == row.invited_by)
+            .with_for_update(read=True)
+            .execution_options(populate_existing=True)
+        )
+        row = db.scalar(query.with_for_update().execution_options(populate_existing=True))
     if row is not None and row.status == "pending" and invite_state(row) == "expired":
         row.status, row.finished_at, row.pending_secret = "expired", billing.now(), None
         db.commit()  # drop the lapsed key even though this request fails
