@@ -23,6 +23,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -166,23 +167,64 @@ def migrate(database_url):
     run(sys.executable, "-m", "alembic", "upgrade", "head", env={**os.environ, "DATABASE_URL": database_url})
 
 
+def package(region, stack, artifacts, tries=3):
+    """Upload the Lambda package and write the packaged template. The upload has failed once for no lasting reason
+    ("Unable to upload artifact", during the 2027-01-01 domain move) and worked when run again, so it is retried."""
+    for attempt in range(1, tries + 1):
+        try:
+            return run(
+                "aws",
+                "cloudformation",
+                "package",
+                "--template-file",
+                str(TEMPLATE),
+                "--s3-bucket",
+                artifacts,
+                "--s3-prefix",
+                stack,
+                "--output-template-file",
+                str(PACKAGED),
+                "--region",
+                region,
+                capture=True,
+            )
+        except SystemExit:
+            if attempt == tries:
+                raise
+            print(f"Upload failed; trying again ({attempt + 1}/{tries}).")
+            time.sleep(10 * attempt)
+
+
+def clear_failed_first_deploy(region, stack):
+    """A stack whose very first create failed sits in ROLLBACK_COMPLETE: it holds nothing and can only be deleted,
+    and every later deploy fails until it is. Any other state (a live stack, even after a failed update) is left
+    alone."""
+    try:
+        status = aws(region, "cloudformation", "describe-stacks", "--stack-name", stack)["Stacks"][0]["StackStatus"]
+    except SystemExit:
+        return  # not created yet
+    if status == "ROLLBACK_COMPLETE":
+        print(f"{stack} is left over from a failed first deploy (ROLLBACK_COMPLETE, nothing in it); deleting it.")
+        aws(region, "cloudformation", "delete-stack", "--stack-name", stack)
+        aws(region, "cloudformation", "wait", "stack-delete-complete", "--stack-name", stack)
+
+
+def prune_packages(region, stack, artifacts):
+    """Delete the Lambda packages of earlier deploys (about 40 MB each, which added up to 2.7 GB). Only the ones the
+    stack now runs are kept: a later failed update rolls back to exactly those."""
+    keep = set(re.findall(rf"{re.escape(stack)}/[0-9a-f]{{32}}", PACKAGED.read_text()))
+    if not keep:
+        return  # couldn't tell what is in use, so delete nothing
+    listing = aws(region, "s3api", "list-objects-v2", "--bucket", artifacts, "--prefix", f"{stack}/")
+    old = [o["Key"] for o in listing.get("Contents", []) if o["Key"].split(".")[0] not in keep]
+    for key in old:
+        aws(region, "s3api", "delete-object", "--bucket", artifacts, "--key", key)
+    if old:
+        print(f"Removed {len(old)} old Lambda package(s).")
+
+
 def deploy(region, env_name, stack, artifacts, params, overrides, plan):
-    run(
-        "aws",
-        "cloudformation",
-        "package",
-        "--template-file",
-        str(TEMPLATE),
-        "--s3-bucket",
-        artifacts,
-        "--s3-prefix",
-        stack,
-        "--output-template-file",
-        str(PACKAGED),
-        "--region",
-        region,
-        capture=True,
-    )
+    package(region, stack, artifacts)
     args = [
         "cloudformation",
         "deploy",
@@ -358,6 +400,8 @@ def main(argv=None):
     overrides = list(args.set)
     given = {o.split("=", 1)[0] for o in overrides}
     overrides += [s for s in STACK_SETTINGS.get(args.env, []) if s.split("=", 1)[0] not in given]
+    if not args.plan:
+        clear_failed_first_deploy(args.region, stack)
     current = stack_outputs(args.region, stack)
     if current and not any(o.startswith("AppUrl=") for o in overrides):
         overrides.append(f"AppUrl={current['SiteUrl']}")  # links in emails point at the site
@@ -367,6 +411,7 @@ def main(argv=None):
         out = deploy(args.region, args.env, stack, artifacts, params, overrides + [f"AppUrl={out['SiteUrl']}"], False)
     if out:
         upload_site(args.region, out)
+        prune_packages(args.region, stack, artifacts)
         print(f"\nDeployed {stack}: {out['SiteUrl']}")
 
 
