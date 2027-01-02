@@ -339,10 +339,10 @@ def test_register_options_report_trial(client):
     assert r.status_code == 200
     body = r.json()
     assert body["registration_enabled"] is True
-    assert body["trial_days"] == 30
+    assert body["trial_days"] == 14
 
 
-def test_new_signup_starts_a_30_day_trial(client):
+def test_new_signup_starts_a_14_day_trial(client):
     guest = TestClient(client.app)
     r = register(guest, {"company": "Trial Co", "name": "Trial Owner", "email": "trial@test.np", "password": PASSWORD})
     assert r.status_code == 201, r.text
@@ -351,7 +351,7 @@ def test_new_signup_starts_a_30_day_trial(client):
     from datetime import datetime
 
     days = (datetime.fromisoformat(plan["ends_at"]) - datetime.fromisoformat(plan["starts_at"])).days
-    assert days == 30
+    assert days == 14
 
 
 # ---------------------------------------------------------------- billing and plans

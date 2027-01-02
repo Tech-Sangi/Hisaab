@@ -4,8 +4,17 @@ import { expect, test, type Page } from '@playwright/test';
 test('signed-out visitors see the landing page and can reach sign-in', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Write the bill. Hisaab keeps the books.');
-  // Sign-up is open: every ask leads to the free trial, and nothing offers a demo instead.
-  await expect(page.getByRole('link', { name: /Start (your )?30-day free trial/ }).first()).toBeVisible();
+  // Where sign-up is open every ask leads to the free trial, with the server's own trial length; where it is
+  // closed (CI, a private copy) the header asks visitors to contact us. Nothing offers a demo either way.
+  const options = await (await page.request.get('/api/v1/auth/options')).json();
+  const trial = page.getByRole('link', { name: new RegExp(`Start (your )?${options.trial_days}-day free trial`) });
+  if (options.trial_signup) {
+    expect(options.trial_days).toBe(14);
+    await expect(trial.first()).toBeVisible();
+  } else {
+    await expect(page.getByRole('banner').getByRole('link', { name: 'Contact us' })).toBeVisible();
+    await expect(trial).toHaveCount(0);
+  }
   await expect(page.getByText(/book a demo/i)).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Enter it once. Everything it touches updates.' })).toBeVisible();
   await page.getByRole('link', { name: 'Sign in', exact: true }).first().click();

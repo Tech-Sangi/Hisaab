@@ -281,7 +281,7 @@ export const FAQ: [string, string][] = [
   ],
   [
     'How do I get a Hisaab workspace?',
-    'Start a free trial from this website: enter your business name, your name, your email and a password, then type the 6-digit code we email you. Your workspace opens at once with 30 days of every Pro feature. Choose a plan and pay by QR from inside Hisaab whenever you are ready.',
+    'Start a free trial from this website: enter your business name, your name, your email and a password, then type the 6-digit code we email you. Your workspace opens at once with 14 days of every Pro feature. Choose a plan and pay by QR from inside Hisaab whenever you are ready.',
   ],
 ];
 

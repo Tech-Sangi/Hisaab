@@ -7,13 +7,13 @@ import { api, type AuthOptions } from '../../api';
 
 export type Trial = { open: boolean; days: number };
 
-const OPEN: Trial = { open: true, days: 30 };
+const OPEN: Trial = { open: true, days: 14 }; // keep in step with billing_trial_days in api/config.py
 let asked: Promise<Trial> | null = null;
 let known: Trial | null = null;
 
 function ask() {
   asked ??= api<AuthOptions>('/auth/options')
-    .then(o => (known = { open: o.trial_signup === true, days: o.trial_days ?? 30 }))
+    .then(o => (known = { open: o.trial_signup === true, days: o.trial_days ?? OPEN.days }))
     .catch(() => OPEN); // the sign-in page says so itself if sign-up turns out to be closed
   return asked;
 }
