@@ -4,7 +4,7 @@
  * All demonstration figures are fictional and come from components/demo.ts.
  */
 import { Link } from 'react-router-dom';
-import { FAQ, PLANS } from './content';
+import { FAQ } from './content';
 import { Page, usePageMeta } from './layout';
 import { faqId } from './company';
 import { HeroDashboard } from './components/HeroDashboard';
@@ -20,9 +20,6 @@ import { TRIAL_PATH, useTrial } from './hooks/useTrial';
 
 /* The questions a first-time visitor asks before starting a trial; the rest live on /faq. */
 const LANDING_FAQ = [0, 3, 4, 5, 9, 11].map(i => FAQ[i]);
-
-/* The cheapest plan, for the "after the trial" line under the hero button. */
-const FROM_NPR = Math.min(...PLANS.flatMap(p => (p.monthly === null ? [] : [p.monthly])));
 
 export function Landing({ signedIn }: { signedIn: boolean }) {
   usePageMeta('/');
@@ -66,18 +63,6 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
                 </Link>
               )}
             </div>
-            {!signedIn && trial.open && (
-              <p className="hero-trial">
-                Every Pro feature free for {trial.days} days, with no payment or card to start. Then plans from NPR{' '}
-                {FROM_NPR.toLocaleString('en-IN')} a month, paid by QR. If you don’t choose one, your books stay
-                readable.
-              </p>
-            )}
-            {!signedIn && (
-              <p className="hero-signin">
-                Already use Hisaab? <Link to="/login">Sign in</Link>
-              </p>
-            )}
           </div>
           <HeroDashboard />
         </div>

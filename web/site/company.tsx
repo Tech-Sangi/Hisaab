@@ -268,9 +268,6 @@ export function Contact({ signedIn }: { signedIn: boolean }) {
                     Start free trial
                   </Link>
                 </p>
-                <p className="site-fineprint">
-                  Not sure which plan? <Link to="/pricing">Compare plans</Link>.
-                </p>
               </section>
             )}
             <section aria-labelledby="help-title">

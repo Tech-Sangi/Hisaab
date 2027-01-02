@@ -158,6 +158,7 @@ function SiteNav({ signedIn }: { signedIn: boolean }) {
                 Sign in
               </Link>
               {trial.open ? (
+                // The header keeps one job: get people in. Questions go through the Contact page.
                 <Link className="site-cta" to={TRIAL_PATH}>
                   Start free trial
                 </Link>
@@ -329,9 +330,6 @@ export function Closing({ signedIn }: { signedIn: boolean }) {
                 </Link>
               )}
             </div>
-            <p className="site-close-signin">
-              Already have a workspace? <Link to="/login">Sign in</Link>
-            </p>
           </>
         )}
       </div>

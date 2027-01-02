@@ -106,21 +106,6 @@
   flex-wrap: wrap;
   gap: 12px;
 }
-.hero-trial {
-  margin: 14px 0 0;
-  max-width: 34em;
-  font-size: 15px;
-  line-height: 1.5;
-  color: var(--color-muted);
-}
-.hero-trial + .hero-signin {
-  margin-top: 6px;
-}
-.hero-signin {
-  margin: 18px 0 0;
-  font-size: 15px;
-  color: var(--color-muted);
-}
 
 /* ---------- hero dashboard ---------- */
 .hd {
@@ -2795,7 +2780,6 @@ i.ag-3 {
 .site .ind-copy > a,
 .site .ft-more,
 .site .pricing-teaser__link,
-.site .hero-signin a,
 .site .fx-rail a,
 .site .site-crumbs a,
 .site .ledger-page__control,
@@ -2804,9 +2788,6 @@ i.ag-3 {
   min-height: 44px;
   display: inline-flex;
   align-items: center;
-}
-.site .hero-signin a {
-  vertical-align: middle;
 }
 /* "Yearly" and its "2 months free" note are separate pieces of the button; keep a space between them. */
 .site .site-billing button {

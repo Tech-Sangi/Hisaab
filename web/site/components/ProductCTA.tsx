@@ -13,7 +13,7 @@ export function ProductCTA({ signedIn }: { signedIn: boolean }) {
           <h2 id="cta-heading">Close this month on paper. Open the next one in Hisaab.</h2>
           {trial.open ? (
             <>
-              <p>Your workspace is ready in about three minutes. This is all it takes:</p>
+              <p>Setting up takes a few minutes. This is all it takes:</p>
               {/* The real sign-up, in order: it is a sequence, so it is numbered. */}
               <ol className="cta-steps">
                 <li>Enter your business name, your name, your email and a password.</li>
@@ -46,9 +46,6 @@ export function ProductCTA({ signedIn }: { signedIn: boolean }) {
               <Link className="site-button" to="/pricing">
                 See plans and pricing
               </Link>
-              <p>
-                Already have a workspace? <Link to="/login">Sign in</Link>
-              </p>
             </>
           )}
         </div>
