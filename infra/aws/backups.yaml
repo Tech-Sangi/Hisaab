@@ -1,0 +1,99 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  Off-site copies of Hisaab's database backups. backup.yml dumps the live database every hour, encrypts it,
+  checks it by restoring it, and puts it here. Deploy by hand as stack hisaab-backups in ap-south-1, away from
+  the database (us-east-1), so one region's outage can't take both. See "Backups" in docs/aws.md.
+
+  The bucket uses S3 Object Lock in compliance mode: nobody, not even the account's root user or a leaked
+  deploy key, can delete or overwrite a backup until its lock ends. Its name is outside hisaab-*, so the
+  deploy policy (account.yaml, s3:* on hisaab-*) doesn't reach it either.
+
+Parameters:
+  SubjectPrefix:
+    Type: String
+    Default: repo:Tech-Sangi@180042941/Hisaab@1469065443
+    Description: The repository's OIDC subject prefix; the same value as the hisaab-github-deploy stack's.
+  LockDays:
+    Type: Number
+    Default: 14
+    Description: Days each backup can't be deleted or changed by anyone. Compliance mode can't be shortened later.
+
+Resources:
+  BackupBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub techsangi-hisaab-backups-${AWS::AccountId}
+      ObjectLockEnabled: true
+      ObjectLockConfiguration:
+        ObjectLockEnabled: Enabled
+        Rule:
+          DefaultRetention: {Mode: COMPLIANCE, Days: !Ref LockDays}
+      VersioningConfiguration: {Status: Enabled}   # Object Lock needs it
+      OwnershipControls:
+        Rules: [{ObjectOwnership: BucketOwnerEnforced}]
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:   # the files are already encrypted with BACKUP_ENCRYPTION_KEY; this is a second layer
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      # A backup is about 0.5 MB, so keeping all of this costs cents a month.
+      LifecycleConfiguration:
+        Rules:
+          - {Id: hourly, Status: Enabled, Prefix: hourly/, ExpirationInDays: 15, NoncurrentVersionExpiration: {NoncurrentDays: 1}}
+          - {Id: nightly, Status: Enabled, Prefix: nightly/, ExpirationInDays: 400, NoncurrentVersionExpiration: {NoncurrentDays: 1}}
+          - {Id: predeploy, Status: Enabled, Prefix: predeploy/, ExpirationInDays: 90, NoncurrentVersionExpiration: {NoncurrentDays: 1}}
+          - {Id: manual, Status: Enabled, Prefix: manual/, ExpirationInDays: 90, NoncurrentVersionExpiration: {NoncurrentDays: 1}}
+          - {Id: leftovers, Status: Enabled, AbortIncompleteMultipartUpload: {DaysAfterInitiation: 1},
+             ExpiredObjectDeleteMarker: true}
+
+  BackupBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref BackupBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: TlsOnly
+            Effect: Deny
+            Principal: '*'
+            Action: s3:*
+            Resource: [!GetAtt BackupBucket.Arn, !Sub '${BackupBucket.Arn}/*']
+            Condition: {Bool: {aws:SecureTransport: 'false'}}
+
+  # Taken by backup.yml on main (scheduled runs, and the backup before each production deploy). It can only add
+  # files: it can't read, list or delete them.
+  BackupRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: hisaab-backup-writer
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub ${SubjectPrefix}:ref:refs/heads/main
+      Policies:
+        - PolicyName: put-backups
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub '${BackupBucket.Arn}/*'
+
+Outputs:
+  BucketName:
+    Value: !Ref BackupBucket
+  RoleArn:
+    Value: !GetAtt BackupRole.Arn

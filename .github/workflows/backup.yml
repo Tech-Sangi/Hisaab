@@ -1,4 +1,11 @@
-# Nightly encrypted backup of the live database, followed by a restore drill.
+# Hourly encrypted backup of the live database, each one checked by a restore drill.
+#
+# Every backup goes to S3 (infra/aws/backups.yaml, ap-south-1), where Object Lock stops anyone deleting it
+# for 14 days. Kept: hourly ones 15 days, the nightly one 400 days, the one before each production deploy
+# 90 days. The nightly and pre-deploy ones are also kept here as workflow artifacts for 30 days, a second
+# copy with another provider. So at most about an hour of entries can be lost, and only if the database
+# itself were lost. S3 needs the repository variables BACKUP_ROLE_ARN and BACKUP_BUCKET (the stack's
+# outputs); without them the backup still runs and is kept only as an artifact.
 #
 # Needs two repository secrets (Settings > Secrets and variables > Actions):
 #   PRODUCTION_DATABASE_URL  Supabase's "Session pooler" connection string (port 5432). The
@@ -11,11 +18,11 @@
 # Without both secrets the job says so and stops without failing.
 #
 # The backup is restored into a throwaway PostgreSQL server on the runner and checked: checksum,
-# record counts, balanced books and stock against the ledger. Only then is it kept, as an encrypted
-# workflow artifact for 30 days. The repository is private, but the artifact stays encrypted so a
-# leaked download or a wrongly added collaborator still can't read it.
+# record counts, balanced books and stock against the ledger. The repository is public: backups stay
+# encrypted, so a downloaded artifact can't be read without the key. A failed run opens an issue
+# labelled "backup-failed"; the next good run closes it.
 #
-# The same run measures database space (scripts/db_usage.py): total size against the plan's limit,
+# The nightly run also measures database space (scripts/db_usage.py): total size against the plan's limit,
 # size and growth per company, and when the 70% warning level will be reached. The report goes in
 # the run summary, the numbers are kept 90 days as an artifact for trends, and an issue labelled
 # "database-space" opens at 70% and closes itself once usage is back under. Set the repository
@@ -23,15 +30,20 @@
 name: Back up the live database
 on:
   schedule:
-    - cron: '15 20 * * *'  # 02:00 Nepal time
+    - cron: '15 20 * * *'  # 02:00 Nepal time: the nightly backup, kept 400 days
+    - cron: '5 * * * *'    # every hour
   workflow_dispatch:
   workflow_call:  # deploy-production.yml backs up before every production deploy
+    inputs:
+      kind: { type: string, default: predeploy }
 permissions:
   contents: read
-  issues: write  # the database-space warning issue
-concurrency: { group: production-backup, cancel-in-progress: false }
+  id-token: write  # to put the backup in S3 (OpenID Connect; no AWS keys in GitHub)
+  issues: write    # the database-space and backup-failed issues
 jobs:
   backup:
+    # Kinds don't cancel each other: a pending pre-deploy backup must never be dropped for an hourly one.
+    concurrency: { group: "production-backup-${{ inputs.kind || github.event.schedule || 'manual' }}", cancel-in-progress: false }
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}  # see ci.yml
     timeout-minutes: 30
     services:
@@ -48,6 +60,7 @@ jobs:
     env:
       HAS_SECRETS: ${{ secrets.PRODUCTION_DATABASE_URL != '' && secrets.BACKUP_ENCRYPTION_KEY != '' }}
       BACKUP_PG_TOOLS: local
+      KIND: ${{ inputs.kind || (github.event.schedule == '5 * * * *' && 'hourly') || (github.event_name == 'schedule' && 'nightly') || 'manual' }}
     steps:
       - if: env.HAS_SECRETS != 'true'
         run: echo "::notice::Backups are not set up yet. Add PRODUCTION_DATABASE_URL and BACKUP_ENCRYPTION_KEY as repository secrets."
@@ -77,13 +90,13 @@ jobs:
           echo "Backed up $(stat -c %s "backups/$name") encrypted bytes."
       - name: Measure database space
         id: usage
-        if: env.HAS_SECRETS == 'true'
+        if: env.HAS_SECRETS == 'true' && env.KIND != 'hourly'
         continue-on-error: true  # a failed measurement must not stop the restore drill
         env:
           DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
           DB_SIZE_LIMIT_MB: ${{ vars.DB_SIZE_LIMIT_MB || '500' }}
         run: python scripts/db_usage.py --json db-usage.json >> "$GITHUB_STEP_SUMMARY"
-      - if: env.HAS_SECRETS == 'true'
+      - if: env.HAS_SECRETS == 'true' && env.KIND != 'hourly'
         uses: actions/upload-artifact@v7
         with:
           name: db-usage-${{ github.run_id }}
@@ -110,6 +123,21 @@ jobs:
           elif [ "$WARN" != "true" ] && [ -n "$open_issue" ]; then
             gh issue close "$open_issue" --repo "$REPO" --comment "Back under the warning level (${USED}%) on $(date -u '+%Y-%m-%d')."
           fi
+      - if: env.HAS_SECRETS == 'true' && vars.BACKUP_ROLE_ARN != ''
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.BACKUP_ROLE_ARN }}
+          aws-region: ap-south-1
+          role-session-name: hisaab-backup-${{ github.run_id }}
+      # Stored before the drill, so even a backup that fails it is kept for a closer look.
+      - name: Put it in S3, locked against deletion
+        if: env.HAS_SECRETS == 'true' && vars.BACKUP_ROLE_ARN != ''
+        env:
+          BUCKET: ${{ vars.BACKUP_BUCKET }}
+        run: |
+          key="$KIND/$(date -u +%Y/%m/%d)/$(basename "$BACKUP_FILE")"
+          aws s3 cp "$BACKUP_FILE" "s3://$BUCKET/$key" --checksum-algorithm SHA256 --no-progress
+          echo "Stored s3://$BUCKET/$key"
       - name: Restore it into a throwaway server and check it
         if: env.HAS_SECRETS == 'true'
         env:
@@ -118,10 +146,28 @@ jobs:
         run: |
           python scripts/backup.py verify-restore "$BACKUP_FILE" --database hisaab_restore_nightly > /dev/null
           echo "Restore drill passed: checksum, record counts, balanced books and stock all match."
-      - if: env.HAS_SECRETS == 'true'
+      - if: env.HAS_SECRETS == 'true' && (env.KIND != 'hourly' || vars.BACKUP_ROLE_ARN == '')
         uses: actions/upload-artifact@v7
         with:
           name: hisaab-backup-${{ github.run_id }}
           path: ${{ env.BACKUP_FILE }}
           retention-days: 30
           if-no-files-found: error
+      - name: Open or close the backup-failed issue
+        if: always() && env.HAS_SECRETS == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          FAILED: ${{ job.status != 'success' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create backup-failed --repo "$REPO" --color B60205 --description "A database backup failed" 2>/dev/null || true
+          open_issue=$(gh issue list --repo "$REPO" --label backup-failed --state open --json number --jq '.[0].number // empty')
+          if [ "$FAILED" = "true" ] && [ -z "$open_issue" ]; then
+            gh issue create --repo "$REPO" --label backup-failed --title "Database backup failed ($KIND)" \
+              --body "The $KIND backup failed: $RUN_URL. Until a backup succeeds, new entries exist only in the live database. Check the run's log, fix the cause and run Actions > Back up the live database. This issue closes itself after the next good backup."
+          elif [ "$FAILED" = "true" ]; then
+            gh issue comment "$open_issue" --repo "$REPO" --body "Failed again ($KIND): $RUN_URL"
+          elif [ -n "$open_issue" ]; then
+            gh issue close "$open_issue" --repo "$REPO" --comment "Backups work again: $RUN_URL"
+          fi

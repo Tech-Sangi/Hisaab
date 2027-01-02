@@ -209,7 +209,7 @@ until the last step, so there is no downtime for staging beyond the app update.
 | 10 | Remove the old account's copy | Empty the old site bucket, delete `hisaab-staging`, `hisaab-github-deploy` and `hisaab-account`, and delete the old `/hisaab/*` parameters |
 
 The database isn't on AWS, so a move between AWS accounts doesn't touch it. To move the database too,
-restore the newest nightly backup (`.github/workflows/backup.yml`) into the new database before step 5, and
+restore the newest backup ("Backups" below) into the new database before step 5, and
 put the new connection strings in step 5.
 
 Outside AWS, and not part of a move: Cloudflare DNS (step 4), Supabase, Expo (EAS builds and updates), Sentry
@@ -222,7 +222,52 @@ and the GitHub repository settings.
   certificate and adds the alias to CloudFront. The first deploy waits until the certificate's DNS check record
   (a CNAME shown in the stack events and in ACM) is added at Cloudflare. Then point `hisaab` at the stack's
   `CloudFrontDomain` output, as a CNAME with the proxy off ("DNS only").
-- Deploys come from Tech-Sangi/Hisaab main only, started by hand: **Actions > Deploy production > Run workflow**
-  (`.github/workflows/deploy-production.yml`). It backs up the live database and checks the restore first.
+- **Every merge to Tech-Sangi/Hisaab main goes live by itself**: pull request with green CI → merge → *Deploy
+  staging* (deploy, health and page checks) → *Deploy production* (`.github/workflows/deploy-production.yml`),
+  which deploys the exact commit staging checked. It backs up the live database and checks the restore first;
+  a failed backup, staging deploy or check stops it, and a failed deploy leaves the old version live. It never
+  deploys a commit older than the live one. Changes to docs only (`**.md`, `docs/**`) deploy nothing.
+  To deploy by hand anyway: **Actions > Deploy production > Run workflow**.
+- The deploy clears up after itself: a stack left empty by a failed first create (`ROLLBACK_COMPLETE`) is
+  deleted, a failed package upload is retried, and Lambda packages older than the running one are removed from
+  the deploy bucket.
 - By hand from a computer (same order, no backup): `$env:HISAAB_CONFIRM_PRODUCTION="yes"; python scripts/aws_deploy.py --env production`
 - Reset emails go through SES as `no-reply@techsangi.com.np`.
+
+## Backups
+
+All of Hisaab's data, payment screenshots included, is in the database; the site bucket only holds the built
+site, which any deploy rebuilds. `.github/workflows/backup.yml` dumps the live database **every hour** and before
+every production deploy, encrypts it (`BACKUP_ENCRYPTION_KEY`), restores it into a throwaway server and checks
+it (record counts, balanced books, stock). A failed backup opens an issue labelled `backup-failed`.
+
+| Copy | Where | Kept |
+|---|---|---|
+| Hourly | S3 `techsangi-hisaab-backups-<account>` in ap-south-1, `hourly/` | 15 days |
+| Nightly (02:00 Nepal time) | same bucket, `nightly/`, and a GitHub workflow artifact | 400 days (artifact 30) |
+| Before each production deploy | same bucket, `predeploy/`, and an artifact | 90 days (artifact 30) |
+
+The bucket (`infra/aws/backups.yaml`, stack `hisaab-backups`, deployed by hand) is in another region from the
+database and uses Object Lock in compliance mode: no one can delete or change a backup for 14 days, not even
+the root user. GitHub writes through the role `hisaab-backup-writer`, which can only add files. Repository
+variables `BACKUP_ROLE_ARN` and `BACKUP_BUCKET` hold the stack's outputs.
+
+```powershell
+aws cloudformation deploy --region ap-south-1 --stack-name hisaab-backups --template-file infra/aws/backups.yaml --capabilities CAPABILITY_NAMED_IAM
+```
+
+**Restore**: download a file (`aws s3 cp s3://<bucket>/hourly/<date>/<file> .`, as an admin), then on a
+PostgreSQL server you can create databases on, run it with `BACKUP_PG_TOOLS=local`, `DATABASE_URL` pointing at
+that server and `ENCRYPTION_KEY` set to the backup key:
+`python scripts/backup.py verify-restore <file> --database hisaab_restore_<date>`. It restores into that new
+database (never over an existing one) and checks it the same way the workflow does; then point
+`/hisaab/production/DATABASE_URL` and `MIGRATION_DATABASE_URL` at it and redeploy. See also
+`docs/operations.md`.
+
+**What can still be lost**: entries made after the last hourly backup, if the Supabase database itself were
+lost. Supabase Free keeps no backups of its own. Point-in-time recovery (Supabase Pro plus its PITR add-on)
+would bring that to minutes, at a monthly cost.
+
+**Keep offline, in a password manager**: `BACKUP_ENCRYPTION_KEY` (without it no backup opens) and
+`BILLING_SECRET_KEY` from `/hisaab/production/` (without it the payment screenshots in a restored database
+can't be read).
