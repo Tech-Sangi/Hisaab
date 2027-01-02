@@ -1,10 +1,21 @@
 name: Mobile app
 # Runs only when the app (or the API it talks to) changes. The website's checks stay in ci.yml.
+# The app also bundles web/vat.ts and type-checks against web/generated/api.ts (see mobile/metro.config.js),
+# so those two files count as the app's too; the check job fails if the app starts importing any other web/ file.
+# - pull requests are checked once, not again for the branch push behind them (as in ci.yml); main is still
+#   checked after each merge that touches these paths;
+# - a newer push to the same pull request cancels the run it makes out of date.
 on:
   push:
-    paths: ['mobile/**', 'api/**', 'scripts/e2e_mobile_api.py', '.github/workflows/mobile.yml']
+    branches: [main]
+    paths: ['mobile/**', 'web/vat.ts', 'web/generated/api.ts', 'api/**', 'scripts/e2e_mobile_api.py', 'requirements.lock.txt', '.github/workflows/mobile.yml']
   pull_request:
-    paths: ['mobile/**', 'api/**', 'scripts/e2e_mobile_api.py', '.github/workflows/mobile.yml']
+    paths: ['mobile/**', 'web/vat.ts', 'web/generated/api.ts', 'api/**', 'scripts/e2e_mobile_api.py', 'requirements.lock.txt', '.github/workflows/mobile.yml']
+  workflow_dispatch:   # any branch, always with a fresh APK build
+# Runs on main and by hand get a group of their own (the run id), so a quick run of merges never drops one.
+concurrency:
+  group: mobile-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
@@ -14,6 +25,24 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: '24', cache: npm, cache-dependency-path: mobile/package-lock.json }
+      - name: The app uses no web/ file beyond the two this workflow watches and keys its APK on
+        run: |
+          found=$(grep -rhoE "['\"](\.\./)+web/[^'\"]+['\"]" src app.json metro.config.js 2>/dev/null \
+            | sed -E "s#^['\"](\.\./)+##; s#['\"]\$##; s#\.(ts|tsx|js)\$##" | sort -u | tr '\n' ' ')
+          if [ "$found" != "web/generated/api web/vat " ]; then
+            echo "::error::mobile/ now imports: $found. Add any new file to the paths and the APK key in mobile.yml."
+            exit 1
+          fi
+          # Only those two stay out of the key's blind spots: the API types must stay type-only (erased from the
+          # bundle) and web/vat.ts must import nothing, or the APK key in the e2e job misses what they pull in.
+          if grep -rn "web/generated/api" src | grep -vE "^[^:]+:[0-9]+:[[:space:]]*import type "; then
+            echo "::error::web/generated/api is imported as a value above; keep it 'import type' or add it to the APK key."
+            exit 1
+          fi
+          if grep -nE "^[[:space:]]*(import|export)[[:space:]].*from|require\(" ../web/vat.ts; then
+            echo "::error::web/vat.ts now imports other files; add them to the paths and the APK key in mobile.yml."
+            exit 1
+          fi
       - run: npm ci
       - run: npx tsc --noEmit
       - run: npm run lint
@@ -21,7 +50,16 @@ jobs:
       - run: npx expo-doctor
 
   # Builds a release APK and taps through sign-in, a cash sale and an offline sale on an emulator
-  # (mobile/.maestro). Slow (about 25 minutes), so it waits for the quick checks to pass first.
+  # (mobile/.maestro) against this change's API. Slow (about 16 minutes, 8-10 of them the APK build), so it
+  # waits for the quick checks to pass first.
+  #
+  # A pull request that leaves the app alone (an API-only change, say) gets the same APK main last built, so it
+  # reuses it from the cache instead of building it again, and still runs every flow against its own API.
+  # The key covers everything that goes into the APK: the app's files (not its flows, docs, tests or store
+  # listing), web/vat.ts, and this workflow (the build env, the cleartext patch). Pushes to main always
+  # build, so main keeps proving a release build still works, and refresh the cache for pull requests.
+  # Left out on purpose: the runner image's Android SDK, the Node/Java patch level and Maven downloads. A reused
+  # APK can be a few days older in toolchain than a fresh one; main's own runs catch a toolchain break.
   e2e:
     needs: check
     runs-on: ubuntu-24.04
@@ -31,11 +69,26 @@ jobs:
       EXPO_PUBLIC_API_URL: http://10.0.2.2:8765   # the emulator's name for this runner
     steps:
       - uses: actions/checkout@v7
+      # Worked out before npm ci and prebuild add node_modules/ and android/ under mobile/.
+      - name: Work out the APK's cache key
+        id: apk-key
+        run: >-
+          echo "key=mobile-apk-v1-${{ runner.os }}-${{ hashFiles('mobile/**', '!mobile/.maestro/**', '!mobile/docs/**',
+          '!mobile/tests/**', '!mobile/store/**', '!mobile/**/*.md', 'web/vat.ts', '.github/workflows/mobile.yml') }}"
+          >> "$GITHUB_OUTPUT"
+      - name: Reuse the APK if this app was built before
+        id: apk
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@v6
+        with:
+          path: mobile/android/app/build/outputs/apk/release/app-release.apk
+          key: ${{ steps.apk-key.outputs.key }}
       - uses: actions/setup-python@v7
         with: { python-version: '3.11' }
-      - uses: actions/setup-node@v7
+      - if: steps.apk.outputs.cache-hit != 'true'
+        uses: actions/setup-node@v7
         with: { node-version: '24', cache: npm, cache-dependency-path: mobile/package-lock.json }
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@v6   # Maestro needs Java too, so this stays when the APK is reused
         with: { distribution: temurin, java-version: '17' }
       - run: pip install -r requirements.lock.txt
       - name: Make a one-run password for the test counter user
@@ -46,7 +99,8 @@ jobs:
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:8765/api/v1/health > /dev/null && break; sleep 2; done
           curl -sf http://127.0.0.1:8765/api/v1/health
       # Gradle's downloads (plugins, Maven artifacts) kept between runs, keyed on the app's dependencies.
-      - uses: actions/cache@v6
+      - if: steps.apk.outputs.cache-hit != 'true'
+        uses: actions/cache@v6
         with:
           path: |
             ~/.gradle/caches
@@ -54,6 +108,7 @@ jobs:
           key: gradle-${{ runner.os }}-${{ hashFiles('mobile/package-lock.json') }}
           restore-keys: gradle-${{ runner.os }}-
       - name: Build the release APK
+        if: steps.apk.outputs.cache-hit != 'true'
         working-directory: mobile
         run: |
           npm ci
@@ -68,6 +123,14 @@ jobs:
             [ "$attempt" = 3 ] && exit 1
             echo "Gradle attempt $attempt failed; retrying in 30 s"; sleep 30
           done
+      # Saved straight after the build, so a flow that fails (often the API's fault) doesn't throw the build away.
+      # On main an APK with the same key may already be cached; the save then just warns.
+      - name: Keep the APK for runs that don't change the app
+        if: steps.apk.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: mobile/android/app/build/outputs/apk/release/app-release.apk
+          key: ${{ steps.apk-key.outputs.key }}
       - name: Install Maestro
         run: curl -fsSL "https://get.maestro.mobile.dev" | bash
       - name: Enable KVM for the emulator
