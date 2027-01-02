@@ -262,9 +262,6 @@ export function Contact({ signedIn }: { signedIn: boolean }) {
                 <li>We walk you through Hisaab using bills like the ones you write every day.</li>
                 <li>If it suits you, we set up your workspace and your first Owner account.</li>
               </ol>
-              <p className="site-fineprint">
-                Not sure which plan? <Link to="/pricing">Compare plans</Link>.
-              </p>
             </section>
             <section aria-labelledby="help-title">
               <h2 id="help-title">Help with your account</h2>

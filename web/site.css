@@ -1349,14 +1349,6 @@ html.site-menu-open {
 .site-billing button {
   min-height: 44px;
 }
-.site-close-signin {
-  margin: 22px 0 0 !important;
-  color: var(--color-on-deep-muted);
-}
-.site-close-signin a {
-  color: var(--color-on-deep) !important;
-  font-weight: 650;
-}
 
 /* Links inside running text are underlined, so they are not told apart by colour alone. */
 .site :is(p, dd, .site-prose li, .guide-steps li) a:not(.site-button) {
