@@ -155,3 +155,48 @@ def payment_rejected(name: str, company: str, reference: str, reason: str) -> Em
         f"your books has changed.\n{sign_in_link()}\n\nHisaab",
         "Open Hisaab",
     )
+
+
+# ---- The Tech Sangi admin team (api/routes/admin_team.py) ----------------------------------------------------
+
+
+def admin_invite(name: str, inviter: str, link: str, hours: int) -> Email:
+    return Email(
+        "You're invited to the Hisaab admin team",
+        f"Hello {name},\n\n{inviter} invited you to the Hisaab admin panel, where the Tech Sangi team checks "
+        "payments and manages companies' plans.\n\n"
+        f"Accept here. The link works once, for {hours} hours:\n{link}\n\n"
+        "You'll set up an authenticator app on your phone (Google or Microsoft Authenticator, Aegis, 1Password) "
+        "before you can open the panel. If you weren't expecting this, ignore this email; nothing changes "
+        "unless the link is used.\n\nHisaab",
+        "Accept the invitation",
+    )
+
+
+def admin_joined(inviter_name: str, name: str, address: str) -> Email:
+    return Email(
+        f"{name} joined the Hisaab admin team",
+        f"Hello {inviter_name},\n\n{name} ({address}) accepted your invitation and set up an authenticator on "
+        f"{nepal_time()}, Nepal time. They can now open the admin panel.\n\n"
+        "If you didn't invite them, remove their access under Admin team in the panel straight away.\n\nHisaab",
+    )
+
+
+def admin_access_removed(name: str, by: str, reason: str) -> Email:
+    return Email(
+        "Your Hisaab admin access was removed",
+        f"Hello {name},\n\n{by} removed your access to the Hisaab admin panel on {nepal_time()}, Nepal time.\n"
+        f"Reason given: {reason}\n\nYour own Hisaab sign-in is unchanged.\n\nHisaab",
+    )
+
+
+def admin_authenticator_reset(name: str, by: str) -> Email:
+    return Email(
+        "Your Hisaab admin authenticator was reset",
+        f"Hello {name},\n\n{by} reset the authenticator for your Hisaab admin access on {nepal_time()}, Nepal "
+        "time. Your old codes and recovery codes no longer work.\n\n"
+        "Sign in and open the admin panel to set up an authenticator on your new phone; the panel stays closed "
+        f"until you do.\n{sign_in_link()}\n\n"
+        "If you didn't ask for this, tell the Tech Sangi team straight away.\n\nHisaab",
+        SIGN_IN,
+    )

@@ -162,6 +162,15 @@ def update_user(user_id: str, data: s.UserUpdate, db: DB, user: USER):
 def reset_password(user_id: str, data: s.PasswordReset, request: Request, db: DB, user: USER, tasks: BackgroundTasks):
     require(user, {"Owner"})
     member = team_member(db, user, user_id)
+    # A Hisaab (Tech Sangi) admin's password opens the platform admin panel, so a company Owner can't set it:
+    # that would hand the Owner another company's data. They can still switch the person off in this company.
+    admin = db.get(m.PlatformAdmin, member.id)
+    if admin and admin.active:
+        raise HTTPException(
+            409,
+            "This person's password can't be set here. They can change it themselves under My account, "
+            "or with Forgot password on the sign-in page.",
+        )
     member.password_hash = password_hash(data.password)
     end_sessions(db, member.id)
     a.audit(db, user, "user.password_reset", member.id)

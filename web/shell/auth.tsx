@@ -35,7 +35,7 @@ export function Brand() {
 /* Signature: the double rule an accountant draws under a total once the books balance.
    It draws itself once per visit; moving between sign-in steps doesn't replay it. */
 let ruleDrawn = false;
-function AuthLayout({ children, story, wide }: { children: ReactNode; story?: ReactNode; wide?: boolean }) {
+export function AuthLayout({ children, story, wide }: { children: ReactNode; story?: ReactNode; wide?: boolean }) {
   const [draw] = useState(() => {
     const first = !ruleDrawn;
     ruleDrawn = true;
@@ -72,7 +72,7 @@ function AuthLayout({ children, story, wide }: { children: ReactNode; story?: Re
 }
 
 /* Moves focus to the card's heading whenever the card changes, so screen readers announce the new step. */
-function useHeadingFocus(step: string) {
+export function useHeadingFocus(step: string) {
   const ref = useRef<HTMLHeadingElement>(null);
   const first = useRef(true);
   useEffect(() => {
@@ -548,7 +548,7 @@ export function ResetPassword() {
   );
 }
 
-function PasswordField({
+export function PasswordField({
   id,
   label,
   autoComplete,

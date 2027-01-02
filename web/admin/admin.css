@@ -486,3 +486,40 @@
 .admin-recovery code {
   font-size: 1rem;
 }
+
+/* Admin team */
+.admin-table small {
+  color: var(--color-muted);
+}
+.admin-row-actions {
+  white-space: nowrap;
+}
+.admin-row-actions .link-button + .link-button {
+  margin-left: var(--space-sm);
+}
+.admin-table .link-button.danger {
+  color: var(--color-error);
+}
+.admin-subheading {
+  margin: var(--space-lg) 0 var(--space-sm);
+  font-size: 1.125rem;
+}
+.admin-enrol {
+  display: grid;
+  gap: var(--space-sm);
+  width: min(100%, 34rem);
+}
+.admin-enrol .admin-section-heading {
+  margin-bottom: var(--space-xs);
+}
+.admin-invite-key {
+  display: grid;
+  gap: var(--space-xs);
+  margin: var(--space-sm) 0 var(--space-md);
+}
+.admin-invite-key p {
+  margin: 0;
+}
+.admin-invite-key a {
+  text-decoration: underline;
+}

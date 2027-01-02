@@ -10,7 +10,7 @@ from sqlalchemy import select, text
 
 from api import billing, models as m, totp
 from api.admin import CompanyExists, grant_superadmin, revoke_superadmin
-from api.routes import platform
+from api.routes import admin_team, platform
 from billing_helpers import (
     PASSWORD,
     audit_count,
@@ -23,11 +23,13 @@ from billing_helpers import (
     tenant_id,
 )
 
-ADMIN_ROUTES = [r for r in platform.router.routes if isinstance(r, APIRoute)]
+ADMIN_ROUTES = [r for r in platform.router.routes + admin_team.router.routes if isinstance(r, APIRoute)]
 
 
 def concrete(path):
-    return path.replace("{tenant_id}", "x").replace("{request_id}", "x")
+    for name in ("tenant_id", "request_id", "user_id", "invite_id"):
+        path = path.replace("{" + name + "}", "x")
+    return path
 
 
 @pytest.fixture
@@ -305,6 +307,24 @@ def test_every_admin_route_writes_the_audit_trail(admin):
             "/api/v1/admin/settings",
             {**client.get("/api/v1/admin/settings").json(), "reason": "Same values, saved again"},
         ),
+        # The admin team: a second admin to reset and remove, and an invitation to send and cancel.
+        lambda: ("GET", "/api/v1/admin/team", None),
+        lambda: (
+            "POST",
+            "/api/v1/admin/team/invites",
+            {"email": "asha@test.np", "name": "Asha Gurung", "reason": "Joins the desk", "code": admin["codes"][1]},
+        ),
+        lambda: ("POST", f"/api/v1/admin/team/invites/{team_ids['invite']}/cancel", {"reason": "Wrong person"}),
+        lambda: (
+            "POST",
+            f"/api/v1/admin/team/{team_ids['shop']}/reset-two-factor",
+            {"reason": "Lost the phone", "code": admin["codes"][2]},
+        ),
+        lambda: (
+            "POST",
+            f"/api/v1/admin/team/{team_ids['shop']}/remove",
+            {"reason": "Left Tech Sangi", "code": admin["codes"][3]},
+        ),
         lambda: ("POST", "/api/v1/admin/two-factor/off", {"code": admin["codes"][0]}),
         lambda: ("POST", "/api/v1/admin/two-factor/new", None),
         lambda: (
@@ -316,12 +336,17 @@ def test_every_admin_route_writes_the_audit_trail(admin):
             },
         ),
     ]
+    make_admin(client, "shop@test.np")
+    with db_of(client)() as db:
+        team_ids = {"shop": db.scalar(select(m.User.id).where(m.User.email == "shop@test.np"))}
     covered = set()
     for call in calls + later:
         method, path, body = call() if callable(call) else call
         before = audit_count(client)
         r = client.request(method, path, json=body)
-        assert r.status_code == 200, (path, r.text)
+        assert r.status_code in (200, 201), (path, r.text)
+        if path.endswith("/team/invites"):
+            team_ids["invite"] = r.json()["id"]
         assert audit_count(client) == before + 1, path
         covered.add((method, next(x.path for x in ADMIN_ROUTES if x.path_regex.match(path) and method in x.methods)))
     every = {(meth, r.path) for r in ADMIN_ROUTES for meth in r.methods - {"HEAD"}}
