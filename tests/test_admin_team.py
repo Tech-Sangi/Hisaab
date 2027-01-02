@@ -10,7 +10,7 @@ from sqlalchemy import select
 
 from api import billing, models as m, totp
 from api.admin import grant_superadmin
-from billing_helpers import PASSWORD, current_code, db_of, make_admin, other_company, step_up
+from billing_helpers import PASSWORD, current_code, db_of, expire, make_admin, other_company, step_up, tenant_id
 
 NEW_PASSWORD = "Invitee-password-2027!"
 
@@ -109,7 +109,7 @@ def test_a_new_person_joins_with_their_own_sign_in_and_an_authenticator(lead):
     off = asha.post("/api/v1/admin/two-factor/off", json={"code": totp.recovery_codes(1)[0]})
     assert off.status_code == 409
 
-    assert {"team.invited", "team.invite_accepted"} <= set(actions(client))
+    assert {"team.invited", "team.invite_key_issued", "team.invite_accepted"} <= set(actions(client))
     inbox = [x["To"] for x in client.app.state.outbox]
     assert "owner@test.np" in inbox  # the inviter hears that they joined
 
@@ -268,3 +268,48 @@ def test_a_command_line_admin_keeps_the_optional_authenticator(client):
     session = client.get("/api/v1/admin/session").json()
     assert session["verified"] is True and session["must_set_up_two_factor"] is False
     assert client.get("/api/v1/admin/overview").status_code == 200
+
+
+# ---- Boundaries with a company's own roles ---------------------------------------------------------------------
+
+
+def test_a_company_owner_cannot_set_an_admins_password(client):
+    """An admin who is staff in a client's company: the Owner must not be able to take over their sign-in
+    (and with it the admin panel) by setting a new password. Switching them off there still works."""
+    staff = {"name": "Sita Rai", "email": "sita@test.np", "password": PASSWORD, "role": "Sales"}
+    member = client.post("/api/v1/users", json=staff).json()
+    with db_of(client).begin() as db:
+        grant_superadmin(db, "sita@test.np", "test", two_factor=False)
+    r = client.post(f"/api/v1/users/{member['id']}/password", json={"password": "Owner-chosen-2027!"})
+    assert r.status_code == 409
+    sign_in(client, "sita@test.np", PASSWORD)  # unchanged
+    with db_of(client).begin() as db:
+        from api.admin import revoke_superadmin
+
+        revoke_superadmin(db, "sita@test.np")
+    r = client.post(f"/api/v1/users/{member['id']}/password", json={"password": "Owner-chosen-2027!"})
+    assert r.status_code == 200  # an ordinary staff member again
+
+
+def test_the_panel_does_not_depend_on_the_admins_own_company_plan(pair):
+    """A new admin's own workspace starts a trial; when it ends, the panel must still work."""
+    client, asha = pair["client"], pair["asha"]
+    expire(client, tenant_id(asha))
+    assert asha.get("/api/v1/me").json()["plan"]["read_only"] is True
+    assert asha.get("/api/v1/admin/overview").status_code == 200
+    r = asha.post(
+        f"/api/v1/admin/team/{client.get('/api/v1/me').json()['id']}/reset-two-factor",
+        json={"reason": "Checking a read-only admin", "code": pair["asha_codes"][1]},
+    )
+    assert r.status_code == 200, r.text
+
+
+def test_a_wrong_password_for_a_google_only_account_explains_what_to_do(lead):
+    client = lead["client"]
+    other_company(client, "shop@test.np", "Bhaktapur Hardware")
+    invite(lead, "shop@test.np", "Ram Shrestha")
+    token = link_token(client, "shop@test.np")
+    guest = TestClient(client.app)
+    secret = guest.post("/api/v1/admin-invite/authenticator", json={"token": token}).json()["secret"]
+    r = guest.post("/api/v1/admin-invite/accept", json={"token": token, "code": current_code(secret), "password": "x"})
+    assert r.status_code == 422 and "Forgot password" in r.json()["detail"]

@@ -321,6 +321,16 @@ def invite_authenticator(data: Token, request: Request, db: DB):
     billing._subkey("totp")
     secret = totp.new_secret()
     row.pending_secret = billing.encrypt("totp", secret.encode())
+    db.add(
+        m.PlatformAudit(
+            admin_id="",
+            action="team.invite_key_issued",
+            target_id=row.id,
+            details={"email": row.email},
+            ip=client_ip(request)[:64],
+            request_id=request.headers.get("x-request-id", "")[:32],
+        )
+    )
     return {"secret": secret, "uri": totp.otpauth_uri(secret, row.email)}
 
 
@@ -346,7 +356,9 @@ def accept_invite(data: Accept, request: Request, tasks: BackgroundTasks, db: DB
             request.app.state.limits["account"].fail(user.email)
             failed(db, request, row, "password")
             raise HTTPException(
-                422, f"That isn't the password for {row.email}. Use the one you sign in to Hisaab with."
+                422,
+                f"That isn't the password for {row.email}. Use the one you sign in to Hisaab with. If you only "
+                "sign in with Google, set a password first with Forgot password on the sign-in page.",
             )
         if admin_row(db, user):
             raise HTTPException(409, f"{row.email} is already on the admin team.")

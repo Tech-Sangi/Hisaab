@@ -152,7 +152,7 @@ export default function AdminInvite() {
             id="invite-password"
             label="Your Hisaab password"
             autoComplete="current-password"
-            hint={`You already have a Hisaab account. Enter the password you sign in with, to confirm it's you.`}
+            hint="You already have a Hisaab account. Enter its password to confirm it’s you. If you only sign in with Google, set a password first with Forgot password on the sign-in page, then come back to this link."
           />
         ) : (
           <PasswordField
