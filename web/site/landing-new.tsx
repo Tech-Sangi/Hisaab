@@ -60,17 +60,6 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
                 </Link>
               )}
             </div>
-            {!signedIn && trial.open && (
-              <p className="hero-trial">
-                Every Pro feature for {trial.days} days. No payment to start. When it ends, your books stay readable
-                until you choose a plan.
-              </p>
-            )}
-            {!signedIn && (
-              <p className="hero-signin">
-                Already use Hisaab? <Link to="/login">Sign in</Link>
-              </p>
-            )}
           </div>
           <HeroDashboard />
         </div>

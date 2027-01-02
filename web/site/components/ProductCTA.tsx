@@ -42,9 +42,6 @@ export function ProductCTA({ signedIn }: { signedIn: boolean }) {
               <Link className="site-button" to="/pricing">
                 See plans and pricing
               </Link>
-              <p>
-                Already have a workspace? <Link to="/login">Sign in</Link>
-              </p>
             </>
           )}
         </div>
