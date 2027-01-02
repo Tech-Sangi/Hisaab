@@ -32,7 +32,7 @@ def test_options_report_open_registration(client):
     assert options["registration_enabled"] is True
     assert set(options) == {"registration_enabled", "demo_mode", "google_enabled", "trial_signup", "trial_days"}
     assert options["trial_signup"] is True
-    assert options["trial_days"] == 30
+    assert options["trial_days"] == 14
 
 
 def test_taken_email_gets_the_same_reply_and_a_heads_up_instead_of_a_code(client):

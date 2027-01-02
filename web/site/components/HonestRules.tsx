@@ -24,8 +24,8 @@ const RULES: [string, string][] = [
     'Owner, Accountant, Sales, Warehouse or Viewer, checked by the server on every request. Every change is in the history.',
   ],
   [
-    'Backed up every night',
-    'Encrypted copies of the books are made nightly, and each one is test-restored to prove it works.',
+    'Backed up every hour',
+    'Encrypted copies of the books are made every hour, and each one is test-restored to prove it works.',
   ],
   [
     'Drafts survive a dropped connection',

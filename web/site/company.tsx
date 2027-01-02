@@ -125,7 +125,7 @@ export function Pricing({ signedIn }: { signedIn: boolean }) {
               ) : (
                 <Link
                   className={`site-button${plan.id === 'pro' ? ' primary' : ''}`}
-                  to={`/contact?plan=${encodeURIComponent(plan.name)}#demo`}
+                  to={`/contact?plan=${encodeURIComponent(plan.name)}#message`}
                 >
                   {plan.cta}
                 </Link>
@@ -143,7 +143,7 @@ export function Pricing({ signedIn }: { signedIn: boolean }) {
         </div>
         <div className="site-wrap">
           <p className="site-fineprint">
-            Prices are in Nepalese rupees. Every plan includes updates, nightly backups and support by email.
+            Prices are in Nepalese rupees. Every plan includes updates, hourly backups and support by email.
           </p>
         </div>
       </section>
@@ -238,31 +238,38 @@ export function About({ signedIn }: { signedIn: boolean }) {
 
 export function Contact({ signedIn }: { signedIn: boolean }) {
   usePageMeta('/contact');
+  const trial = useTrial();
   return (
     <Page signedIn={signedIn}>
       <PageHead
         title="Talk to us"
-        lede="Hisaab is built and supported by Tech Sangi. Whether you want a workspace or need help with one, start here."
+        lede="Hisaab is built and supported in Nepal by Tech Sangi. Ask us anything before you start, or get help once you have."
       />
       <section className="site-section site-tight">
         <div className="site-wrap contact-grid">
-          <article id="demo" className="contact-form" aria-labelledby="demo-title">
-            <h2 id="demo-title">Book a demo</h2>
+          <article id="message" className="contact-form" aria-labelledby="message-title">
+            <h2 id="message-title">Send us a message</h2>
             <p>
-              Tell us about your business and we’ll show you Hisaab with your kind of bills. Only your name, your
-              business and an email or phone number are needed; the rest helps us prepare.
+              Which plan suits your shop, how to bring in your old records, Enterprise for several companies: ask here.
+              Only your name, your business and an email or phone number are needed.
             </p>
             <DemoRequestForm />
           </article>
           <aside className="contact-side">
-            <section aria-labelledby="next-title">
-              <h2 id="next-title">After you send it</h2>
-              <ol className="contact-steps">
-                <li>Tech Sangi calls or emails you to pick a time.</li>
-                <li>We walk you through Hisaab using bills like the ones you write every day.</li>
-                <li>If it suits you, we set up your workspace and your first Owner account.</li>
-              </ol>
-            </section>
+            {trial.open && !signedIn && (
+              <section aria-labelledby="start-title">
+                <h2 id="start-title">Want to start now?</h2>
+                <p>
+                  You don’t need to talk to us first. Create your workspace yourself and use every Pro feature free for{' '}
+                  {trial.days} days; nothing to pay until you choose a plan.
+                </p>
+                <p>
+                  <Link className="site-button primary" to={TRIAL_PATH}>
+                    Start free trial
+                  </Link>
+                </p>
+              </section>
+            )}
             <section aria-labelledby="help-title">
               <h2 id="help-title">Help with your account</h2>
               <p>
@@ -339,8 +346,8 @@ export function Security({ signedIn }: { signedIn: boolean }) {
       'All traffic uses HTTPS. A strict content security policy, HSTS and frame blocking protect the app in the browser.',
     ],
     [
-      'Nightly encrypted backups',
-      'The database is copied every night into an encrypted backup, and each backup is restored into a separate server to check it works.',
+      'Encrypted backups every hour',
+      'The database is copied every hour into an encrypted backup, and each backup is restored into a separate server to check it works. Copies are kept in a second region, locked so that no one can delete them early.',
     ],
     ['Leaving staff', 'Deactivating a person or resetting their password signs them out on every device at once.'],
   ];

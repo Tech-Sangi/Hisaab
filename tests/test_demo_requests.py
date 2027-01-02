@@ -22,7 +22,7 @@ def test_demo_request_is_emailed_with_every_answer(client):
     r = visitor(client).post("/api/v1/demo-requests", json=GOOD)
     assert r.status_code == 202
     (message,) = client.app.state.outbox
-    assert message["Subject"] == "Demo request: Shrestha Kirana Pasal"
+    assert message["Subject"] == "Website enquiry: Shrestha Kirana Pasal"
     body = message.get_content()
     for text in ("Sita Shrestha", "sita@kirana.com.np", "Groceries", "2-5", "Pro", "80 customers a day"):
         assert text in body
@@ -48,7 +48,7 @@ def test_bad_email_and_unknown_choices_are_refused(client):
 def test_line_breaks_cannot_reach_the_subject(client):
     visitor(client).post("/api/v1/demo-requests", json={**GOOD, "business": "Shop\r\nBcc: x@evil.test"})
     (message,) = client.app.state.outbox
-    assert "\n" not in message["Subject"] and message["Subject"] == "Demo request: Shop Bcc: x@evil.test"
+    assert "\n" not in message["Subject"] and message["Subject"] == "Website enquiry: Shop Bcc: x@evil.test"
 
 
 def test_one_address_is_limited(client):

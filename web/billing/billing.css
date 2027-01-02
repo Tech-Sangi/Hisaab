@@ -204,6 +204,7 @@
 
 .checkout-steps {
   padding: var(--space-lg);
+  container: checkout-steps / inline-size;
 }
 .checkout-progress {
   display: flex;
@@ -313,9 +314,47 @@
   max-width: 52ch;
 }
 .pay-step > .button,
-.proof-step > .button {
+.proof-step > .button,
+.pay-details > .button {
   justify-self: start;
   min-width: 200px;
+}
+/* On a narrow panel the details flow straight on under the QR, as one column: amount, QR, steps, button. */
+.pay-details {
+  display: contents;
+}
+/* On a wide panel (a desktop) the QR stands on the left and the amount, the steps and "I have paid" sit beside
+   it, so the panel has no empty half and the button is in view without scrolling past the QR. */
+@container checkout-steps (min-width: 540px) {
+  .pay-step {
+    max-width: none;
+    grid-template-columns: minmax(200px, 300px) minmax(0, 1fr);
+    grid-template-areas:
+      'qr amount'
+      'qr details';
+    grid-template-rows: auto 1fr;
+    column-gap: var(--space-lg);
+    align-items: start;
+  }
+  .pay-amount {
+    grid-area: amount;
+  }
+  .pay-qr {
+    grid-area: qr;
+  }
+  .pay-qr img {
+    width: 100%;
+  }
+  .pay-details {
+    grid-area: details;
+    display: grid;
+    gap: var(--space-md);
+    align-content: start;
+    max-width: 52ch;
+  }
+  .proof-step {
+    max-width: 640px;
+  }
 }
 
 .link-button {
@@ -442,7 +481,8 @@
     max-width: 360px;
   }
   .pay-step > .button,
-  .proof-step > .button {
+  .proof-step > .button,
+  .pay-details > .button {
     width: 100%;
   }
 }

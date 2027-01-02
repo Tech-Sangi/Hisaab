@@ -76,7 +76,7 @@ export function Privacy({ signedIn }: { signedIn: boolean }) {
           <h2>Where your data is kept</h2>
           <p>
             Hisaab runs on cloud servers that may be outside Nepal. Connections are encrypted with HTTPS and the
-            database is backed up nightly into encrypted backups.
+            database is backed up every hour into encrypted backups.
           </p>
           <h2>How long we keep it</h2>
           <p>
