@@ -3,7 +3,7 @@
 from types import SimpleNamespace
 
 from fastapi import APIRouter, Header, HTTPException, Query, Response
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from .. import accounting as a, models as m, schemas as s
 from .. import billing, scope as sc
@@ -106,6 +106,36 @@ def edit_document(doc_id: str, data: dict, db: DB, user: USER, if_match: str = H
     doc.version += 1
     a.audit(db, user, "draft.updated", doc.id)
     return a.serialize_doc(db, doc, user)
+
+
+@router.delete("/api/v1/documents/{doc_id}", status_code=204)
+def delete_draft(doc_id: str, db: DB, user: USER, if_match: str = Header(default="")):
+    """Discard a draft. Drafts never reached the books, so nothing needs reversing; posted records stay forever."""
+    a.tenant_lock(db, user.tenant_id)
+    doc = sc.workable(db, user, doc_id)
+    allow_document(user, doc.kind)
+    if doc.status != "draft":
+        raise HTTPException(409, "Posted records cannot be deleted. Create a linked correction.")
+    if if_match != str(doc.version):
+        raise HTTPException(412, "This draft changed. Reload before deleting.")
+    linked = db.scalar(select(m.Document.id).where(m.Document.reference_id == doc.id).limit(1)) or db.scalar(
+        select(m.BankRow.id).where(m.BankRow.document_id == doc.id).limit(1)
+    )
+    if linked:
+        raise HTTPException(409, "Another record is linked to this draft. Remove that link first.")
+    a.audit(
+        db,
+        user,
+        "draft.deleted",
+        doc.id,
+        {"kind": doc.kind, "date": doc.date.isoformat(), "total": str(doc.total), "payload": doc.payload},
+    )
+    # A replayed create with the same Idempotency-Key must make a new draft, not point at this deleted one.
+    db.execute(
+        delete(m.Idempotency).where(m.Idempotency.tenant_id == user.tenant_id, m.Idempotency.result_id == doc.id)
+    )
+    db.delete(doc)
+    return Response(status_code=204)
 
 
 @router.post("/api/v1/documents/{doc_id}/post", response_model=s.DocumentOut)

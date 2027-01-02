@@ -192,7 +192,7 @@ export function ImportManager() {
           <p className="muted">
             {t(
               'Preview shows up to 10 rows. The server validates the entire file, with a 5,000-row limit.',
-              'समीक्षामा १० लाइनसम्म देखिन्छ। सर्भरले ५,००० लाइनसम्म पूरा फाइल जाँच्छ।',
+              'समीक्षामा 10 लाइनसम्म देखिन्छ। सर्भरले 5,000 लाइनसम्म पूरा फाइल जाँच्छ।',
             )}
           </p>
           <Button busy={commit.isPending} disabled={!preview.valid || commit.isSuccess} onClick={() => commit.mutate()}>

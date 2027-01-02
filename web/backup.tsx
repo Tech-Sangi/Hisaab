@@ -324,7 +324,7 @@ function BackupDialog({ onClose }: { onClose: () => void }) {
   }
 
   const { saved, status } = backup;
-  const every = (i: Interval) => (i === 'hourly' ? t('every hour', 'हरेक घण्टा') : t('every 24 hours', 'हरेक २४ घण्टा'));
+  const every = (i: Interval) => (i === 'hourly' ? t('every hour', 'हरेक घण्टा') : t('every 24 hours', 'हरेक 24 घण्टा'));
   return (
     <Modal title={t('Excel backup', 'एक्सेल ब्याकअप')} onClose={onClose}>
       <div className="backup-dialog">
@@ -373,7 +373,7 @@ function BackupDialog({ onClose }: { onClose: () => void }) {
                 {(['hourly', 'daily'] as const).map(i => (
                   <label key={i}>
                     <input type="radio" name="interval" checked={interval === i} onChange={() => chooseInterval(i)} />
-                    {i === 'hourly' ? t('Every hour', 'हरेक घण्टा') : t('Every 24 hours', 'हरेक २४ घण्टा')}
+                    {i === 'hourly' ? t('Every hour', 'हरेक घण्टा') : t('Every 24 hours', 'हरेक 24 घण्टा')}
                   </label>
                 ))}
               </fieldset>
@@ -444,7 +444,7 @@ function BackupDialog({ onClose }: { onClose: () => void }) {
                     onChange={e => act(() => backup.setInterval(e.target.value as Interval))}
                   >
                     <option value="hourly">{t('Every hour', 'हरेक घण्टा')}</option>
-                    <option value="daily">{t('Every 24 hours', 'हरेक २४ घण्टा')}</option>
+                    <option value="daily">{t('Every 24 hours', 'हरेक 24 घण्टा')}</option>
                   </select>
                 </label>
                 <button type="button" className="text-button" onClick={() => act(backup.stop)}>

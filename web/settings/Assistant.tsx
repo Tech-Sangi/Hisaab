@@ -94,7 +94,7 @@ export function Assistant() {
               onChange={e => setBudget(e.target.value)}
               hint={t(
                 'When this month’s tokens reach the budget, the assistant pauses until next month. A typical request uses about 6,000.',
-                'यो महिनाको टोकन सीमामा पुगेपछि अर्को महिनासम्म सहायक रोकिन्छ। एउटा सामान्य अनुरोधमा करिब ६,००० लाग्छ।',
+                'यो महिनाको टोकन सीमामा पुगेपछि अर्को महिनासम्म सहायक रोकिन्छ। एउटा सामान्य अनुरोधमा करिब 6,000 लाग्छ।',
               )}
             />
             <ErrorNotice error={save.error} />

@@ -195,7 +195,7 @@ export default function InsightsPage() {
               <p>
                 {t(
                   'Stock alerts use your reorder levels. Slow stock means no recorded sales in 60 days. Comparisons use the same elapsed days of the previous month.',
-                  'मौज्दात संकेत तपाईंले तोकेको सीमामा आधारित छन्। सुस्त मौज्दातमा ६० दिन बिक्री नभएको हुन्छ। तुलना गत महिनाको समान दिनसम्म हुन्छ।',
+                  'मौज्दात संकेत तपाईंले तोकेको सीमामा आधारित छन्। सुस्त मौज्दातमा 60 दिन बिक्री नभएको हुन्छ। तुलना गत महिनाको समान दिनसम्म हुन्छ।',
                 )}
               </p>
             </div>

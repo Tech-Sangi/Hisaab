@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, CheckCheck, Download } from 'lucide-react';
+import { ArrowLeft, CheckCheck, Download, Trash2 } from 'lucide-react';
 import { api, send, npr, num, type Doc } from '../api';
 import { DateText, useApp, useData, refreshCompany } from '../context';
 import { JobPanel, PrintButton, QuoteLinks } from '../jobs';
@@ -59,6 +59,19 @@ export function Detail() {
     },
     onSuccess: () => refreshCompany(cache, me.tenant_id),
   });
+  const navigate = useNavigate();
+  const listPath = (d: Doc) =>
+    (d.kind as string) === 'cash_transfer' ? '/accounting' : sets.sales.includes(d.kind) ? '/sales' : '/purchases';
+  // Drafts never reached the books, so discarding one needs no correction entry.
+  const discard = useMutation({
+    mutationFn: (d: Doc) =>
+      api<void>(`/documents/${d.id}`, { method: 'DELETE', headers: { 'If-Match': String(d.version) } }),
+    onSuccess: async (_, d) => {
+      cache.removeQueries({ queryKey: [me.tenant_id, `/documents/${d.id}`] });
+      await refreshCompany(cache, me.tenant_id);
+      navigate(listPath(d));
+    },
+  });
   const [busy, setBusy] = useState(false);
   const [allocateId, setAllocateId] = useState('');
   const [allocateAmount, setAllocateAmount] = useState('0');
@@ -78,19 +91,10 @@ export function Detail() {
     }
   }
   return (
-    <QueryState query={query}>
+    <QueryState query={query} back={{ to: '/sales', label: t('Back to transactions', 'कारोबारमा फर्कनुहोस्') }}>
       {doc => (
         <>
-          <Link
-            className="back-link"
-            to={
-              (doc.kind as string) === 'cash_transfer'
-                ? '/accounting'
-                : sets.sales.includes(doc.kind)
-                  ? '/sales'
-                  : '/purchases'
-            }
-          >
+          <Link className="back-link" to={listPath(doc)}>
             <ArrowLeft size={15} />
             {t('Back to transactions', 'कारोबारमा फर्कनुहोस्')}
           </Link>
@@ -132,10 +136,31 @@ export function Detail() {
                     </Button>
                   </>
                 )}
+                {doc.status === 'draft' && me.role !== 'Viewer' && (
+                  <button
+                    type="button"
+                    className="button quiet"
+                    disabled={discard.isPending || !navigator.onLine}
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          t(
+                            'Delete this draft? It was never posted, so your books don’t change. This can’t be undone.',
+                            'यो मस्यौदा मेटाउने? यो प्रविष्ट भएको थिएन, त्यसैले हिसाब बदलिँदैन। यो फिर्ता गर्न सकिँदैन।',
+                          ),
+                        )
+                      )
+                        discard.mutate(doc);
+                    }}
+                  >
+                    <Trash2 size={16} />
+                    {discard.isPending ? t('Deleting…', 'मेटाउँदै…') : t('Delete draft', 'मस्यौदा मेटाउनुहोस्')}
+                  </button>
+                )}
               </div>
             }
           />
-          <ErrorNotice error={moveAndPost.error || post.error || reverse.error || error} />
+          <ErrorNotice error={moveAndPost.error || post.error || reverse.error || discard.error || error} />
           {tooEarly(doc) && stockFloor && (
             <div className="notice warning" role="status">
               <span>
@@ -322,7 +347,7 @@ export function Detail() {
                     <strong>{npr(String(doc.payload.net))}</strong>
                   </span>
                   <span className="vat-row">
-                    {t('VAT 13%', 'VAT १३%')}
+                    {t('VAT 13%', 'VAT 13%')}
                     <strong>{npr(String(doc.payload.tax))}</strong>
                   </span>
                 </>
@@ -345,7 +370,7 @@ export function Detail() {
             )}
             {!!doc.payload.notes && (
               <div className="document-notes">
-                <h3>{t('Notes', 'टिप्पणी')}</h3>
+                <h2>{t('Notes', 'टिप्पणी')}</h2>
                 <p>{String(doc.payload.notes)}</p>
               </div>
             )}

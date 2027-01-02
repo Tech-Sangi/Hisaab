@@ -411,7 +411,7 @@ function googleMessage(reason: string | null) {
     unverified: 'Google hasn’t verified that email address, so it can’t be used to sign in.',
     cancelled: 'Google sign-in was cancelled. Try again, or sign in with your password.',
     expired: 'That Google sign-in took too long. Try again.',
-    busy: 'Too many attempts. Try again in 15 minutes.',
+    busy: 'Too many attempts. Wait a few minutes and try again.',
   };
   return messages[reason] ?? 'Google sign-in didn’t work. Try again, or sign in with your password.';
 }

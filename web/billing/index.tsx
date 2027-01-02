@@ -58,7 +58,7 @@ type Checkout = {
 
 export const rupees = (n: number) => 'NPR ' + n.toLocaleString('en-IN');
 const periodName = (period: string, t: (en: string, ne: string) => string) =>
-  period === 'year' ? t('1 year', '१ वर्ष') : t('1 month', '१ महिना');
+  period === 'year' ? t('1 year', '1 वर्ष') : t('1 month', '1 महिना');
 
 export function StatusLabel({ status }: { status: string }) {
   const { t } = useApp();
@@ -186,7 +186,7 @@ export function PlanPanel() {
                         >
                           {value === 'month'
                             ? t('Monthly', 'मासिक')
-                            : t('Yearly, 2 months free', 'वार्षिक, २ महिना निःशुल्क')}
+                            : t('Yearly, 2 months free', 'वार्षिक, 2 महिना निःशुल्क')}
                         </button>
                       ))}
                     </div>

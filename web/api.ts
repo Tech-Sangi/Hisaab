@@ -154,17 +154,40 @@ export function withWarehouse(path: string) {
   if (!viewing || /^(\/api\/v1)?\/(auth|me)(\/|\?|$)/.test(path)) return path;
   return path + (path.includes('?') ? '&' : '?') + 'warehouse=' + encodeURIComponent(viewing);
 }
+const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+/* Replies made by AWS in front of Hisaab (it was busy or slow) have no `detail`; Hisaab's own errors always do. */
+function fromGateway(status: number, body: { detail?: unknown }) {
+  return [429, 502, 503, 504].includes(status) && body.detail === undefined;
+}
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const response = await fetch('/api/v1' + withWarehouse(path), {
-    ...options,
-    credentials: 'same-origin',
-    headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...options.headers },
-  });
+  const read = !options.method || options.method === 'GET';
+  let response: Response;
+  let body: { detail?: unknown } = {};
+  for (let attempt = 0; ; attempt++) {
+    response = await fetch('/api/v1' + withWarehouse(path), {
+      ...options,
+      credentials: 'same-origin',
+      headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...options.headers },
+    });
+    if (response.ok) break;
+    body = await response.json().catch(() => ({}));
+    // A busy reply (429/503) means the request never reached Hisaab, so even a save is safe to send again.
+    // A slow one (502/504) may have been saved, so only reads are retried.
+    const retry = fromGateway(response.status, body) && (read || [429, 503].includes(response.status));
+    if (!retry || attempt >= 2) break;
+    await wait(600 * 2 ** attempt + Math.random() * 400);
+  }
   if (!response.ok) {
-    const body = await response.json().catch(() => ({}));
     const detail = body.detail;
-    const message =
-      typeof detail === 'string'
+    const message = fromGateway(response.status, body)
+      ? [429, 503].includes(response.status)
+        ? read
+          ? 'Hisaab is busy right now. Try again in a moment.'
+          : 'Hisaab is busy right now, so this wasn’t saved. Try again in a moment.'
+        : read
+          ? 'Hisaab took too long to answer. Try again in a moment.'
+          : 'Hisaab took too long to answer. Check whether this was saved before trying again.'
+      : typeof detail === 'string'
         ? detail
         : Array.isArray(detail)
           ? detail
@@ -180,6 +203,7 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
     if (response.status === 402) window.dispatchEvent(new Event('hisaab:plan-changed'));
     throw new ApiError(response.status, message);
   }
+  if (response.status === 204) return undefined as T;
   return response.json();
 }
 export function send<T>(path: string, data?: unknown, headers?: Record<string, string>) {

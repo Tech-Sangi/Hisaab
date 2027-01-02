@@ -8,6 +8,7 @@ from sqlalchemy import select
 from . import models as m
 from .schemas import ProductIn, ContactIn, DocumentIn
 from .products import prepare, DEFAULT_UNITS
+from .calendar import today
 from .accounting import owned, tenant_lock, create_document, post_document, audit, first_warehouse, ACCOUNTS, money
 
 TEMPLATES = {
@@ -33,6 +34,66 @@ def parse_csv(text):
         raise HTTPException(422, "The CSV could not be read")
 
 
+def field_name(loc):
+    return " ".join(str(part).replace("_", " ") for part in loc if not isinstance(part, int)) or "row"
+
+
+def plain(exc):
+    """A row's problem in words a shop owner can act on, instead of pydantic's developer dump."""
+    if isinstance(exc, HTTPException):
+        return str(exc.detail)
+    if isinstance(exc, KeyError):
+        return f"Column “{exc.args[0]}” is required"
+    if isinstance(exc, ArithmeticError):
+        return "Amounts must be numbers, like 1500 or 1500.50"
+    if isinstance(exc, ValueError) and str(exc).startswith("Invalid isoformat string"):
+        return "Date must be written like 2026-11-01"
+    if not isinstance(exc, ValidationError):
+        return str(exc)[:500]
+    messages = []
+    for e in exc.errors():
+        field, kind, ctx = field_name(e["loc"]), e["type"], e.get("ctx") or {}
+        if kind == "missing":
+            text = f"{field} is required"
+        elif kind == "extra_forbidden":
+            text = f"column “{field}” isn't in this template"
+        elif kind in {"greater_than_equal", "greater_than"}:
+            text = (
+                f"{field} must be {ctx.get('ge', ctx.get('gt'))} or more"
+                if kind == "greater_than_equal"
+                else f"{field} must be more than {ctx.get('gt')}"
+            )
+        elif kind in {"less_than_equal", "less_than"}:
+            text = f"{field} must be {ctx.get('le', ctx.get('lt'))} or less"
+        elif kind == "decimal_max_places":
+            text = f"{field} can have at most {ctx.get('decimal_places')} decimal places"
+        elif kind in {"string_too_short"} and ctx.get("min_length") == 1:
+            text = f"{field} can't be empty"
+        elif kind == "string_too_short":
+            text = f"{field} must be at least {ctx.get('min_length')} characters"
+        elif kind == "string_too_long":
+            text = f"{field} can be at most {ctx.get('max_length')} characters"
+        elif kind.startswith(("decimal", "float", "int")):
+            text = f"{field} must be a number"
+        elif kind.startswith("date"):
+            text = f"{field} must be a date like 2026-11-01"
+        else:
+            text = f"{field}: {e['msg'].removeprefix('Value error, ')}"
+        messages.append(text[:1].upper() + text[1:])
+    return "; ".join(dict.fromkeys(messages))[:500]
+
+
+def check_date(tenant, value):
+    """The same date rules posting applies, so a preview never says "valid" for rows the commit will refuse."""
+    day = date.fromisoformat(str(value))
+    if tenant.locked_through and day <= tenant.locked_through:
+        raise ValueError(
+            f"Date {day.isoformat()} is in a locked period (books are locked through {tenant.locked_through.isoformat()}). Use a later date."
+        )
+    if day > today():
+        raise ValueError(f"Date {day.isoformat()} is in the future")
+
+
 def preview(db, user, data):
     rows = parse_csv(data.csv)
     normalized, errors, seen = [], [], set()
@@ -40,7 +101,17 @@ def preview(db, user, data):
     categories = {}
     warehouse_id = None
     # Locked before SKUs are generated, as when one product is saved.
-    tenant = tenant_lock(db, user.tenant_id) if data.kind == "products" else None
+    tenant = tenant_lock(db, user.tenant_id) if data.kind == "products" else db.get(m.Tenant, user.tenant_id)
+    schema = {"products": ProductIn, "contacts": ContactIn}.get(data.kind)
+    if schema:
+        # One message for a misspelt column, not the same complaint on every row.
+        unknown = [c for c in rows[0] if c not in schema.model_fields]
+        if unknown:
+            raise HTTPException(
+                422,
+                f"Unknown column{'s' if len(unknown) > 1 else ''} {', '.join(f'“{c}”' for c in unknown)}. "
+                f"Use the template's columns: {TEMPLATES[data.kind].splitlines()[0].replace(',', ', ')}.",
+            )
     if data.kind == "opening_balances":
         # Checked here so a wrong warehouse shows in the preview, not at commit.
         if data.warehouse_id and not db.scalar(
@@ -75,6 +146,7 @@ def preview(db, user, data):
                 )
                 if not product or not warehouse:
                     raise ValueError("SKU or warehouse does not exist in this company")
+                check_date(tenant, row["date"])
                 value = DocumentIn.model_validate(
                     {
                         "kind": "opening_stock",
@@ -94,6 +166,7 @@ def preview(db, user, data):
                     "contact_id": row.get("contact_id"),
                     "warehouse_id": warehouse_id,
                 }
+                check_date(tenant, value["date"])
                 if value["account"] not in ACCOUNTS or value["account"] == "1200":
                     raise ValueError("Invalid account; use opening stock for inventory")
                 if value["contact_id"]:
@@ -102,9 +175,7 @@ def preview(db, user, data):
                     raise ValueError("Amounts must be finite and nonnegative")
             normalized.append(value)
         except (ValidationError, ValueError, KeyError, HTTPException, ArithmeticError) as exc:
-            errors.append(
-                {"row": index, "message": str(exc.detail) if isinstance(exc, HTTPException) else str(exc)[:500]}
-            )
+            errors.append({"row": index, "message": plain(exc)})
     if data.kind == "opening_balances" and not errors:
         if len({row["date"] for row in normalized}) > 1:
             errors.append({"row": 0, "message": "Opening entries must use one date"})

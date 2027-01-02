@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import { npr } from './api';
+import { useApp } from './context';
 
 /* Money going out is drawn hatched, like a struck ledger entry; money coming in is solid. One pattern per
    chart, so each SVG carries its own definition. Returns the pattern id and its <defs>. */
@@ -17,6 +18,19 @@ export function useHatch() {
 }
 
 /* Display posted balances at their actual value on every render. */
+/* An amount in a donut's centre. The hole fits about 10 characters, so lakhs and crores are shortened
+   (Rs. 45.62 lakh); the legend beside the ring keeps the exact figures. */
+export function RingMoney({ value }: { value: number }) {
+  const { t } = useApp();
+  const size = Math.abs(value);
+  if (size < 100000) return <Money value={value} />;
+  const [unit, word] = size >= 10000000 ? [10000000, t('crore', 'करोड')] : [100000, t('lakh', 'लाख')];
+  return (
+    <span className="money" title={npr(value)}>
+      Rs. {(value / unit).toFixed(2)} {word}
+    </span>
+  );
+}
 export function Money({ value, className = '' }: { value: string | number; className?: string }) {
   const text = npr(value);
   const dot = text.lastIndexOf('.');

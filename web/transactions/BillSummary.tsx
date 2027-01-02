@@ -70,7 +70,7 @@ export function BillSummary({
           <div className="vat-switches">
             <label className="checkbox-field">
               <input type="checkbox" checked={vatOn} onChange={e => toggleVat(e.target.checked)} />
-              {t('Add 13% VAT', '१३% VAT थप्नुहोस्')}
+              {t('Add 13% VAT', '13% VAT थप्नुहोस्')}
             </label>
             {vatOn && (
               <label className="checkbox-field">
@@ -112,7 +112,7 @@ export function BillSummary({
         )}
         {vatOn && (
           <div>
-            <span>{t('VAT 13%', 'VAT १३%')}</span>
+            <span>{t('VAT 13%', 'VAT 13%')}</span>
             <strong>+ {npr(calc.vat)}</strong>
           </div>
         )}

@@ -4,6 +4,8 @@ import secrets
 import time
 from pathlib import Path
 from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from psycopg.errors import QueryCanceled
@@ -125,6 +127,12 @@ def create_app(database_url=None, testing=False, registration_enabled=None, stat
                 (time.monotonic() - started) * 1000,
             )
         return response
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(request, exc):
+        # FastAPI echoes each rejected value back; that would put passwords in replies and in anything that logs them.
+        errors = [{k: v for k, v in e.items() if k not in ("input", "url")} for e in exc.errors()]
+        return JSONResponse({"detail": jsonable_encoder(errors)}, status_code=422)
 
     @app.exception_handler(IntegrityError)
     async def integrity_error(request, exc):

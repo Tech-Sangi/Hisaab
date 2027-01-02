@@ -210,10 +210,10 @@ function StatementCharts({ data }: { data: Statement }) {
   const points = [...byDate].sort((a, b) => a[0].localeCompare(b[0])).map(([date, value]) => ({ date, value }));
   const buckets = [
     ['current', t('Not due', 'भाका बाँकी')],
-    ['1–30', t('1–30 days', '१–३० दिन')],
-    ['31–60', t('31–60 days', '३१–६० दिन')],
-    ['61–90', t('61–90 days', '६१–९० दिन')],
-    ['90+', t('Over 90', '९० भन्दा बढी')],
+    ['1–30', t('1–30 days', '1–30 दिन')],
+    ['31–60', t('31–60 days', '31–60 दिन')],
+    ['61–90', t('61–90 days', '61–90 दिन')],
+    ['90+', t('Over 90', '90 भन्दा बढी')],
   ].map(([key, label], i) => ({
     key,
     label,

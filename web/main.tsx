@@ -7,7 +7,7 @@ import { AppProvider } from './context';
 import { Button } from './components';
 import { BackupProvider } from './backup';
 import '@fontsource-variable/plus-jakarta-sans/index.css';
-import '@fontsource-variable/anek-devanagari/standard.css';
+import '@fontsource-variable/anek-devanagari/index.css';
 import './style.css';
 import './site.css';
 import './landing.css';
@@ -47,6 +47,11 @@ const PUBLIC = new Set(['/', '/features', '/pricing', '/about', '/contact', '/fa
 // The user guide is /guide and /guide/<chapter>, and the same under /ne for Nepali.
 const isPublic = (path: string) =>
   PUBLIC.has(path) || path.startsWith('/features/') || /^\/(ne\/)?guide(\/[\w-]+)?\/?$/.test(path);
+
+// Addresses the signed-in app answers (see shell/Shell.tsx and the sign-in pages); anything else is a mistyped address.
+const APP =
+  /^\/(login|reset-password|welcome|admin|admin-invite|accounting|billing|contacts|documents|insights|inventory|jobs|new|purchases|reports|sales|search|settings)(\/|$)/;
+const isApp = (path: string) => APP.test(path);
 
 // Set by the server at sign-in (not secret, not HttpOnly) so "/" can open the dashboard without first showing the landing page.
 const HINT = 'hisaab_signed_in';
@@ -121,7 +126,9 @@ function App() {
   if (path === '/' && (unauthorised || (session.isPending && !hinted()))) return <PublicSite signedIn={false} />;
   if (session.isPending) return <Splash />;
   if (session.isError) {
-    // Signed out: the home address shows the landing page; /login and any app address show sign-in.
+    // Signed out: the home address shows the landing page; /login and any app address show sign-in,
+    // and a mistyped address shows "page not found" rather than a sign-in form that explains nothing.
+    if (unauthorised && !isApp(path)) return <PublicSite signedIn={false} />;
     if (unauthorised) return <SignIn expired={expired} />;
     return (
       <div className="startup">

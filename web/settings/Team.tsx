@@ -293,7 +293,7 @@ export function Team() {
               minLength={12}
               required
               autoComplete="new-password"
-              hint={t('Share securely; use at least 12 characters.', 'सुरक्षित रूपमा दिनुहोस्; कम्तीमा १२ अक्षर।')}
+              hint={t('Share securely; use at least 12 characters.', 'सुरक्षित रूपमा दिनुहोस्; कम्तीमा 12 अक्षर।')}
             />
           </div>
           <p className="muted">

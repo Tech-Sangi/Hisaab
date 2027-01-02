@@ -5,34 +5,29 @@ import { api } from './api';
  * proof-of-work puzzle: find a nonce so SHA-256(challenge:nonce) starts with N zero bits.
  * People never see it; scripts that hammer the sign-in form pay for every attempt.
  */
-type Challenge = { challenge: string; bits: number; expires_in: number };
+import { solve as solveHere, type Challenge } from './humancheck-solve';
 
-const encoder = new TextEncoder();
-
-function zeroBits(digest: ArrayBuffer): number {
-  const bytes = new Uint8Array(digest);
-  let bits = 0;
-  for (const byte of bytes) {
-    if (byte === 0) {
-      bits += 8;
-      continue;
+/* Solve in a Web Worker so a phone's page stays responsive; fall back to this thread if workers are unavailable. */
+function solve(c: Challenge): Promise<string> {
+  if (typeof Worker === 'undefined') return solveHere(c);
+  return new Promise(resolve => {
+    let worker: Worker;
+    try {
+      worker = new Worker(new URL('./humancheck.worker.ts', import.meta.url), { type: 'module' });
+    } catch {
+      resolve(solveHere(c));
+      return;
     }
-    return bits + Math.clz32(byte) - 24;
-  }
-  return bits;
-}
-
-async function solve({ challenge, bits }: Challenge): Promise<string> {
-  const batch = 512;
-  for (let start = 0; ; start += batch) {
-    const digests = await Promise.all(
-      Array.from({ length: batch }, (_, i) =>
-        crypto.subtle.digest('SHA-256', encoder.encode(`${challenge}:${start + i}`)),
-      ),
-    );
-    const hit = digests.findIndex(d => zeroBits(d) >= bits);
-    if (hit >= 0) return `${challenge}:${start + hit}`;
-  }
+    worker.onmessage = (e: MessageEvent<string>) => {
+      worker.terminate();
+      resolve(e.data);
+    };
+    worker.onerror = () => {
+      worker.terminate();
+      resolve(solveHere(c));
+    };
+    worker.postMessage(c);
+  });
 }
 
 let pending: Promise<{ proof: string; at: number }> | null = null;

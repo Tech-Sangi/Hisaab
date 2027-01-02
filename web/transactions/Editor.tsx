@@ -347,7 +347,7 @@ export function Editor() {
       if (l.discount_mode === 'pct') {
         const v = Number(l.discount_pct || 0);
         if (v > 100) {
-          lineErrors[i] = t("Discount can't be more than 100%", 'छुट १००% भन्दा बढी हुन सक्दैन');
+          lineErrors[i] = t("Discount can't be more than 100%", 'छुट 100% भन्दा बढी हुन सक्दैन');
           return 0;
         }
         return lineDiscount(Number(l.quantity || 0), Number(l.unit_price || 0), 'pct', v);
@@ -363,7 +363,7 @@ export function Editor() {
     let billError = '';
     let billRs = draft.bill_discount_mode === 'pct' ? lineDiscount(1, afterTotal, 'pct', billValue) : billValue;
     if (draft.bill_discount_mode === 'pct' && billValue > 100) {
-      billError = t("Discount can't be more than 100%", 'छुट १००% भन्दा बढी हुन सक्दैन');
+      billError = t("Discount can't be more than 100%", 'छुट 100% भन्दा बढी हुन सक्दैन');
       billRs = 0;
     } else if (billRs > 0 && billRs > afterTotal + 0.001) {
       billError = t("Bill discount can't be more than the bill", 'बिल छुट बिलभन्दा बढी हुन सक्दैन');
@@ -1353,7 +1353,7 @@ export function Editor() {
                         className="line-description-input"
                         label={t('Job details (optional)', 'कामको विवरण (ऐच्छिक)')}
                         aria-label={`${t('Job details', 'कामको विवरण')} ${i + 1}`}
-                        placeholder={t('e.g. 500 cards, 2-colour, matte finish', 'जस्तै: ५०० कार्ड, दुई रङ, म्याट')}
+                        placeholder={t('e.g. 500 cards, 2-colour, matte finish', 'जस्तै: 500 कार्ड, दुई रङ, म्याट')}
                         maxLength={300}
                         value={item.description || ''}
                         onChange={e => updateLine(i, { description: e.target.value })}

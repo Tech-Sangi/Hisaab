@@ -228,6 +228,11 @@ def entitlement(db, tenant_id):
     }
 
 
+def days_left(ends, at=None):
+    """Calendar days in Nepal from today to the end date: 14 on a 14-day trial's first day, 0 on its last."""
+    return max(0, (aware(ends).astimezone(NEPAL).date() - aware(at or now()).astimezone(NEPAL).date()).days)
+
+
 def nepal_date(value):
     local = aware(value).astimezone(NEPAL)
     return f"{local.day} {local:%B %Y}"
